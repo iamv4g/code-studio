@@ -253,6 +253,34 @@ void main() {
     ]);
   });
 
+  test('a group in a repeat of a fixed count is taken back', () {
+    expectMatches([
+      (r'(?:(b|[^b]|)){2}b', 'bb', [(0, 2), (1, 1)]),
+      (r'(?:(a|(?=a))){2}', 'a', [(0, 0), (0, 0)]),
+      (r'(?:(?:(?(1)b)|\G)(b|c)){2}a', 'bbba', [(0, 4), (2, 3)]),
+    ]);
+  });
+
+  test('a reference in the body of a loop, first in it or not', () {
+    const matches = [(0, 2), (0, 1)];
+    expectMatches([
+      (r'(?:(x|\G)|b\1){2,}?a', 'xa', matches),
+      (r'(?:\1b|(x|\G)){2,}?a', 'xa', null),
+      (r'(?:(?:c|\1b)|(x|\G)){2,}?a', 'xa', matches),
+      (r'(?:(?:\1b|c)|(x|\G)){2,}?a', 'xa', null),
+      (r'(?:(x|\G)|b(?(1)c)){2,}?a', 'xa', matches),
+      (r'(?:(?~|\1b)(x|\G)){2,}?a', 'xa', matches),
+      (r'(?:(?~|e|(?:\1b)?)(x|\G)){2,}?a', 'xa', matches),
+      (r'(?:(?=(?~\1b))(x|\G)){2,}?a', 'xa', matches),
+      (r'(?:(?=(?~b))(x|\G)){2,}?a', 'xa', null),
+      // In the group itself.
+      (r'(?:(x|\G|b\1)){2,}?a', 'xa', matches),
+      (r'(?:(\1b|x|\G)){2,}?a', 'xa', null),
+      (r'(?:(x|\G|b(?(1)c))){2,}?a', 'xa', matches),
+      (r'(?:((?(1)c|d)|x|\G)){2,}?a', 'xa', null),
+    ]);
+  });
+
   test('what groups had, again', () {
     expectMatches([
       (r'(ab)\1', 'abab', [(0, 4), (0, 2)]),

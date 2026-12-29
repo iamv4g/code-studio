@@ -28,6 +28,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **A look behind of several repeats that can all be empty works**: `(?<=a?b?)`. In the wasm it silently fails to compile, and then matches emptily. No grammar has one.
 - **`\b` in a look behind of several lengths looks where it stands.** Oniguruma looks at a wrong place when a repeat is in front of it, and at the start of the text its answer hangs on the order: `(?<=cc?b|\b)` matches there and `(?<=\b|cc?b)` does not. Here neither does. One grammar has it, `(?<=\brange\b|…)`, and gets the same tokens.
 - **`(?<=\R)` matches behind each line break,** in the wasm only behind `\r\n`. No grammar has it.
+- **A group in a repeat of a fixed count is taken back** when the repeat goes back. The wasm leaves it as it is and can then say that it ends before it begins: `(?:(b|[^b]|)){2}b` on `bb`. `(?:(?:(?(1)b)|\G)(b|c)){2}a` finds nothing in `bbba` there, but with `{2,3}` it does.
 - **`\K` in a look ahead can set the start behind the end.** Then both are at the end, as in Oniguruma.
 - **`(?i)` finds more:** `(?i:sss)` matches `ssß`, and `(?i)(ß)\1` matches `ßẞ`. The wasm misses letters that take another number of bytes, also in a look behind. In a set, `(?i)` takes a letter that folds to several, such as `ß` for `ss`, only when the set does not have the first of them.
 - **A reference to a group in that group never matches,** and `(?(1)…)` there never has it, also in later rounds. With calls the wasm mixes the new start with the old end.
@@ -41,7 +42,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 
 ### Rules that are easy to get wrong
 
-- In `X+` the first round belongs to the loop: if it matches nothing, the loop ends. A loop also goes on when a group changed that something outside refers to.
+- In `X+` the first round belongs to the loop: if it matches nothing, the loop ends. A loop also goes on when a group changed that something outside refers to, or something inside, unless it is the first of its sequence or alternation all the way up to the loop: `(?:(x|\G|b\1)){2,}?a` matches `xa`. That is a slip of Oniguruma, which does not write down where the others belong, but a grammar would get its matches by it.
 - An assertion or a look cannot be repeated, `(?:^)*`, not even as one of several alternatives. `(?i:^)*` can.
 - `{3,2}` has the numbers swapped and is possessive. A `?` behind it is a repeat of its own.
 - `\x80` to `\xfd` alone are bytes. In a class those from `\x80` to `\xbf`, `\xfe` and `\xff` are valid and match nothing. `\400` keeps one byte, and in a class it is not valid. A class `[\x00-\xff]` therefore has only ASCII.

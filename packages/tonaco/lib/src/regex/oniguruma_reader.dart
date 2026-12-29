@@ -580,8 +580,10 @@ class _Reader(final String _text) {
     );
   }
 
-  GroupCheckNode _groupCheck(_Reference reference) =>
-      GroupCheckNode(_withoutOpen(_referenced(reference)));
+  GroupCheckNode _groupCheck(_Reference reference) {
+    final (:closed, :open) = _divided(_referenced(reference));
+    return GroupCheckNode(closed, around: open);
+  }
 
   /// What [body] is in Oniguruma, which keeps the options around it.
   Node _withOptions(Node body) {
@@ -696,10 +698,16 @@ class _Reader(final String _text) {
 
   /// Within a group Oniguruma does not know the group, also when it has matched
   /// before, as the second time in `(a|b\1)+`.
-  List<int> _withoutOpen(List<int> groups) => [
-    for (final group in groups)
-      if (!_open.contains(group)) group,
-  ];
+  ({List<int> closed, List<int> open}) _divided(List<int> groups) => (
+    closed: [
+      for (final group in groups)
+        if (!_open.contains(group)) group,
+    ],
+    open: [
+      for (final group in groups)
+        if (_open.contains(group)) group,
+    ],
+  );
 
   // ------------------------------------------------------------------ Escapes
 
@@ -794,12 +802,15 @@ class _Reader(final String _text) {
     return null;
   }
 
-  BackreferenceNode _backreference(List<int> groups, _Options options) =>
-      BackreferenceNode(
-        _withoutOpen(groups),
-        ignoreCase: options.ignoreCase,
-        isWithin: groups.any((group) => _groups[group] == null),
-      );
+  BackreferenceNode _backreference(List<int> groups, _Options options) {
+    final (:closed, :open) = _divided(groups);
+    return BackreferenceNode(
+      closed,
+      ignoreCase: options.ignoreCase,
+      isWithin: groups.any((group) => _groups[group] == null),
+      around: open,
+    );
+  }
 
   /// The set that `\w`, `\d`, `\s`, `\h` and their opposites stand for.
   CharSet? _typeSet(int c, _Options options) => switch (c) {

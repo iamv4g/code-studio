@@ -25,7 +25,9 @@ class RegexScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    var pattern = _anyExpression(rng);
+    // The ways through such a loop are many times more with each character.
+    final isLooped = rng.below(16) == 0;
+    var pattern = isLooped ? _looped(rng) : _anyExpression(rng);
     final ignoresCase = pattern.contains('(?i');
     if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
     final letters = [
@@ -34,17 +36,21 @@ class RegexScenario extends Scenario {
     ];
     return {
       'pattern': pattern,
-      'searches': [for (var i = 0; i < 3; i++) _search(rng, letters)],
+      'searches': [
+        for (var i = 0; i < 3; i++) _search(rng, letters, isLooped ? 6 : 12),
+      ],
     };
   }
 
   static final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
   static final _reference = RegExp(r'\\d');
 
-  static Map<String, Object?> _search(Rng rng, List<String> all) {
+  static Map<String, Object?> _search(Rng rng, List<String> all, int length) {
     // Often of few letters, so that more of them match.
     final letters = rng.below(2) == 0 ? const ['a', 'b', 'c'] : all;
-    final parts = [for (var i = rng.below(12); i > 0; i--) _pick(rng, letters)];
+    final parts = [
+      for (var i = rng.below(length); i > 0; i--) _pick(rng, letters),
+    ];
     final start = rng.below(3) == 0
         ? parts.take(rng.below(parts.length + 1)).join().length
         : 0;
@@ -150,6 +156,33 @@ String _limited(Rng rng) {
   final sign = _pick(rng, const ['=', '!']);
   return '($look${rng.below(4) == 0 ? '|a' : ''}){0}'
       '(?<$sign$before\\g<1>${rng.below(4) == 0 ? part() : ''})${part()}';
+}
+
+/// Makes a loop with rounds that can match nothing but change a group, which
+/// something in the loop or behind it refers to.
+String _looped(Rng rng) {
+  String part(int depth) {
+    const parts = [
+      ...['a', 'b', '[^b]', '.', r'\G', '(?=a)', '', 'a?', 'b*'],
+      ...[r'\1', r'\1b', r'b\1', '(?(1)a|b)', '(?(1)b)', r'(?~|\1b)'],
+    ];
+    if (depth == 0 || rng.below(3) > 0) return _pick(rng, parts);
+    final body = [for (var i = 1 + rng.below(3); i > 0; i--) part(depth - 1)]
+        .join(rng.below(2) == 0 ? '|' : '');
+    return '${_pick(rng, const ['(?:', '(?>', '(?=', '(?i:'])}$body)';
+  }
+
+  final group = '(${part(1)}|${part(0)}|${part(0)})';
+  final body = switch (rng.below(4)) {
+    0 => group,
+    1 => '$group|${part(1)}',
+    2 => '${part(1)}|$group',
+    _ => '${part(1)}$group${part(1)}',
+  };
+  // With `{2}`, the wasm does not take back what the group was.
+  final count = _pick(rng, const ['*', '+', '{2,}', '{1,3}']);
+  return '(?:$body)$count${_pick(rng, const ['', '?'])}'
+      '${_pick(rng, const ['', 'a', 'b', r'\1', r'$'])}';
 }
 
 final _boundaryBehind = RegExp(r'\(\?<[=!][^)]*\\[bB]');
