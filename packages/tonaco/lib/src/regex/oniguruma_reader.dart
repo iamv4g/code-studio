@@ -1175,11 +1175,11 @@ class _Reader(final String _text) {
       return isNegative ? ~set : set;
     }
     var length = 0;
-    while (!_isAtEnd && _next != _c(':') && _next != _c(']') && length <= 20) {
+    while (!_isAtEnd && _next != _c(':') && _next != _c(']') && length < 20) {
       _at++;
       length++;
     }
-    if (length <= 20 && _next == _c(':') && _peek(1) == _c(']')) {
+    if (_next == _c(':') && _peek(1) == _c(']')) {
       _fail('invalid POSIX bracket type');
     }
     _at = start;

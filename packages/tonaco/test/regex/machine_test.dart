@@ -210,6 +210,9 @@ void main() {
     final loop = '(?:${'(a)?' * 200}b?)*c';
     expect(find('$loop\\1\\200', 'ab'), isNull);
     expect(find('$loop\\1?\\200?', 'abc')!.first, (0, 3));
+    // Here nothing has made room before the loop keeps its groups.
+    final many = [for (var i = 1; i <= 400; i++) '\\$i?'].join();
+    expect(find('(?:${'(a)?' * 400}b?)*c$many', 'abc')!.first, (0, 3));
   });
 
   test('groups are what they were when a choice is taken back', () {
@@ -446,6 +449,7 @@ void main() {
       (r'(?:(a?))*;\1', 'a', null, 41),
       (r'(?:(|a))*;\1', 'a', null, 37),
       (r'(?:(a?)(b?))*;\1\2', 'ab', null, 272),
+      (r'(?:(|x)a?)*;\1', 'a', null, 29),
       ('(?~ab)c', 'cabc', (0, 1), 10),
       ('(?~|b)a*c', 'aabc', (3, 4), 19),
       (r'a\Kb;', 'ab', null, 3),

@@ -312,7 +312,7 @@ void main() {
 5 cut r0 0
 6 char b
 7 jump @10
-8 unmark r0
+8 unmark
 9 char c
 10 accept
 1 registers''',
@@ -347,7 +347,7 @@ void main() {
 3 run [a] 1 -1 *
 4 runBack *
 5 failToMark r0
-6 unmark r0
+6 unmark
 7 accept
 1 registers''',
   });
@@ -363,7 +363,7 @@ void main() {
 7 runBack *
 8 behindEnd r0
 9 failToMark r0
-10 unmark r0
+10 unmark
 11 char b
 12 accept
 4 registers''',
@@ -415,7 +415,7 @@ void main() {
 8 set [0-9 A-Z _ a-z]+
 9 behindEnd r0
 10 failToMark r0
-11 unmark r0
+11 unmark
 12 previous 0 @0 [d] 0
 13 char e
 14 accept

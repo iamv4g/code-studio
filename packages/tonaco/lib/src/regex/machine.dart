@@ -424,7 +424,6 @@ class Machine({
         case Op.cut:
           final register = code[pc + 1];
           final start = registers[register];
-          registers[register] = stack[start - 1];
           if (code[pc + 2] != 0) {
             steps -= (top - start) >> 1;
             top = _keepGroups(start, top, groupsEnd);
@@ -442,7 +441,6 @@ class Machine({
         case Op.cutAndReturn:
           final register = code[pc + 1];
           final start = registers[register];
-          registers[register] = stack[start - 1];
           steps -= at - registers[register + 1] + ((top - start) >> 1);
           at = registers[register + 1];
           top = _keepGroups(start, top, groupsEnd);
@@ -455,8 +453,7 @@ class Machine({
 
         case Op.unmark:
           top -= 2;
-          registers[code[pc + 1]] = stack[top + 1];
-          pc += 2;
+          pc++;
           continue;
 
         case Op.failToMark:
@@ -978,8 +975,6 @@ class Machine({
           stack[top++] = at;
           return _goOn(pc + 3, at, top, end);
         }
-        // The mark goes too. It is always set before it is read, so that nothing
-        // has to take back what it was.
         at = registers[register + 1];
         return _goOn(code[pc + 2], at, top - 2, end);
 

@@ -726,3 +726,6 @@ packages/tonaco/lib/src/regex/expression.dart	_line: 1 => 2 #1	No line has a num
 packages/tonaco/lib/src/regex/expression.dart	_isPossible: true => false #1	It is read only for the line of the last answer, which sets it.
 packages/tonaco/lib/src/regex/expression.dart	_canBegin: true => false #3	Only a group that begins with itself reads it, and readOniguruma refuses that.
 packages/tonaco/lib/src/regex/expression.dart	_kWeights: 1000 => 1001 #1	Both are more than a set that counts may have.
+packages/tonaco/lib/src/regex/machine.dart	_runOther: width > 0 => width >= 0 #1	Where no character of the set stands, the choice only fails when it is taken.
+packages/tonaco/lib/src/regex/compiler.dart	_behind: 1 => 2 #1	Each number below 0 says that there is no target.
+packages/tonaco/lib/src/regex/compiler.dart	_behind: 1 => 2 #2	Each number below 0 says that there is no target.
