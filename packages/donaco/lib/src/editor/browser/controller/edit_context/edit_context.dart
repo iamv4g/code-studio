@@ -218,9 +218,9 @@ class EditContext(
   /// it, or if it gives null, the system gets the text around the cursor.
   final int? Function()? _linesPerPage,
 
-  /// Whether the changes come from a browser. That tells each move of the cursor for
-  /// a screen reader, and nothing of what the engine for Linux tells in a way of its
-  /// own.
+  /// Whether the changes come from a browser, where `WholeTextInput` finds them: a
+  /// move is no more than that then, and nothing comes in the ways that only the
+  /// engines for Linux and macOS have.
   required final bool _isInBrowser,
 }) {
   bool get _hasEngineForLinux => !_isInBrowser && operatingSystem == .linux;
@@ -776,8 +776,7 @@ class EditContext(
     ({TextInputState state, TextInputChange change})? shortened;
     for (final _SentState(:state, :gap) in _sentStatesOf(change.oldText)) {
       final isPresent = state == piece?.state;
-      if (change.isMove &&
-          (!isPresent || gap != null || _isInBrowser && piece!.isPage)) {
+      if (change.isMove && (!isPresent || gap != null || _isInBrowser)) {
         // It may be no more than that. A letter over the same letter is lost when it
         // comes late, but none is typed that nobody has typed.
         break;
@@ -936,6 +935,10 @@ class EditContext(
         gap: gap,
       ),
     );
+    if (_isInBrowser) {
+      // It and the editor hear of each other at once, so nothing is on its way.
+      _forget(_states.length - 1);
+    }
   }
 
   void _type(
@@ -1025,8 +1028,8 @@ class EditContext(
 
   // ---- A page
 
-  /// Whether [change] ends a composition by going to another line of the page, as a
-  /// click does in a browser.
+  /// Whether [change] ends a composition by going to another line of the page. For a
+  /// click a browser says before that the composition is over.
   static bool _leavesComposition(_Piece piece, TextInputChange change) =>
       change.composing == null &&
       piece._hasComposition &&

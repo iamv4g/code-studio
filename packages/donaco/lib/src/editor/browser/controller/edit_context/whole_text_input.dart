@@ -4,8 +4,8 @@ import '../../../../base/common/strings.dart';
 import '../../../common/core/ranges/offset_range.dart';
 import 'edit_context.dart';
 
-/// Finds out what a system has changed that tells only its whole text afterwards, as
-/// a browser does while Flutter's semantics are on.
+/// Finds out what a browser has changed, of which it tells only the whole text
+/// afterwards.
 ///
 /// It has to hear of all that such a text field gets and does, in the order in
 /// which that happens.
@@ -129,18 +129,23 @@ class WholeTextInput {
     final replacement = _findReplacement(place, text);
     final composed = _composed ?? replacement;
     if (composed != null && composed != replacement) {
-      // An input method can also begin with a text that is there already.
+      // An input method can also begin with a text that is there already. If it
+      // changes nothing, that is the text at the cursor.
       final change = _findChange(state);
-      final least = change.start + change.text.length - composed.length;
-      for (var i = math.max(least, 0); i <= change.start; i++) {
+      final start = change.isMove ? state.selectionEnd : change.start;
+      final least = start + change.text.length - composed.length;
+      for (var i = math.max(least, 0); i <= start; i++) {
         if (text.startsWith(composed, i)) {
           _composing = .ofStartAndLength(i, composed.length);
-          return _change(
-            state,
-            i,
-            i + composed.length + oldText.length - text.length,
-            composed,
-          );
+          // What is only taken up is not typed, so that redo stays.
+          return change.isMove
+              ? _change(state, 0, 0, '')
+              : _change(
+                  state,
+                  i,
+                  i + composed.length + oldText.length - text.length,
+                  composed,
+                );
         }
       }
     }

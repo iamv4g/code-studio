@@ -5,7 +5,6 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show WidgetsBinding;
 
 import '../../../../platform/listen_to_input_native.dart'
     if (dart.library.js_interop) '../../../../platform/listen_to_input_web.dart';
@@ -49,8 +48,12 @@ class SystemTextInput(
   late TextInputConnection _connection;
 
   /// Finds the changes in the whole text, or null where the system names them.
-  WholeTextInput? _wholeText;
-  IDisposable? _listener;
+  ///
+  /// The changes that Flutter's engine (3.50.3) names in a browser lose text in some
+  /// compositions, and with the semantics on it does not even hear what is typed. The
+  /// whole text is right with both.
+  late final WholeTextInput? _wholeText;
+  late final IDisposable? _listener;
 
   late final EditContext _context = EditContext(
     _viewModel,
@@ -77,21 +80,7 @@ class SystemTextInput(
 
   this {
     _viewModel.addViewEventHandler(this);
-    _connect();
-  }
-
-  /// Whether an input method composes a text, and so may want each key.
-  bool get isComposing => _context.isComposing;
-
-  void _connect() {
-    _listener?.dispose();
-    // With the semantics on the browser types into the field that a screen reader
-    // finds. Flutter's engine (3.50.3) does not hear there what is typed and what is
-    // composed, and tells a letter as a move of the cursor. Which field it is, is
-    // settled for the whole page with the first connection, so that it does not
-    // matter when the semantics go on later.
-    if (_listenToInput case final listen?
-        when WidgetsBinding.instance.platformDispatcher.semanticsEnabled) {
+    if (_listenToInput case final listen?) {
       final wholeText = _wholeText = WholeTextInput();
       _listener = listen(
         onInput: ({required isCancelled}) {
@@ -110,6 +99,13 @@ class SystemTextInput(
       _wholeText = null;
       _listener = null;
     }
+    _connect();
+  }
+
+  /// Whether an input method composes a text, and so may want each key.
+  bool get isComposing => _context.isComposing;
+
+  void _connect() {
     _connection = TextInput.attach(
       this,
       TextInputConfiguration(
@@ -127,8 +123,10 @@ class SystemTextInput(
     _context.update();
     _connection.show();
     if (_wholeText != null) {
-      // The engine takes the focus from the field of the connection before in a
-      // timer, and that ends the new one too if it has the field already.
+      // With the semantics on the page gives the field to the new connection only
+      // when it changes. The engine takes the focus from the field of the
+      // connection before in a timer, and that ends the new one too if it has the
+      // field already.
       final connection = _connection;
       Timer.run(() {
         if (connection.attached) {
@@ -337,7 +335,7 @@ class SystemTextInput(
   void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) =>
       _apply([for (final delta in deltas) _changeOf(delta)]);
 
-  /// In a browser with the semantics on.
+  /// In a browser.
   @override
   void updateEditingValue(TextEditingValue value) {
     if (_wholeText case final wholeText?) {

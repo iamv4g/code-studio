@@ -3,9 +3,8 @@ import 'dart:js_interop';
 import 'package:donaco/donaco.dart' show IDisposable;
 
 /// Tells that something is typed or deleted in this page, and what an input method
-/// composes, both before the page has the text. The page can have cancelled an input, and then
-/// has no other text. Tells also when a composition is
-/// over.
+/// composes, both before the page has the text. The page can have cancelled an
+/// input, and then has no other text. Tells also when a composition is over.
 const IDisposable Function({
   required void Function({required bool isCancelled}) onInput,
   required void Function(String text) onUpdate,
