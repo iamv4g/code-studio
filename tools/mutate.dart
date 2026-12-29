@@ -98,7 +98,12 @@ bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
 Set<String>? _scenariosOf(Unit unit) =>
     unit.dart.startsWith('packages/tonaco/') ? _tonacoScenarios : null;
 
-const _tonacoScenarios = {'regex', 'regexScanner', 'regexSyntax'};
+const _tonacoScenarios = {
+  'regex',
+  'regexScanner',
+  'regexSyntax',
+  'textmateLines',
+};
 
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
@@ -611,6 +616,7 @@ const _flutterMemoryLimit = 2 * 1024 * 1024;
 const _fixtures = [
   'upstream/src/vs/editor/test/node/diffing/fixtures',
   'upstream_packages/oniguruma/test',
+  'upstream_packages/vscode-textmate/test-cases',
 ];
 
 /// A copy of the packages in which one fault at a time is tried.

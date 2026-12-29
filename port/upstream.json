@@ -20,7 +20,7 @@
       "repository": "https://github.com/microsoft/vscode-textmate",
       "version": "9.4.1",
       "commit": "1491bb708bcd6ddc9ca0277050495e76d1822fbc",
-      "paths": ["src"]
+      "paths": ["src", "test-cases"]
     }
   }
 }

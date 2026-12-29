@@ -10,6 +10,9 @@ class ScannedLine {
   final _machine = Machine();
   String _text = '';
   int _number = _lastNumber;
+
+  /// The [_number] of the whole line, for what does not depend on its end.
+  int _wholeNumber = _lastNumber;
   int _stepsLeft = 0;
 
   /// The expressions that needed too many steps in this line.
@@ -31,13 +34,47 @@ class ScannedLine {
   /// Begins with [text], for which all scanners together have [steps] steps.
   void start(String text, {int steps = Machine.defaultSteps}) {
     _text = text;
-    _number = ++_lastNumber;
-    _present = null;
+    _number = _wholeNumber = ++_lastNumber;
     _stepsLeft = steps;
     _givenUp.clear();
-    _runStart = _runEnd = 0;
+    _forgetRun();
     _machine.setText(text);
+    _present = _machine.characters;
   }
+
+  void _forgetRun() => _runStart = _runEnd = 0;
+
+  /// Runs [body] while the line ends at [end] for all scanners. The steps are
+  /// those of the whole line.
+  void cutAt(int end, void Function() body) {
+    spend(stepsOfCut);
+    final length = _machine.length;
+    final number = _number;
+    final (runStart, runEnd, behindRun) = (_runStart, _runEnd, _behindRun);
+    final unit = _machine.shorten(end);
+    _number = ++_lastNumber;
+    _forgetRun();
+    try {
+      body();
+    } finally {
+      _machine.lengthen(length, unit);
+      _number = number;
+      // Without this it would be looked for again after each part.
+      _runStart = runStart;
+      _runEnd = runEnd;
+      _behindRun = behindRun;
+    }
+  }
+
+  /// What a part costs besides its searches, in about the same time as so many
+  /// steps. Parts can have parts of the same length, twice as many each time.
+  static const stepsOfCut = 100;
+
+  /// Counts work that is not a search, which takes about as long as so many [steps].
+  void spend(int steps) => _stepsLeft -= steps;
+
+  /// Leaves the rest of the line without a match.
+  void giveUp() => _stepsLeft = 0;
 
   /// Whether the scanners have made all steps that the line has. From then on
   /// they find nothing.
@@ -67,7 +104,7 @@ class ScannedLine {
 
   /// Whether it is worth to try [expression] at a place of this line.
   bool _canHave(Expression expression) =>
-      expression.isPossibleIn(_number, _characters) &&
+      expression.isPossibleIn(_wholeNumber, _characters) &&
       (_givenUp.isEmpty || !_givenUp.contains(expression));
 
   /// Finds the end of the run of [kind] that has the place [at].
@@ -80,7 +117,7 @@ class ScannedLine {
       end++;
       next = Machine.kindAt(text, end, length);
     } while (end != _runStart && _runs[next] == kind);
-    _stepsLeft -= end - at;
+    spend(end - at);
     _runStart = at;
     // Otherwise it has come to the run that is known, which goes on from there.
     if (_runs[next] != kind) {
@@ -89,7 +126,9 @@ class ScannedLine {
     }
   }
 
-  NextMask get _characters => _present ??= _machine.characters;
+  /// Those of the whole line, once it was asked for at its full length. For a part
+  /// they are more than there are, which only means a try for nothing.
+  NextMask get _characters => _present!;
 }
 
 /// What a [Scanner] has found: which of its expressions matches, and where.

@@ -117,6 +117,20 @@ class Machine({
     if (_frames.length > _mostKept) _frames = Int32List(0);
   }
 
+  /// Lets the text end at [end], and gives what stands there for [lengthen].
+  int shorten(int end) {
+    final unit = _text[end];
+    _text[end] = _afterText;
+    _length = end;
+    return unit;
+  }
+
+  /// Lets a text that [shorten] has cut at its [length] end at [end] again.
+  void lengthen(int end, int unit) {
+    _text[_length] = unit;
+    _length = end;
+  }
+
   /// Where [group] of the last match starts, or -1.
   int startOf(int group) => _registers[SystemRegister.groups + group * 2];
   int endOf(int group) => _registers[SystemRegister.groups + group * 2 + 1];
@@ -1088,7 +1102,8 @@ class Machine({
     for (var i = from; i < to; i++) {
       if (_text[i] != _text[at++]) return _nowhere;
     }
-    return at;
+    // A half in the group is not the first half of a pair.
+    return from < to && isInPair(at, 0) ? _nowhere : at;
   }
 
   int _matchAgainIgnoringCase(int from, int to, int at, int end) {

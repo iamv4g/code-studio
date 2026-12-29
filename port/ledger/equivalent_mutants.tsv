@@ -733,3 +733,11 @@ packages/tonaco/lib/src/regex/scanner.dart	_search: isStart => !(isStart) #1	The
 packages/tonaco/lib/src/regex/machine.dart	setText: _frames.length > _mostKept => _frames.length >= _mostKept #1	The list is then replaced by a smaller one also when it has just the size that may stay: it holds nothing between two texts, and it grows when it has to.
 packages/tonaco/lib/src/regex/machine.dart	_runOther: frameEnd > maxStack => frameEnd >= maxStack #1	It gives up one number earlier. How deep the calls get before is no promise, only that they end.
 packages/tonaco/lib/src/regex/machine.dart	_runOther: 1 => 2 #30	`stepsLeft` is then -2. `matchAt` only looks whether it is below 0, and sets it to 0.
+packages/tonaco/lib/src/grammar/tokenize_string.dart	_next: false => true #2	No match has an IncludeOnlyRule: rule.dart puts its patterns in its place.
+packages/tonaco/lib/src/grammar/tokenize_string.dart	_find: found.match.start <= _at => found.match.start < _at #1	Only a search less: what is added without L: does not win against a match at the same place, which the end of _find says too.
+packages/tonaco/lib/src/regex/scanner.dart	stepsOfCut: 100 => 101 #1	A cost that is estimated. That a part has one is tested.
+packages/tonaco/lib/src/grammar/scope.dart	equals: !identical(a, outer) && !identical(b, otherOuter) => !identical(a, outer) || !identical(b, otherOuter) #1	They differ only when one of the two is at its end before the other. Then the answer is false either way.
+packages/tonaco/lib/src/grammar/tokenize_string.dart	_stepsOfName: 2 => 3 #1	A cost that is estimated. That there is one is tested.
+packages/tonaco/lib/src/grammar/tokenize_string.dart	_stepsOfEnd: 50 => 51 #1	A cost that is estimated. That there is one is tested.
+packages/tonaco/lib/src/grammar/tokenize_string.dart	_nameOf: 2 => 3 #1	A cost that is estimated. That there is one is tested.
+packages/tonaco/lib/src/regex/machine.dart	_matchAgain: 0 => 1 #1	A group with something in it and the same once more are at least two units, so that the end is never at 1.

@@ -92,6 +92,7 @@ import 'scenarios/text_model_search.dart';
 import 'scenarios/text_model_tokens.dart';
 import 'scenarios/text_to_copy.dart';
 import 'scenarios/text_to_html.dart';
+import 'scenarios/textmate.dart';
 import 'scenarios/theme_colors.dart';
 import 'scenarios/uint.dart';
 import 'scenarios/undo_redo.dart';
@@ -193,6 +194,7 @@ const scenarios = <Scenario>[
   RegexScenario(),
   RegexScannerScenario(),
   RegexSyntaxScenario(),
+  TextmateLinesScenario(),
   RgbaScenario(),
   ScrollableScenario(),
   SelectionScenario(),

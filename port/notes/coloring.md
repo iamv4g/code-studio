@@ -1,6 +1,6 @@
 # Coloring by TextMate grammars
 
-`packages/tonaco` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, and the rules of a grammar.
+`packages/tonaco` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, and the scopes of a line.
 
 ## The regular expressions
 
@@ -101,3 +101,22 @@ Rules that are made when a line reaches them come in the order of the text. `_Fi
 ### How it is checked
 
 For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the rules were compared with those that upstream makes: names, expressions, captures, and which patterns each one looks for in which order. They are the same, but for the three copies in Markdown. The grammars are not in this repository, so that this was done by hand.
+
+## The scopes of a line
+
+`Grammar.tokenizeLine` gives the tokens with their scopes and the state for the next line, as `tokenizeLine` of upstream does. What a theme and a language make of the scopes follows with the themes.
+
+- **A line that has used up its steps** keeps the tokens found so far. The last of them goes on to the end of the line, and the next line begins with the state that this one began with. VS Code does the same after its 500 ms. Only the first line of a file is an exception, which is the first one there again: here the second one is not, so that `\A` does not match in it.
+- **A part of a match that is gone over by itself** ends the line for a while instead of being copied, and has the steps of the line. Upstream makes a new text of all before its end, and has no limit of time there. Each such part costs 100 steps, because parts within each other can double at each depth.
+- **More than 200 such parts within each other** are given up in the same way. The rule of a group can match all of it again, without an end. Upstream throws when the stack is full, somewhere between 1000 and 2000 parts, and VS Code then has no colors for the line. Here the stack of Chrome is full at about 540 parts, and that of the VM at 960, and what is around the call needs some of it too. So a line with 201 to about 1000 loses its scopes from there on, which upstream has: with `\((.*)\)` and the grammar itself in the group it takes 201 parentheses within each other.
+- **Other work than searches has steps too,** so that no line takes long with them: finding the injections for a scope, a name that has something of the text, and an end that has something of its start, which is an expression of its own.
+- **An injection that is a block and not a list of patterns** ends the rule at work where its end matches, because upstream takes it so. There it throws if that rule is not a block, or in the line after. Here the rule then just ends, and that of the file stays. Upstream also throws when a capture is itself a block, with a `begin`, within a rule whose end has something of its start. Here it goes on.
+- **Equal states give the next line the same tokens.** Upstream leaves two things out that the next line depends on, so that VS Code can stop too early after an edit. One is `beginRuleCapturedEOL`: behind a rule that begins with the end of the line `\G` matches at the start of the next one. The other is what the end of a rule is called, when its name takes something from the text and the name of its content stays the same.
+- **A state has no places.** Where a rule began in the line, which finds a grammar that turns in a circle, is known only while the line is gone over. Upstream has it in the states and clears it before each line, in all of them.
+- **Scopes are shared.** The same names within the same scope are one object, which also knows the injections for it. There are at most 1000 kept in one scope, because a grammar can take a part of the text into a name; then it begins anew, and equal scopes can be two objects.
+
+### How it is checked
+
+- The 95 tests of `tokenization.test.ts` run with the grammars of upstream. Those that are property lists are read by a helper of the tests. After each line upstream also takes the state apart and puts it together again with `diffStateStacks.ts`. That step is missing until this file is ported.
+- The scenario `textmateLines` makes grammars at random, up to three that include each other and two that are injected, and compares the scopes of a few lines, and whether a line ends as it began.
+- 51 real files in 26 languages, 112392 lines, have the same scopes as with vscode-textmate. They are not in this repository, so that this was done by hand.

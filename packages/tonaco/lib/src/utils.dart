@@ -19,8 +19,9 @@ class RuleName(
         final group = int.tryParse(capture[1] ?? capture[2]!);
         // What is no group of the match stays as it is.
         if (group == null || group >= match.groupCount) return capture[0]!;
+        var value = match.textOf(group, text);
         // A scope cannot begin with a dot.
-        final value = match.textOf(group, text).replaceFirst(_dots, '');
+        if (value.startsWith('.')) value = value.replaceFirst(_dots, '');
         return switch (capture[3]) {
           'downcase' => value.toLowerCase(),
           'upcase' => value.toUpperCase(),

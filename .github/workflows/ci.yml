@@ -262,7 +262,7 @@ jobs:
         run: |
           zstd -1 -T0 --rm parity/build/cases.jsonl parity/build/upstream.jsonl
           # For the tests that read them, so that no part has to fetch the sources.
-          tar --zstd -cf parity/build/fixtures.tar.zst upstream/src/vs/editor/test/node/diffing/fixtures upstream_packages/oniguruma/test
+          tar --zstd -cf parity/build/fixtures.tar.zst upstream/src/vs/editor/test/node/diffing/fixtures upstream_packages/oniguruma/test upstream_packages/vscode-textmate/test-cases
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
         with:
