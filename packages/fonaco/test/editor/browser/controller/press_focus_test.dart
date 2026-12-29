@@ -12,7 +12,8 @@ import '../../../support/plain_editor.dart';
 final _systems = TargetPlatformVariant.desktop();
 
 /// What a `TextField` of Flutter is made of: the part that ends the focus with a press
-/// outside of it, and a tap that gives it the focus.
+/// outside of it, and a tap that gives it the focus. It is built
+/// again with each change of the focus, or it hears only of the first press outside.
 class const _Field({
   required final FocusNode node,
   required final TextEditingController controller,
@@ -22,13 +23,16 @@ class const _Field({
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTap: node.requestFocus,
-    child: EditableText(
-      controller: controller,
-      focusNode: node,
-      style: const TextStyle(fontSize: 20),
-      cursorColor: const Color(0xff000000),
-      backgroundCursorColor: const Color(0xff000000),
-      onTapOutside: onTapOutside,
+    child: ListenableBuilder(
+      listenable: node,
+      builder: (_, _) => EditableText(
+        controller: controller,
+        focusNode: node,
+        style: const TextStyle(fontSize: 20),
+        cursorColor: const Color(0xff000000),
+        backgroundCursorColor: const Color(0xff000000),
+        onTapOutside: onTapOutside,
+      ),
     ),
   );
 }
@@ -249,6 +253,16 @@ void main() {
     variant: _systems,
   );
 
+  testWidgets('the middle button moves the focus with one click', (
+    tester,
+  ) async {
+    await show(tester, [CodeEditorView(editor: editor)]);
+    await clickField(tester);
+    await click(tester, placeIn(tester, editor), buttons: kMiddleMouseButton);
+    expect(log, ['field false']);
+    expect(editor.hasTextFocus, isTrue);
+  }, variant: _systems);
+
   testWidgets('a finger and a pen move the focus with one tap', (tester) async {
     await show(tester, [CodeEditorView(editor: editor)]);
     for (final kind in [
@@ -354,6 +368,42 @@ void main() {
       expect((other.hasPrimaryFocus, editor.hasTextFocus), (true, false));
     }, variant: _systems);
   });
+
+  testWidgets('an application can give the focus to a scope', (tester) async {
+    final panel = FocusScopeNode();
+    addTearDown(panel.dispose);
+    await show(tester, [
+      CodeEditorView(editor: editor),
+      FocusScope(node: panel, child: const SizedBox()),
+    ], onTapOutside: (_) => panel.requestFocus());
+    await clickField(tester);
+    await click(tester, placeIn(tester, editor));
+    expect((panel.hasPrimaryFocus, editor.hasTextFocus), (true, false));
+  }, variant: _systems);
+
+  testWidgets('an application can keep the focus when the field loses it', (
+    tester,
+  ) async {
+    final other = FocusNode();
+    addTearDown(other.dispose);
+    await show(tester, [
+      CodeEditorView(editor: editor),
+      Focus(focusNode: other, child: const SizedBox()),
+    ]);
+    for (final node in [field, other]) {
+      await clickField(tester);
+      void keep() {
+        if (!field.hasFocus) {
+          field.removeListener(keep);
+          node.requestFocus();
+        }
+      }
+
+      field.addListener(keep);
+      await click(tester, placeIn(tester, editor));
+      expect((node.hasPrimaryFocus, editor.hasTextFocus), (true, false));
+    }
+  }, variant: _systems);
 
   testWidgets('a field in a scope of its own gives the focus to the editor', (
     tester,
@@ -461,12 +511,20 @@ void main() {
           reason: name,
         );
         expect(editor.hasWidgetFocus, isTrue, reason: name);
+        final heard = <String>[];
+        final listeners = [
+          editor.onDidChangeWidgetFocus.listen(
+            (has) => heard.add('widget $has'),
+          ),
+          editor.onDidChangeTextFocus.listen((has) => heard.add('text $has')),
+        ];
         await click(tester, placeIn(tester, editor));
-        expect(
-          (node.hasFocus, editor.hasTextFocus),
-          (false, true),
-          reason: name,
-        );
+        // The editor as a whole has kept it.
+        expect(heard, ['text true'], reason: name);
+        expect(node.hasFocus, isFalse, reason: name);
+        for (final it in listeners) {
+          it.dispose();
+        }
         await click(tester, place);
         expect(
           (node.hasFocus, editor.hasTextFocus),
