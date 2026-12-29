@@ -1749,6 +1749,65 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A press and a finger at both sides of a widget whose edges are 1/64 behind a whole
+  // pixel, 1/64 before one, and 34/64 behind one. The first two show it when the widget is
+  // found a tenth of a pixel beside its place. A press beside it first moves the cursor away.
+  for (final (fontSize, letterSpacing, left) in const [
+    (15, 0.71875, 146),
+    (15, 0.6875, 144),
+    (20, 0.15625, 196),
+  ])
+    {
+      'text': List.filled(10, 'x' * 40).join('\n'),
+      'width': 400,
+      'height': 200,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': fontSize,
+        'letterSpacing': letterSpacing,
+        'lineHeight': 20,
+        'lineNumbers': 'off',
+      },
+      'steps': [
+        {
+          'widgets': {
+            'content': [
+              {
+                'at': [1, 20],
+                'other': [1, 2],
+                'preference': [2],
+                'width': 101,
+                'height': 50,
+                'focusesText': false,
+              },
+            ],
+            'overlay': <Object?>[],
+            'margin': <Object?>[],
+          },
+        },
+        {
+          'mouse': [
+            for (final edge in [left, left + 101])
+              for (var x = edge - 1; x <= edge + 2; x++) ...[
+                {'kind': 'hold', 'after': 1000, 'x': x, 'y': 45, 'button': 0},
+                for (final (x, y) in [(60, 110), (x, 45)])
+                  for (final (kind, after) in const [
+                    ('down', 1000),
+                    ('up', 20),
+                  ])
+                    {'kind': kind, 'after': after, 'x': x, 'y': y, 'button': 0},
+              ],
+          ],
+        },
+      ],
+      'points': [
+        for (final edge in [left, left + 101])
+          for (var x = edge - 1; x <= edge + 2; x++) [x, 45],
+      ],
+      'places': <Object?>[],
+    },
   // A finger taps where a block will stand as soon as the text has the focus.
   {
     'text': 'abc',
