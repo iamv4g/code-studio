@@ -17,6 +17,7 @@ import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
+import '../../../../support/test_page.dart';
 
 /// Counts how often somebody asks where [child] is in the window.
 class const _CountPlace({required super.child})
@@ -54,6 +55,12 @@ class _Page {
     this.onEnd = onEnd;
     return toDisposable(() => this.onInput = this.onUpdate = this.onEnd = null);
   }
+}
+
+/// Another text field of the application.
+class _OtherField with TextInputClient {
+  @override
+  void noSuchMethod(Invocation invocation) {}
 }
 
 void main() {
@@ -672,6 +679,7 @@ void main() {
       late TestEditor editor;
       late TestSystem system;
       late _Page page;
+      late TestPage document;
 
       /// The input of [editor], as in a browser but on the VM.
       SystemTextInput connect(WidgetTester tester) => SystemTextInput(
@@ -681,6 +689,7 @@ void main() {
         viewId: tester.view.viewId,
         onClosed: () {},
         listenToInput: page.listen,
+        page: document,
       );
 
       void testBrowser(
@@ -692,11 +701,13 @@ void main() {
         addTearDown(editor.dispose);
         system = TestSystem(tester);
         page = _Page();
+        document = TestPage();
         tester.platformDispatcher.semanticsEnabledTestValue = hasSemantics;
         addTearDown(tester.platformDispatcher.clearSemanticsEnabledTestValue);
         await body(tester);
         await tester.pump(const Duration(seconds: 1));
         expect(page.onUpdate, isNull);
+        expect(document.listeners, isEmpty);
         tester.platformDispatcher.clearSemanticsEnabledTestValue();
       });
 
@@ -797,6 +808,43 @@ void main() {
         await system.sendWhole(at(4, 'twox'));
         expect(input.isComposing, isFalse);
         expect(editor.model.getValue(), 'none\ntwox');
+        input.dispose();
+      });
+
+      testBrowser('the field of the last connection keeps the focus', (
+        tester,
+      ) async {
+        TestElement newField() =>
+            document.focused = TestElement(document, '.flt-text-editing');
+        final view = TestElement(document, 'flutter-view');
+        final first = newField();
+        final input = connect(tester);
+        view.takeFocus();
+        await tester.pump(Duration.zero);
+        expect(document.focused, first);
+
+        // A click ends a composition. It gives the focus to the field before, which
+        // then goes.
+        page.onUpdate!('n');
+        await system.sendWhole(at(1, 'none'));
+        final second = newField();
+        editor.viewModel.setSelections('test', const [Selection(2, 4, 2, 4)]);
+        await tester.idle();
+        expect(document.listeners, hasLength(1));
+        first.takeFocus();
+        view.takeFocus();
+        await tester.pump(Duration.zero);
+        expect(document.focused, second);
+
+        // Another text field of the application has the connection by then.
+        view.takeFocus();
+        final other = TextInput.attach(
+          _OtherField(),
+          TextInputConfiguration(viewId: tester.view.viewId),
+        );
+        await tester.pump(Duration.zero);
+        expect(document.focused, view);
+        other.close();
         input.dispose();
       });
 
