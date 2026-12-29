@@ -75,6 +75,10 @@ void main() {
       one |= NextMask.none()..add(NextKind(kind));
     }
     expect(one.key, all.key);
+    expect({
+      for (var kind = 0; kind < 130; kind++)
+        (NextMask.none()..add(NextKind(kind))).key,
+    }, hasLength(130));
     final kinds = <int>[];
     some.forEach(kinds.add);
     expect(kinds, [0x41, 0x42, 0x61, 128]);
