@@ -1536,13 +1536,13 @@ Before, each key made the expression that finds the brackets of the language aga
 
 ### Which of many expressions matches first
 
-`regex_scanner`, 25 expressions as a grammar for JavaScript has them, 23 lines of code, on 2026-12-29 with other work on the machine. Upstream is the wasm of `vscode-oniguruma`.
+`regex_scanner`, 25 expressions as a grammar for JavaScript has them, 23 lines of code, on 2026-12-29. Upstream is the wasm of `vscode-oniguruma`.
 
 | | Upstream, Node | Port, AOT | Port, web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| All matches of a line, µs | 21.4 | 1.75 | 2.97 | 0.08 | 0.14 |
-| A line of 783 characters, for each, ns | 768.3 | 22.8 | 29.6 | 0.03 | 0.04 |
-| A line of 7830 characters, for each, ns | 33.7 | 9.4 | 10.0 | 0.28 | 0.30 |
-| A line of 78300 characters, for each, ns | 14.1 | 8.1 | 8.0 | 0.57 | 0.57 |
-| Making the scanner and one line, µs | 354 | 394 | 741 | 1.11 | 2.09 |
-| Making the scanner and all lines, µs | 808 | 651 | 1124 | 0.81 | 1.39 |
+| All matches of a line, µs | 20.3 | 1.83 | 2.94 | 0.09 | 0.14 |
+| A line of 783 characters, for each, ns | 731.7 | 23.3 | 28.6 | 0.03 | 0.04 |
+| A line of 7830 characters, for each, ns | 32.2 | 9.1 | 9.5 | 0.28 | 0.30 |
+| A line of 78300 characters, for each, ns | 13.5 | 7.7 | 7.7 | 0.57 | 0.57 |
+| Making the scanner and one line, µs | 337 | 388 | 702 | 1.15 | 2.08 |
+| Making the scanner and all lines, µs | 763 | 637 | 1085 | 0.84 | 1.42 |
