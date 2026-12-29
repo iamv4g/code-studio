@@ -409,7 +409,7 @@ class Machine({
           registers[register] = stack[start - 1];
           if (code[pc + 2] != 0) {
             steps -= (top - start) >> 1;
-            top = _keepGroups(start, top, groupsEnd);
+            top = _keepGroups(start, top, program);
             // Such a loop may never go back.
             if (steps < 0) {
               stepsLeft = 0;
@@ -427,7 +427,7 @@ class Machine({
           registers[register] = stack[start - 1];
           steps -= at - registers[register + 1] + ((top - start) >> 1);
           at = registers[register + 1];
-          top = _keepGroups(start, top, groupsEnd);
+          top = _keepGroups(start, top, program);
           if (steps < 0) {
             stepsLeft = 0;
             return .gaveUp;
@@ -462,9 +462,9 @@ class Machine({
 
         case Op.previous:
           final bool has;
-          final start = code[pc + 4];
+          final atLineStart = code[pc + 4] != 0;
           if (at == 0) {
-            has = start & 1 != 0;
+            has = atLineStart;
           } else {
             final unit = text[at - 1];
             final set = sets[code[pc + 3]];
@@ -472,7 +472,7 @@ class Machine({
                 (unit < 128
                     ? set.ascii[unit] != 0
                     : _hasOtherBefore(set, at)) ||
-                (unit == 0x0a && start & 2 != 0 && at < length);
+                (unit == 0x0a && atLineStart && at < length);
           }
           if (has == (code[pc + 1] != 0)) {
             pc += 5;
@@ -637,15 +637,21 @@ class Machine({
 
   /// Drops the choices from [from] on and keeps what the groups were before.
   /// Returns the new end of the stack.
-  int _keepGroups(int from, int top, int groupsEnd) {
+  ///
+  /// In a call it also keeps what the registers of the program were: this may be
+  /// a call out of the same part, which goes on with them when this one fails.
+  int _keepGroups(int from, int top, Program program) {
     final stack = _stack;
-    if (_keptIn.length < groupsEnd) _keptIn = Int32List(groupsEnd * 2);
+    final end = _registers[SystemRegister.frame] == _nowhere
+        ? program.groupsEnd
+        : program.registerCount;
+    if (_keptIn.length < end) _keptIn = Int32List(end * 2);
     final kept = ++_keepCount;
     var to = from - 2;
     for (var i = from; i < top; i += 2) {
       final register = ~stack[i];
       if (register < 0 ||
-          register >= groupsEnd ||
+          register >= end ||
           register == SystemRegister.unused ||
           // All are taken back together, so that only the oldest counts.
           _keptIn[register] == kept) {

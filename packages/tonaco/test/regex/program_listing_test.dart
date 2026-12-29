@@ -504,7 +504,7 @@ void main() {
 16 accept
 4 registers''',
     '(?<=[ab]c|^)': '''
-1 previous 1 @0 [c] 3
+1 previous 1 @0 [c] 1
 2 mark r0
 3 previous 1 @15 [c] 0
 4 fork @5 @15
@@ -518,7 +518,7 @@ void main() {
 12 behindLeave r1
 13 cut r1 0
 14 jump @16
-15 previous 1 @0 [] 3
+15 previous 1 @0 [] 1
 16 cut r0 0
 17 accept
 5 registers''',

@@ -83,9 +83,8 @@ abstract final class Op {
   /// `wanted, target, set, whether the end does it too`: what stands next.
   static const next = 22;
 
-  /// `wanted, target, set, start of what`: what stands before. The last is 1 if
-  /// the start of the text does it too, 2 if a line break does that is not the
-  /// last character, 3 for both.
+  /// `wanted, target, set, whether the start of a line does it too`: what stands
+  /// before. A line does not start behind the last character of the text.
   static const previous = 23;
 
   /// `register, min, max or -1, target or -1`: goes back by the least number of

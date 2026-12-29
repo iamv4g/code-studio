@@ -70,6 +70,7 @@ void main() {
       ('(?~b)', '\u{10000}b', [(0, 2)]),
       // The first characters that are not in ASCII, and in the text or not.
       ('[^a]', '\x80', [(0, 1)]),
+      ('[^b]a', '\u{10000}a', [(0, 3)]),
       ('[^a]b', '\x80b', [(0, 2)]),
       (r'\w', '\x80', null),
       ('[^a]*', '\x80\x80', [(0, 2)]),
@@ -162,6 +163,7 @@ void main() {
       (r'(?($)|b)', 'b', [(0, 1)]),
       (r'(?(\G)a|b)', 'cb', [(1, 2)]),
       (r'(?(\b)a|b)', 'ab', [(0, 1)]),
+      (r'(?(\b)a|b)', 'xb', [(1, 2)]),
       (r'(?(\z)|b)', 'ab', [(1, 2)]),
       (r'(?(\Z)|b)', 'ab', [(1, 2)]),
       ('(?((?=ab))a|b)', 'cb', [(1, 2)]),
@@ -180,6 +182,12 @@ void main() {
 
   test('a group that calls itself out of what makes no choices', () {
     expectMatches([
+      // The call matches, but not what is behind it.
+      (r'(?<a>(?>x(?:\g<a>y|w)|)w)', 'xww', [(0, 3), (0, 3)]),
+      (r'(?<a>(?=(x(?:\g<a>y|w)|))x?w+)', 'xww', [(0, 3), (0, 3), (0, 2)]),
+      (r'(?<a>(?!x(?:\g<a>y|w)z|q)x?w+)', 'xww', [(0, 3), (0, 3)]),
+      (r'(?<a>(?<=x(?:\g<a>y|w)|^)x?w\z)', 'xww', [(2, 3), (2, 3)]),
+      (r'(?<a>(?(x(?:\g<a>y|w))w|)w?)y?', 'xww', [(0, 3), (0, 3)]),
       (r'(?<a>(?>x(?:\g<a>|z)|)w)', 'xzw', [(0, 3), (0, 3)]),
       (r'(?<a>(?>x(?:\g<a>|z)|)w)', 'xzy', null),
       (r'(?<a>(?=(x(?:\g<a>|z)|))x?z?w)', 'xzw', [(0, 3), (0, 3), (0, 3)]),
@@ -340,6 +348,8 @@ void main() {
       ('(?>(a)|b)*+c', 'abab', null, 46),
       ('(?=(a)|b)[ab]c', 'abab', null, 24),
       (r'(?=ab\Z)a', 'ab', (0, 1), 3),
+      (r'(?=ab\Z)', 'ab', (0, 0), 2),
+      ('(?>()|b)', 'a', (0, 0), 2),
       (r'(?=\w\w\b)ab?;', 'ab;', (0, 3), 5),
       ('(?!ab|ac)a', 'abacad', (4, 5), 3),
       ('(?!a+b)a', 'aaab', null, 15),

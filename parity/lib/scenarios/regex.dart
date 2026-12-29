@@ -23,7 +23,9 @@ class RegexScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    var pattern = _Expression(rng).alternation(1 + rng.below(4));
+    var pattern = rng.below(8) == 0
+        ? _Recursion(rng).expression()
+        : _Expression(rng).alternation(1 + rng.below(4));
     final ignoresCase = pattern.contains('(?i');
     if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
     final letters = [
@@ -225,9 +227,13 @@ class _Expression(final Rng rng) {
   };
 
   /// What can stand in a look-behind, and what the wasm matches right there.
-  String _behind(int depth) =>
-      [for (var i = 1 + rng.below(3); i > 0; i--) _sequenceBehind(depth)]
-          .join('|');
+  String _behind(int depth) {
+    final sequences = [
+      for (var i = 1 + rng.below(3); i > 0; i--) _sequenceBehind(depth),
+    ];
+    // Behind something of several lengths the wasm looks at a wrong place.
+    return '${_pick(rng, _boundaries)}${sequences.join('|')}';
+  }
 
   String _sequenceBehind(int depth) {
     final nodes = [
@@ -235,8 +241,7 @@ class _Expression(final Rng rng) {
     ];
     final areRepeats = nodes.every((node) => _isRepeat.hasMatch(node));
     if (nodes.length > 1 && areRepeats) nodes.add(_pick(rng, _texts));
-    // Behind a repeat the wasm looks at a wrong place.
-    return '${_pick(rng, _boundaries)}${nodes.join()}';
+    return nodes.join();
   }
 
   static const _boundaries = ['', '', '', '', '', r'\b', r'\B'];
@@ -269,6 +274,36 @@ class _Expression(final Rng rng) {
   /// Whether a count behind [node] is one for all of it.
   static bool _isOne(String node) =>
       node.runes.length == 1 || _sets.contains(node);
+}
+
+/// Makes an expression with a group that calls itself, out of what takes its
+/// choices back or drops them.
+class _Recursion(final Rng rng) {
+  static const _parts = [
+    ...['a', 'b', 'c', 'a?', 'b?', '[ab]', 'b*', '(?:ab|a)'],
+  ];
+
+  String expression() =>
+      '(${_alternation(2)})${_pick(rng, const ['', 'c?', 'b'])}';
+
+  String _alternation(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _sequence(depth)].join('|');
+
+  String _sequence(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _node(depth)].join();
+
+  String _node(int depth) => switch (depth == 0 ? 0 : rng.below(12)) {
+    < 4 => _pick(rng, _parts),
+    4 || 5 => '(?>${_alternation(depth - 1)})',
+    6 => '(?=${_alternation(depth - 1)})',
+    7 => '(?!${_alternation(depth - 1)})',
+    8 => '(${_alternation(depth - 1)})',
+    9 =>
+      '(?:${_alternation(depth - 1)})'
+          '${_pick(rng, const ['', '?', '*', '{1,2}'])}',
+    // A letter in front, so that the group does not begin with itself.
+    _ => 'a\\g<1>${_pick(rng, const ['', 'b', 'c'])}',
+  };
 }
 
 /// Compares which expressions are valid.

@@ -683,8 +683,14 @@ class _Compiler(final RegexTree _tree) {
 
   /// Writes a check of what stands before, and returns the operand for where it
   /// goes if it is something else.
-  int _checkLast(({CharSet set, int start}) last) =>
-      _add(Op.previous, [1, 0, _set(last.set), last.start]) + 1;
+  int _checkLast(({CharSet set, bool atLineStart}) last) =>
+      _add(Op.previous, [
+        _bit(true),
+        0,
+        _set(last.set),
+        _bit(last.atLineStart),
+      ]) +
+      1;
 
   /// Writes code that matches [node] so that it ends here.
   ///
@@ -730,11 +736,13 @@ class _Compiler(final RegexTree _tree) {
   /// The set of what stands before a position up to which [node] matches, and what
   /// else does it as in [Op.previous]. It may hold too much. Null if nothing is
   /// known.
-  ({CharSet set, int start})? _lastOf(Node node) {
+  ({CharSet set, bool atLineStart})? _lastOf(Node node) {
     switch (node) {
       case TextNode(codePoints: [..., final last], :final ignoreCase):
-        if (!ignoreCase) return (set: CharSet.single(last), start: 0);
-        return _isExact ? (set: CaseFolding.equalTo(last), start: 0) : null;
+        if (!ignoreCase) return (set: CharSet.single(last), atLineStart: false);
+        return _isExact
+            ? (set: CaseFolding.equalTo(last), atLineStart: false)
+            : null;
       case SequenceNode(:final nodes):
         for (final node in nodes.reversed) {
           if (_lastOf(node) case final last?) return last;
@@ -743,14 +751,14 @@ class _Compiler(final RegexTree _tree) {
         return null;
       case AlternationNode(:final nodes):
         var set = CharSet.empty;
-        var start = 0;
+        var atLineStart = false;
         for (final node in nodes) {
           final last = _lastOf(node);
           if (last == null) return null;
           set |= last.set;
-          start |= last.start;
+          atLineStart |= last.atLineStart;
         }
-        return (set: set, start: start);
+        return (set: set, atLineStart: atLineStart);
       case RepeatNode(:final body, min: > 0) ||
           GroupNode(:final body, isCalled: false) ||
           AtomicNode(:final body):
@@ -762,29 +770,29 @@ class _Compiler(final RegexTree _tree) {
 
   /// The set of what must stand before a position so that [node] matches up to
   /// it, if that alone decides, and what else does it as in [Op.previous].
-  static ({CharSet set, int start})? _previousSetOf(Node node) {
+  static ({CharSet set, bool atLineStart})? _previousSetOf(Node node) {
     switch (node) {
       case SetNode(:final set):
-        return (set: set, start: 0);
+        return (set: set, atLineStart: false);
       case TextNode(codePoints: [final single], :final ignoreCase):
         return (
           set: ignoreCase
               ? CaseFolding.equalTo(single)
               : CharSet.single(single),
-          start: 0,
+          atLineStart: false,
         );
       case AssertionNode(assertion: .lineStart):
-        return (set: CharSet.empty, start: 3);
+        return (set: CharSet.empty, atLineStart: true);
       case AlternationNode(:final nodes):
         var set = CharSet.empty;
-        var start = 0;
+        var atLineStart = false;
         for (final node in nodes) {
           final one = _previousSetOf(node);
           if (one == null) return null;
           set |= one.set;
-          start |= one.start;
+          atLineStart |= one.atLineStart;
         }
-        return (set: set, start: start);
+        return (set: set, atLineStart: atLineStart);
       case _:
         return null;
     }
@@ -890,9 +898,15 @@ class _Compiler(final RegexTree _tree) {
         ({required isWanted}) {
           final all = AlternationNode(sets);
           if (isBehind) {
-            final (:set, :start) = _previousSetOf(all)!;
+            final (:set, :atLineStart) = _previousSetOf(all)!;
             return [
-              _add(Op.previous, [_bit(isWanted), 0, _set(set), start]) + 1,
+              _add(Op.previous, [
+                    _bit(isWanted),
+                    0,
+                    _set(set),
+                    _bit(atLineStart),
+                  ]) +
+                  1,
             ];
           }
           final (:set, :atEnd) = nextSetOf(all)!;
