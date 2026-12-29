@@ -719,3 +719,6 @@ packages/tonaco/lib/src/regex/oniguruma_reader.dart	_rawCodePoint: 0xf5 => 246 #
 packages/tonaco/lib/src/regex/machine.dart	_runOther: width > 0 => width >= 0 #1	Where no character of the set stands, the choice only fails when it is taken.
 packages/tonaco/lib/src/regex/compiler.dart	_behind: 1 => 2 #1	Each number below 0 says that there is no target.
 packages/tonaco/lib/src/regex/compiler.dart	_behind: 1 => 2 #2	Each number below 0 says that there is no target.
+packages/tonaco/lib/src/regex/machine.dart	setText: _frames.length > _mostKept => _frames.length >= _mostKept #1	The list is then replaced by a smaller one also when it has just the size that may stay: it holds nothing between two texts, and it grows when it has to.
+packages/tonaco/lib/src/regex/machine.dart	_runOther: frameEnd > maxStack => frameEnd >= maxStack #1	It gives up one number earlier. How deep the calls get before is no promise, only that they end.
+packages/tonaco/lib/src/regex/machine.dart	_runOther: 1 => 2 #30	`stepsLeft` is then -2. `matchAt` only looks whether it is below 0, and sets it to 0.

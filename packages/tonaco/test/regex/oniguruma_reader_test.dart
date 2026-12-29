@@ -147,6 +147,7 @@ void main() {
     'what Oniguruma reads in a way of its own',
     () => expectMatches(const [
       (r'(?:(a\g<1>)){0}a', 'a', [(0, 1), null]),
+      ('[[:a:b:]]', 'b]', [(0, 2)]),
       ('(?:ab){1}*', 'abab', [(0, 2)]),
       ('(?:ab){1}?c', 'ac', [(0, 2)]),
       ('(?:ab){1}{1}*', 'abbb', [(0, 4)]),

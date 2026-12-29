@@ -29,7 +29,14 @@ class RegexScenario extends Scenario {
     final isLooped = rng.below(16) == 0;
     var pattern = isLooped ? _looped(rng) : _anyExpression(rng);
     final ignoresCase = pattern.contains('(?i');
-    if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
+    // A number behind the `1` is a level, which is not supported.
+    pattern = pattern.replaceAll(RegExp(r'\(\?\(1[-+]\d'), '(?(1');
+    if (ignoresCase) {
+      // It has `s` and `ß`, see `port/notes/coloring.md`.
+      pattern = pattern
+          .replaceAll(_severalS, 'ss')
+          .replaceAll('[:alpha:]', '[:digit:]');
+    }
     final letters = [
       ..._letters,
       if (!ignoresCase || !_reference.hasMatch(pattern)) 'ẞ',
@@ -172,14 +179,15 @@ String _looped(Rng rng) {
     return '${_pick(rng, const ['(?:', '(?>', '(?=', '(?i:'])}$body)';
   }
 
-  final group = '(${part(1)}|${part(0)}|${part(0)})';
+  // Of a short body the wasm makes copies, which are not a loop.
+  final group = '(${part(1)}|${part(0)}|${part(0)}|-a|-b|-c|-_)';
   final body = switch (rng.below(4)) {
     0 => group,
     1 => '$group|${part(1)}',
     2 => '${part(1)}|$group',
     _ => '${part(1)}$group${part(1)}',
   };
-  // With `{2}`, the wasm does not take back what the group was.
+  // With `{2}`, it does not take back what the group was.
   final count = _pick(rng, const ['*', '+', '{2,}', '{1,3}']);
   return '(?:$body)$count${_pick(rng, const ['', '?'])}'
       '${_pick(rng, const ['', 'a', 'b', r'\1', r'$'])}';

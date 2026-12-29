@@ -69,6 +69,7 @@ void main() {
       (r'(?i)\x{10000}a', '\u{10000}A', [(0, 3)]),
       (r'(?i)(\x{10000}a)\1', '\u{10000}a\u{10000}A', [(0, 6), (0, 3)]),
       ('(?~b)', '\u{10000}b', [(0, 2)]),
+      (r'(?~[^\x{10000}])', '\u{10000}b', [(0, 2)]),
       ('((?~b))[^b]b', '\u{10000}b', [(0, 3), (0, 0)]),
       // The first characters that are not in ASCII, and in the text or not.
       ('[^a]', '\x80', [(0, 1)]),
@@ -273,6 +274,8 @@ void main() {
       (r'(?:(?~|e|(?:\1b)?)(x|\G)){2,}?a', 'xa', matches),
       (r'(?:(?=(?~\1b))(x|\G)){2,}?a', 'xa', matches),
       (r'(?:(?=(?~b))(x|\G)){2,}?a', 'xa', null),
+      (r'\1c|(?:(x|\G)){2,}a', 'xa', matches),
+      (r'c|(?:(x|\G)){2,}a', 'xa', null),
       // In the group itself.
       (r'(?:(x|\G|b\1)){2,}?a', 'xa', matches),
       (r'(?:(\1b|x|\G)){2,}?a', 'xa', null),
