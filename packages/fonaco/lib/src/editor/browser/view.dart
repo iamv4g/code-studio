@@ -36,6 +36,7 @@ import 'view_parts/rulers/rulers.dart';
 import 'view_parts/scroll_decoration/scroll_decoration.dart';
 import 'view_parts/selections/selections.dart';
 import 'view_parts/view_cursors/view_cursors.dart';
+import 'view_parts/view_lines/glyph_atlas.dart';
 import 'view_parts/view_lines/line_text.dart';
 import 'view_parts/view_lines/view_lines.dart';
 import 'view_parts/whitespace/whitespace.dart';
@@ -105,6 +106,14 @@ enum PointerPlace {
 class EditorLayer(final void Function(Canvas canvas, Size size) paint)
     extends ChangeNotifier {
   void needsPaint() => notifyListeners();
+}
+
+/// The one with the text. How its letters are drawn depends on where it lies.
+class TextLayer(
+  final void Function(Canvas canvas, Size size, TextPicture picture)
+  paintPlaced,
+) extends EditorLayer {
+  this : super((canvas, size) => paintPlaced(canvas, size, TextPicture()));
 }
 
 /// The view of an editor: hears what changes, prepares its parts once for each
@@ -220,7 +229,7 @@ class EditorView(
   /// The background with what lies on it behind the text. It is apart from the
   /// text, so that a selection does not paint that again.
   late final EditorLayer backgroundLayer = EditorLayer(_paintBackground);
-  late final EditorLayer textLayer = EditorLayer(_paintText);
+  late final TextLayer textLayer = TextLayer(_paintText);
 
   /// What lies left of the text: the numbers of the lines, on their background.
   /// Neither a letter nor a selection changes it.
@@ -1030,14 +1039,18 @@ class EditorView(
     canvas.restore();
   }
 
-  void _paintText(Canvas canvas, Size size) {
+  void _paintText(Canvas canvas, Size size, TextPicture picture) {
     final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
         .configuration
         .options
         .get(.layoutInfo);
     _clipToContent(canvas, () {
       canvas.translate(contentLeft.toDouble(), 0);
-      _lines.paint(canvas, Size(contentWidth.toDouble(), height.toDouble()));
+      _lines.paint(
+        canvas,
+        Size(contentWidth.toDouble(), height.toDouble()),
+        picture,
+      );
     });
   }
 

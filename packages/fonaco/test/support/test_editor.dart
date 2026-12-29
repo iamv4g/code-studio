@@ -10,6 +10,7 @@ import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view/rendering_context.dart';
 import 'package:fonaco/src/editor/browser/view/view_part.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_lines.dart';
 
@@ -184,7 +185,10 @@ class TestEditor(
   Future<TestPicture> draw() {
     if (hasOnlyLines) {
       prepare();
-      return _picture(this.size, (canvas) => lines.paint(canvas, this.size));
+      return _picture(
+        this.size,
+        (canvas) => lines.paint(canvas, this.size, TextPicture()),
+      );
     }
     view.render();
     final EditorEnvironment(:width, :height) = configuration.environment;

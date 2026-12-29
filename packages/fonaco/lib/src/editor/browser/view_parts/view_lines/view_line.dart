@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:donaco/view.dart';
 
+import 'glyph_atlas.dart';
 import 'line_text.dart';
 
 /// What of a line is known to be as it is drawn.
@@ -135,8 +136,9 @@ class ViewLine() implements IVisibleLine {
     Offset origin, {
     required double from,
     required double to,
+    GlyphAtlas? atlas,
   }) => _text
-    ?..paint(canvas, origin, from: from, to: to)
+    ?..paint(canvas, origin, from: from, to: to, atlas: atlas)
     ..release(from: from, to: to);
 
   @override

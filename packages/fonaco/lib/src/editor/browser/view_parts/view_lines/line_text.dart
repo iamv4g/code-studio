@@ -2,11 +2,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:donaco/donaco.dart' show CharacterSet, FontInfo;
+import 'package:donaco/donaco.dart'
+    show CharacterSet, EditorFontLigatures, FontInfo;
 import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../../config/font_style.dart';
+import 'glyph_atlas.dart';
 
 /// How the characters of a part of a line look.
 @immutable
@@ -131,13 +133,14 @@ class LineTypesetter({
   final Map<String, PartStyle> _styles = {};
   final Map<({PartStyle style, bool isMark}), TextStyle> _textStyles = {};
 
-  late final ({double ascent, double descent}) _metrics = () {
+  late final ({double ascent, double descent, double baseline}) _metrics = () {
     final paragraph = _layout(const [_Run('0', PartStyle())], .ltr);
     final LineMetrics(:ascent, :descent) = paragraph
         .computeLineMetrics()
         .single;
+    final baseline = paragraph.alphabeticBaseline;
     paragraph.dispose();
-    return (ascent: ascent, descent: descent);
+    return (ascent: ascent, descent: descent, baseline: baseline);
   }();
 
   /// How far the engine draws a text to the right of where it is put: half of the
@@ -150,10 +153,50 @@ class LineTypesetter({
   /// How far below the top of a line of this height its characters stand: a
   /// whole number of the pixels of the screen, so that all lines are as sharp.
   double baselineIn(double lineHeight) {
-    final (:ascent, :descent) = _metrics;
+    final (:ascent, :descent, baseline: _) = _metrics;
     final baseline = (lineHeight + ascent - descent) / 2;
     return (baseline * font.pixelRatio).roundToDouble() / font.pixelRatio;
   }
+
+  /// What draws plain text, or null if the font joins letters or has space between
+  /// them, so that only the engine knows how it looks. Who asks releases it.
+  GlyphAtlas? acquireAtlas() =>
+      GlyphAtlas.isEnabled &&
+          !_hasSpace &&
+          font.isMonospace &&
+          font.fontFeatureSettings == EditorFontLigatures.off.settings
+      ? .acquire(
+          font,
+          cell: _cell,
+          ascent: _metrics.ascent,
+          descent: _metrics.descent,
+          reported: _metrics.baseline,
+          layout: _layoutWith(
+            LineTypesetter(
+              font: font,
+              defaultStyle: const PartStyle(),
+              styleOf: (_) => null,
+              hasTabularDigits: hasTabularDigits,
+            ),
+          ),
+        )
+      : null;
+
+  /// The atlas can be there for longer than the editor that asked first. So this one
+  /// knows no view.
+  static Paragraph Function(String text, GlyphStyle look) _layoutWith(
+    LineTypesetter typesetter,
+  ) =>
+      (text, look) => typesetter._layout([
+        _Run(
+          text,
+          PartStyle(
+            color: look.color,
+            isBold: look.isBold,
+            isItalic: look.isItalic,
+          ),
+        ),
+      ], .ltr);
 
   /// [hasOtherFonts] tells that the places of the characters cannot be computed
   /// from the widths of [font].
@@ -470,6 +513,13 @@ class LineText._(
       if (piece._width != null) i,
   ];
 
+  /// Which pieces have what an atlas needs now.
+  @visibleForTesting
+  List<int> get withGrid => [
+    for (final (i, piece) in _all.pieces.indexed)
+      if (piece._grid != null) i,
+  ];
+
   /// Which pieces are laid out now.
   @visibleForTesting
   List<int> get laidOut => [
@@ -499,7 +549,7 @@ class LineText._(
       for (final piece in pieces) {
         final wasLaidOut = piece._paragraph != null;
         piece.widthWith(this);
-        if (!wasLaidOut) {
+        if (!wasLaidOut && piece._paragraph != null) {
           piece.dispose();
         }
       }
@@ -777,6 +827,7 @@ class LineText._(
     Offset origin, {
     required double from,
     required double to,
+    GlyphAtlas? atlas,
   }) {
     final pieces = _all.pieces;
     for (var i = 0; i < pieces.length; i++) {
@@ -791,7 +842,19 @@ class LineText._(
           continue;
         }
       }
-      piece.paint(canvas, origin.translate(_start + piece.left, 0), this);
+      final place = origin.translate(_start + piece.left, 0);
+      // In a draft what is ready comes as it will stay: to draw all of a page for the
+      // first time in one picture takes as long as two.
+      if (atlas != null && !(atlas.isDraft && piece._picture != null)) {
+        if (piece.gridWith(this) case final grid? when atlas.add(grid, place)) {
+          if (!atlas.isDraft) {
+            piece.sparePicture();
+          }
+          continue;
+        }
+      }
+      atlas?.drawAdded();
+      piece.paint(canvas, place, this);
     }
     if (_overflow case final overflow?) {
       if (!isWidthKnown) {
@@ -799,9 +862,40 @@ class LineText._(
       }
       final left = _direction == .rtl ? 0.0 : _textWidth;
       if (left < to) {
+        atlas?.drawAdded();
         overflow.paint(canvas, origin.translate(left, 0));
       }
     }
+  }
+
+  /// Makes the paragraphs between [from] and [to] as long as [mayGoOn] says so. Returns
+  /// whether all are there.
+  bool prepareParagraphs({
+    required double from,
+    required double to,
+    required bool Function() mayGoOn,
+  }) {
+    final pieces = _all.pieces;
+    for (var i = 0; i < pieces.length; i++) {
+      _place(i);
+      final piece = pieces[i];
+      if (piece.left >= to) {
+        break;
+      }
+      if (i + 1 < pieces.length) {
+        _place(i + 1);
+        if (pieces[i + 1].left <= from) {
+          continue;
+        }
+      }
+      if (piece._picture == null) {
+        if (!mayGoOn()) {
+          return false;
+        }
+        piece.prepare(this);
+      }
+    }
+    return true;
   }
 
   /// Lets go what is far from [from] and [to]. It is made again when it is
@@ -955,7 +1049,54 @@ class _Piece(final int start) {
             .reduce(math.min)
       : 0;
 
-  Paragraph paragraphWith(LineText line) =>
+  GridGlyphs? _grid;
+  bool _hasGrid = true;
+
+  /// The characters as those of an atlas, or null if one of them is not a cell with a
+  /// look of its own.
+  GridGlyphs? gridWith(LineText line) {
+    if (_grid case final grid?) {
+      return grid;
+    }
+    if (!_hasGrid) {
+      return null;
+    }
+    _hasGrid =
+        line._isMonospace &&
+        line._input.isLtr &&
+        line._typesetter._computeWidth(items) != null &&
+        items.every(
+          (item) =>
+              item is _Run &&
+              !item.style._isVisibleSpace &&
+              item.style.emptyWidth == 0,
+        );
+    if (_hasGrid) {
+      _grid = GridGlyphs([
+        for (final item in items)
+          if (item case _Run(:final text, :final style))
+            (
+              text,
+              (
+                color: style.color,
+                isBold: style.isBold,
+                isItalic: style.isItalic,
+              ),
+            ),
+      ]);
+    }
+    return _grid;
+  }
+
+  /// The paragraph, to find places in it.
+  Paragraph paragraphWith(LineText line) {
+    _isMeasured = true;
+    return _paragraphOf(line);
+  }
+
+  bool _isMeasured = false;
+
+  Paragraph _paragraphOf(LineText line) =>
       _paragraph ??= line._typesetter._layout(items, line._direction);
 
   void paint(Canvas canvas, Offset origin, LineText line) {
@@ -974,6 +1115,12 @@ class _Piece(final int start) {
     canvas.restore();
   }
 
+  /// Does the work of [paint] ahead.
+  void prepare(LineText line) {
+    _isDrawn = true;
+    _picture ??= _record(line);
+  }
+
   Picture _record(LineText line) {
     final recorder = PictureRecorder();
     _draw(Canvas(recorder), line);
@@ -983,7 +1130,7 @@ class _Piece(final int start) {
   /// Draws the piece with its baseline at 0.
   void _draw(Canvas canvas, LineText line) {
     final typesetter = line._typesetter;
-    final paragraph = paragraphWith(line);
+    final paragraph = _paragraphOf(line);
     canvas.drawParagraph(
       paragraph,
       Offset(-indentWith(line), -paragraph.alphabeticBaseline),
@@ -1014,12 +1161,22 @@ class _Piece(final int start) {
     }
   }
 
-  void dispose() {
-    _paragraph?.dispose();
-    _paragraph = null;
+  /// Lets go of what only [paint] needs, most likely not again. A paragraph that was
+  /// asked for places is asked for them in each picture, such as by a selection.
+  void sparePicture() {
+    if (!_isMeasured) {
+      _paragraph?.dispose();
+      _paragraph = null;
+    }
     _picture?.dispose();
     _picture = null;
     _isDrawn = false;
+  }
+
+  void dispose() {
+    _isMeasured = false;
+    sparePicture();
+    _grid = null;
   }
 }
 
@@ -1050,7 +1207,7 @@ class _OverflowButton(
   /// It is higher than the text and may reach into the lines around it. The text
   /// counts with whole pixels, as in a browser, so that the border is sharp.
   void paint(Canvas canvas, Offset origin) {
-    final (:ascent, :descent) = _typesetter._metrics;
+    final (:ascent, :descent, baseline: _) = _typesetter._metrics;
     final box = Rect.fromLTRB(
       origin.dx,
       origin.dy - ascent.roundToDouble() - _margin,
