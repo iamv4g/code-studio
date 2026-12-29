@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
+import 'package:fonaco/src/editor/browser/controller/edit_context/system_text_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 
 import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
@@ -31,6 +32,27 @@ class _CountedPlace extends RenderProxyBox {
   void applyPaintTransform(RenderObject child, Matrix4 transform) {
     count++;
     super.applyPaintTransform(child, transform);
+  }
+}
+
+/// A page that tells what is typed and composed in it.
+class _Page {
+  void Function({required bool isCancelled})? onInput;
+  void Function(String text)? onUpdate;
+  void Function()? onEnd;
+
+  IDisposable listen({
+    required void Function({required bool isCancelled}) onInput,
+    required void Function(String text) onUpdate,
+    required void Function() onEnd,
+  }) {
+    if (this.onUpdate != null) {
+      throw StateError('Somebody listens already.');
+    }
+    this.onInput = onInput;
+    this.onUpdate = onUpdate;
+    this.onEnd = onEnd;
+    return toDisposable(() => this.onInput = this.onUpdate = this.onEnd = null);
   }
 }
 
@@ -643,6 +665,188 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  group('in a browser', () {
+    late TestEditor editor;
+    late TestSystem system;
+    late _Page page;
+
+    /// The input of [editor], as in a browser but on the VM.
+    SystemTextInput connect(WidgetTester tester) => SystemTextInput(
+      editor.viewModel,
+      TestCommands(editor),
+      view: editor.view,
+      viewId: tester.view.viewId,
+      onClosed: () {},
+      listenToInput: page.listen,
+    );
+
+    void testBrowser(
+      String name,
+      Future<void> Function(WidgetTester tester) body, {
+      bool hasSemantics = true,
+      EditorOptions? options,
+    }) => testWidgets(name, (tester) async {
+      editor = TestEditor('one\ntwo', options: options, isShown: false);
+      addTearDown(editor.dispose);
+      system = TestSystem(tester);
+      page = _Page();
+      tester.platformDispatcher.semanticsEnabledTestValue = hasSemantics;
+      addTearDown(tester.platformDispatcher.clearSemanticsEnabledTestValue);
+      await body(tester);
+      await tester.pump(const Duration(seconds: 1));
+      expect(page.onUpdate, isNull);
+      tester.platformDispatcher.clearSemanticsEnabledTestValue();
+    });
+
+    TextEditingValue at(int offset, String text) => TextEditingValue(
+      text: text,
+      selection: .collapsed(offset: offset),
+    );
+
+    testBrowser('letters come as the whole text with the semantics on', (
+      tester,
+    ) async {
+      final input = connect(tester);
+      expect(system.configuration, containsPair('enableDeltaModel', false));
+      await tester.pump();
+      system.calls.clear();
+      await system.sendWhole(at(1, 'oone'));
+      await system.sendWhole(at(2, 'ooone'));
+      expect(editor.model.getValue(), 'ooone\ntwo');
+      // A program puts a letter in front, of which the page hears at once.
+      editor.model.applyEdits([
+        SingleEditOperation.insert(const Position(1, 1), 'x'),
+      ]);
+      await tester.idle();
+      expect(system.value.text, 'xooone');
+      expect(system.calls, ['TextInput.setEditingState']);
+      await system.sendWhole(at(4, 'xoooone'));
+      expect(editor.model.getValue(), 'xoooone\ntwo');
+      expect(system.calls, hasLength(1));
+      input.dispose();
+    });
+
+    testBrowser('each cursor gets the letter that was selected', (
+      tester,
+    ) async {
+      final previous = operatingSystem;
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = previous);
+      final input = connect(tester);
+      await tester.pump();
+      // An input that the page has cancelled is none, and what follows is a move.
+      for (final (isCancelled, expected) in [
+        (true, 'one\ntwo'),
+        (false, 'one\newo'),
+      ]) {
+        editor.viewModel.setSelections('test', const [
+          Selection(1, 3, 1, 4),
+          Selection(2, 1, 2, 2),
+        ]);
+        await tester.idle();
+        expect(system.value.text, 'one\ntwo');
+        page.onInput!(isCancelled: isCancelled);
+        await system.sendWhole(at(3, 'one\ntwo'));
+        expect(editor.model.getValue(), expected);
+      }
+      input.dispose();
+    }, options: EditorOptions(accessibilitySupport: .enabled));
+
+    testBrowser('the page says what is composed', (tester) async {
+      final input = connect(tester);
+      await tester.pump();
+      system.calls.clear();
+      expect(input.isComposing, isFalse);
+      for (final (composed, text) in [('n', 'none'), ('ni', 'nione')]) {
+        page.onUpdate!(composed);
+        await system.sendWhole(at(composed.length, text));
+        expect(input.isComposing, isTrue);
+        expect(editor.model.getValue(), '$text\ntwo');
+      }
+      page.onEnd!();
+      expect(input.isComposing, isFalse);
+      page.onEnd!();
+      await tester.pump();
+      await system.sendWhole(at(3, 'niaone'));
+      expect(input.isComposing, isFalse);
+      expect(editor.model.getValue(), 'niaone\ntwo');
+      expect(system.calls, isEmpty);
+      input.dispose();
+    });
+
+    testBrowser('a composition ends with a new connection', (tester) async {
+      final input = connect(tester);
+      await tester.pump();
+      page.onUpdate!('n');
+      await system.sendWhole(at(1, 'none'));
+      system.calls.clear();
+      editor.viewModel.setSelections('test', const [Selection(2, 4, 2, 4)]);
+      await tester.idle();
+      expect(input.isComposing, isFalse);
+      expect(system.calls, contains('TextInput.setClient'));
+      expect(system.value, at(3, 'two'));
+      await system.sendWhole(at(4, 'twox'));
+      expect(input.isComposing, isFalse);
+      expect(editor.model.getValue(), 'none\ntwox');
+      input.dispose();
+    });
+
+    testBrowser('the field is told after each new connection', (tester) async {
+      final content = editor.view.screenReaderContent;
+      final ids = <int>[];
+      content.onChanged = () => ids.add(content.inputId);
+      final first = connect(tester);
+      // The engine blurs the field before in a timer.
+      expect(ids, isEmpty);
+      await tester.pump(Duration.zero);
+      expect(ids, hasLength(1));
+      first.dispose();
+      connect(tester).dispose();
+      await tester.pump(Duration.zero);
+      expect(ids, hasLength(1));
+      final last = connect(tester);
+      await tester.pump(Duration.zero);
+      expect(ids, hasLength(2));
+      expect(ids.last, greaterThan(ids.first));
+      last.dispose();
+    });
+
+    testBrowser('letters come as changes without the semantics', (
+      tester,
+    ) async {
+      final input = connect(tester);
+      expect(system.configuration, containsPair('enableDeltaModel', true));
+      expect(page.onUpdate, isNull);
+      await tester.pump();
+      expect(editor.view.screenReaderContent.inputId, 0);
+      // They can go on later: the page keeps the field that it has then.
+      tester.platformDispatcher.semanticsEnabledTestValue = true;
+      await tester.pump();
+      expect(page.onUpdate, isNull);
+      await system.type('x');
+      expect(editor.model.getValue(), 'xone\ntwo');
+      input.dispose();
+      final next = connect(tester);
+      expect(system.configuration, containsPair('enableDeltaModel', false));
+      next.dispose();
+    }, hasSemantics: false);
+  });
+
+  testInput('elsewhere the semantics change nothing', 'one', (
+    tester,
+    editor,
+    system,
+  ) async {
+    await tester.pumpWidget(const SizedBox());
+    tester.platformDispatcher.semanticsEnabledTestValue = true;
+    addTearDown(tester.platformDispatcher.clearSemanticsEnabledTestValue);
+    await showInput(tester, editor);
+    expect(system.configuration, containsPair('enableDeltaModel', true));
+    await system.type('x');
+    expect(editor.model.getValue(), 'xone');
+    tester.platformDispatcher.clearSemanticsEnabledTestValue();
   });
 
   group('composition', () {

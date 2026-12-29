@@ -22,6 +22,14 @@ class ScreenReaderContent(
   void Function()? onChanged;
   ScreenReaderPage? _page;
 
+  /// Which connection to the text input types into the field, if a browser does.
+  int get inputId => _inputId;
+  int _inputId = 0;
+  set inputId(int value) {
+    _inputId = value;
+    onChanged?.call();
+  }
+
   this {
     _context.addEventHandler(this);
   }

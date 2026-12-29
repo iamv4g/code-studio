@@ -609,17 +609,15 @@ class EditContext(
   }
 
   /// [change] to a composed text as the system has made it to [piece].
-  static TextInputChange _correctComposition(
-    _Piece piece,
-    TextInputChange change,
-  ) {
+  TextInputChange _correctComposition(_Piece piece, TextInputChange change) {
     final _Piece(:state, composing: composing!) = piece;
     final (text: oldText, :selectionStart, :selectionEnd) = state;
     final TextInputChange(:start, :end) = change;
     // All of the composed text is new each time. When a part of it is selected, the
     // engine for macOS names only that part.
     final newComposing = change.composing;
-    if (operatingSystem == .macintosh &&
+    if (!_isInBrowser &&
+        operatingSystem == .macintosh &&
         newComposing != null &&
         selectionStart < selectionEnd &&
         selectionStart + newComposing.length <= change.newText.length) {

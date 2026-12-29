@@ -178,6 +178,12 @@ class TestSystem(final WidgetTester _tester) {
   Future<void> send(List<Map<String, Object?>> deltas) =>
       call('TextInputClient.updateEditingStateWithDeltas', {'deltas': deltas});
 
+  /// Tells all of [value], as a browser does with the semantics on.
+  Future<void> sendWhole(TextEditingValue value) {
+    this.value = value;
+    return call('TextInputClient.updateEditingState', value.toJSON());
+  }
+
   Future<void> call(String method, [Object? argument]) async {
     await _tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       SystemChannels.textInput.name,

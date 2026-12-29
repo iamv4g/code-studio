@@ -23,6 +23,7 @@ export 'src/editor/browser/controller/edit_context/edit_context.dart';
 export 'src/editor/browser/controller/edit_context/screen_reader_content.dart';
 export 'src/editor/browser/controller/edit_context/screen_reader_page.dart'
     show ScreenReaderPage;
+export 'src/editor/browser/controller/edit_context/whole_text_input.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';
 export 'src/editor/browser/controller/wheel_zoom.dart';
