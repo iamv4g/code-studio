@@ -441,6 +441,54 @@ void main() {
     }
   }
 
+  for (final linesPerPage in [null, 500]) {
+    final piece = linesPerPage == null ? 'a line' : 'a page';
+
+    testWith(
+      'a browser only moves the cursor out of a selection, with $piece',
+      'one\ntwo',
+      (editor, context, system, delegate) {
+        editor.selections = const [
+          Selection(1, 1, 1, 4),
+          Selection(2, 1, 2, 4),
+        ];
+        context
+          ..update()
+          ..apply(system.move(3));
+        expect(editor.value, 'one\ntwo');
+        expect(delegate.calls, isEmpty);
+      },
+      linesPerPage: linesPerPage,
+      isInBrowser: true,
+    );
+
+    // The cursor has just been where these changes end.
+    for (final (name, before, after, offset, value) in [
+      ('a line', const Position(1, 4), const Position(1, 3), 2, 'on\ntwo'),
+      if (linesPerPage != null)
+        ('two lines', const Position(2, 1), const Position(1, 4), 3, 'onetwo'),
+    ]) {
+      testWith(
+        'a browser deletes at once in $name, with $piece',
+        'one\ntwo',
+        (editor, context, system, _) {
+          editor.position = before;
+          context.update();
+          editor.position = after;
+          context
+            ..update()
+            ..apply(system.type('', start: offset, end: offset + 1));
+          expect(editor.value, value);
+          expect(editor.position, after);
+          // The system has it already.
+          expect(system.sentCount, 3);
+        },
+        linesPerPage: linesPerPage,
+        isInBrowser: true,
+      );
+    }
+  }
+
   group('Telex', () {
     late OperatingSystem previous;
     setUp(() {
