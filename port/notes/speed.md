@@ -582,7 +582,7 @@ The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the 
   | Vietnamese, paragraphs | 319 | 318 | 322 | 322 | 317 | 315 |
   | Vietnamese, atlas | 336 | 336 | 329 | 326 | 350 | 331 |
 
-  Single runs of one kind differ by up to 14 MB. After 190 quick steps of the zoom, a case that the table does not have, colored code had 384 with the atlas and 365 without, and after as many of the whole application 395 and 368. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
+  Single runs of one kind differ by up to 14 MB. After 190 quick steps of the zoom, a case that the table does not have, colored code had 384 with the atlas and 365 without, after as many of the whole application 395 and 368, and after as many changes of the size of the window 361 and 351. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
 - **From the key to the picture on the Mac** VS Code is still ahead, by 0.8 ms. The work of the frame is not the reason, as it is shorter here.
 
 **With less work the machine needs less:** for a letter on Windows the processor worked 10 ms and not 31 for each picture, and for the wheel 10 and not 29.
