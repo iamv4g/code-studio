@@ -63,6 +63,7 @@ void main() {
       ('(?<=😁)a', '😁a', [(2, 3)]),
       (r'(?<=[\x{1f601}])a', '😁a', [(2, 3)]),
       ('(?<=^.b?)a', '😁a', [(2, 3)]),
+      ('(?<=^.b?)a', '😁ba', [(3, 4)]),
       (r'\x{10000}a', '\u{10000}a', [(0, 3)]),
       (r'[\x{10000}]a', '\u{10000}a', [(0, 3)]),
       (r'(?i)\x{10000}a', '\u{10000}A', [(0, 3)]),
@@ -188,12 +189,26 @@ void main() {
       (r'(?<a>(?!x(?:\g<a>y|w)z|q)x?w+)', 'xww', [(0, 3), (0, 3)]),
       (r'(?<a>(?<=x(?:\g<a>y|w)|^)x?w\z)', 'xww', [(2, 3), (2, 3)]),
       (r'(?<a>(?(x(?:\g<a>y|w))w|)w?)y?', 'xww', [(0, 3), (0, 3)]),
+      (r'(?<a>(?!x(?:\g<a>y|w)w)x?w+)', 'xww', [(1, 3), (1, 3)]),
+      (
+        r'(x\g<1>|(?>[xw](x\g<1>y|x\g<1>w|(?=[xw]w)w)))',
+        'wwxwww',
+        [(1, 6), (1, 6), (2, 6)],
+      ),
       (r'(?<a>(?>x(?:\g<a>|z)|)w)', 'xzw', [(0, 3), (0, 3)]),
       (r'(?<a>(?>x(?:\g<a>|z)|)w)', 'xzy', null),
       (r'(?<a>(?=(x(?:\g<a>|z)|))x?z?w)', 'xzw', [(0, 3), (0, 3), (0, 3)]),
       (r'(?<a>(?!x(?:\g<a>|z)y|q)x?z?w)', 'xzw', [(0, 3), (0, 3)]),
       (r'(?<a>(?<=x(?:\g<a>|z)|)w)', 'xzw', [(2, 3), (2, 3)]),
     ]);
+  });
+
+  test('more groups and registers than the list of choices has room for', () {
+    final looks = '(?=a+)' * 300;
+    expect(find('(${looks}a\\g<1>?b)', 'aabb')!.first, (0, 4));
+    final loop = '(?:${'(a)?' * 200}b?)*c';
+    expect(find('$loop\\1\\200', 'ab'), isNull);
+    expect(find('$loop\\1?\\200?', 'abc')!.first, (0, 3));
   });
 
   test('groups are what they were when a choice is taken back', () {
@@ -207,6 +222,12 @@ void main() {
       ),
       ('(?:(?>(a)|b)c|a)', 'ab', [(0, 1), null]),
       ('(a)(?:(?>(?:(a)|b)*)c|ab)', 'aab', [(0, 3), (0, 1), null]),
+      // The first way has left what the group was in the list of choices.
+      (
+        r'(a){0}(?:\g<1>*x|a\g<1>(?:(?>(b)?)c|a))',
+        'aaa',
+        [(0, 3), (1, 2), null],
+      ),
     ]);
     // More groups than there is room for at first.
     final groups = '(a)' * 40;
@@ -237,6 +258,12 @@ void main() {
       (r'(a)?\1b', 'b', null),
       (r'(?<n>a)(?<n>b)\k<n>', 'aba', [(0, 3), (0, 1), (1, 2)]),
       (r'(?<n>a)(?<n>b)?\k<n>', 'aa', [(0, 2), (0, 1), null]),
+      (
+        '(?:(?<n>a)|(?<m>x)|(?<n>b))(?(<n>)c|d)',
+        'bc',
+        [(0, 2), null, null, (0, 1)],
+      ),
+      (r'(a.)\1', 'a\uffffa', null),
     ]);
   });
 
@@ -276,6 +303,20 @@ void main() {
   test('no more than 20 calls within each other', () {
     expect(find(r'\A(a\g<1>?b)\z', '${'a' * 20}${'b' * 20}'), isNotNull);
     expect(find(r'\A(a\g<1>?b)\z', '${'a' * 21}${'b' * 21}'), isNull);
+    const other = r'\A(a\g<1>?b|\g<2>)\z(x){0}';
+    expect(find(other, '${'a' * 18}x${'b' * 18}'), isNotNull);
+    expect(find(other, '${'a' * 19}x${'b' * 19}'), isNull);
+    // Each of these groups calls the next one.
+    for (final (count, isFound) in [(19, true), (20, false)]) {
+      final groups = [
+        for (var i = 2; i <= count; i++) '(?:(\\g<${i + 1}>)){0}',
+      ];
+      expect(
+        find('(a\\g<1>?b|\\g<2>)${groups.join()}(?:(x)){0}', 'x') != null,
+        isFound,
+        reason: '$count',
+      );
+    }
     // What has ended does not count.
     expect(find(r'\A(?:(a\g<1>?b))*\z', 'aabb' * 100), isNotNull);
   });
@@ -362,7 +403,14 @@ void main() {
       (r'(a+)\1b', 'aaaa', null, 71),
       (r'(?i)(ab)\1;', 'abAB', null, 16),
       ('(?:ab|a){2,3}c', 'aabab', null, 25),
-      (r'(a\g<1>?b);', 'aabb', null, 34),
+      (r'(a\g<1>?b);', 'aabb', null, 37),
+      (r'(|a\g<1>b)\g<1>', 'b', (0, 0), 4),
+      (r'a*?\b;', 'aab', null, 5),
+      ('(?>(?:(a)?b?)*)c', 'ab', null, 24),
+      ('(?<=a.?)c', 'xxxxc', null, 6),
+      (r'(?:(a?))*;\1', 'a', null, 41),
+      (r'(?:(|a))*;\1', 'a', null, 37),
+      (r'(?:(a?)(b?))*;\1\2', 'ab', null, 272),
       ('(?~ab)c', 'cabc', (0, 1), 10),
       ('(?~|b)a*c', 'aabc', (3, 4), 19),
       (r'a\Kb;', 'ab', null, 3),

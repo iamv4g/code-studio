@@ -409,7 +409,7 @@ class Machine({
           registers[register] = stack[start - 1];
           if (code[pc + 2] != 0) {
             steps -= (top - start) >> 1;
-            top = _keepGroups(start, top, program);
+            top = _keepGroups(start, top, groupsEnd);
             // Such a loop may never go back.
             if (steps < 0) {
               stepsLeft = 0;
@@ -427,7 +427,7 @@ class Machine({
           registers[register] = stack[start - 1];
           steps -= at - registers[register + 1] + ((top - start) >> 1);
           at = registers[register + 1];
-          top = _keepGroups(start, top, program);
+          top = _keepGroups(start, top, groupsEnd);
           if (steps < 0) {
             stepsLeft = 0;
             return .gaveUp;
@@ -637,21 +637,15 @@ class Machine({
 
   /// Drops the choices from [from] on and keeps what the groups were before.
   /// Returns the new end of the stack.
-  ///
-  /// In a call it also keeps what the registers of the program were: this may be
-  /// a call out of the same part, which goes on with them when this one fails.
-  int _keepGroups(int from, int top, Program program) {
+  int _keepGroups(int from, int top, int groupsEnd) {
     final stack = _stack;
-    final end = _registers[SystemRegister.frame] == _nowhere
-        ? program.groupsEnd
-        : program.registerCount;
-    if (_keptIn.length < end) _keptIn = Int32List(end * 2);
+    if (_keptIn.length < groupsEnd) _keptIn = Int32List(groupsEnd * 2);
     final kept = ++_keepCount;
     var to = from - 2;
     for (var i = from; i < top; i += 2) {
       final register = ~stack[i];
       if (register < 0 ||
-          register >= end ||
+          register >= groupsEnd ||
           register == SystemRegister.unused ||
           // All are taken back together, so that only the oldest counts.
           _keptIn[register] == kept) {
@@ -820,7 +814,7 @@ class Machine({
       case Op.emptyStart:
         final register = code[pc + 1];
         final count = code[pc + 2];
-        stack = _roomFor(4 + count * 4);
+        stack = _roomFor(2 + count * 4);
         stack[top++] = ~register;
         stack[top++] = registers[register];
         registers[register] = at;
@@ -858,7 +852,7 @@ class Machine({
         for (var i = count - 1; i >= 0 && after == _nowhere; i--) {
           final from = startOf(code[pc + 3 + i]);
           final to = endOf(code[pc + 3 + i]);
-          if (from < 0 || to < 0) continue;
+          if (from < 0) continue;
           stepsLeft -= to - from;
           after = ignoresCase
               ? _matchAgainIgnoringCase(from, to, at, end)
@@ -912,8 +906,14 @@ class Machine({
         frames[frame] = outer;
         frames[frame + 1] = pc + 2;
         frames[frame + 2] = depth;
+        // If the call fails, what it was called from goes on with its own. Most
+        // instructions do not say what these registers were before.
+        stack = _roomFor(4 + count * 2);
         for (var i = 0; i < count; i++) {
-          frames[frame + _frameHead + i] = registers[locals + i];
+          final before = registers[locals + i];
+          frames[frame + _frameHead + i] = before;
+          stack[top++] = ~(locals + i);
+          stack[top++] = before;
         }
         stack[top++] = ~SystemRegister.frame;
         stack[top++] = outer;
@@ -929,7 +929,7 @@ class Machine({
         final count = program.registerCount - locals;
         final frames = _frames;
         final frame = registers[SystemRegister.frame];
-        stack = _roomFor(4 + count * 2);
+        stack = _roomFor(2 + count * 2);
         for (var i = 0; i < count; i++) {
           final before = frames[frame + _frameHead + i];
           final now = registers[locals + i];
@@ -986,7 +986,7 @@ class Machine({
         final register = code[pc + 1];
         stack[top++] = ~SystemRegister.limit;
         stack[top++] = end;
-        final before = registers[SystemRegister.limit] = register < 0
+        final before = registers[SystemRegister.limit] = register == _nowhere
             ? length
             : registers[register];
         return _goOn(pc + 2, at, top, before);
