@@ -18,8 +18,9 @@ typedef GlyphStyle = ({Color? color, bool isBold, bool isItalic});
 ///
 /// It is a cache beside the paragraphs and never needed: what is not in it is drawn as
 /// a paragraph, with the same pixels. So nothing waits for it. It gets characters
-/// between two frames, a few at a time, and only after a text was painted twice, so
-/// that a step of the zoom or a file that is only looked at makes none.
+/// between two frames, a few at a time, and only for a font that has been there for a
+/// moment and a text that was painted twice, so that a step of the zoom or a file that
+/// is only looked at makes none.
 class GlyphAtlas._(
   final FontInfo _font, {
   required final double _cell,
@@ -142,6 +143,11 @@ class GlyphAtlas._(
 
   /// Another number when a character has another place or a new one is there.
   int _generation = 0;
+
+  /// The engine keeps megabytes for a while for each image it makes. A size that the
+  /// zoom only goes through is not worth them, also if something is typed there.
+  static Duration fillDelay = const Duration(milliseconds: 500);
+  final Stopwatch _age = Stopwatch()..start();
   int _paintCount = 0;
   Future<void>? _filling;
 
@@ -240,7 +246,7 @@ class GlyphAtlas._(
         isLast = isLast && sheet.passCount <= pass + 1;
       }
     }
-    if (_wanted.isNotEmpty && _paintCount > 1) {
+    if (_wanted.isNotEmpty && _paintCount > 1 && _age.elapsed >= fillDelay) {
       _fillLater();
     }
   }
