@@ -104,13 +104,30 @@ class GlyphAtlas._(
 
   double get _ratio => _font.pixelRatio;
 
-  // A letter can reach beside its cell, one with two marks above the ascent.
-  late final int _left = (_font.fontSize * 0.15 * _ratio).ceil() + 1;
-  late final int _width = (_cell * _ratio).ceil() + 2 * _left;
-  late final int _baseline = ((_ascent + _font.fontSize * 0.3) * _ratio).ceil();
-  late final int _height =
-      _baseline + ((_descent + _font.fontSize * 0.15) * _ratio).ceil();
-  int get _slotByteCount => _width * _height * 4;
+  // Whether a character is all there is looked at when it was drawn.
+  late final int _left = (_font.fontSize * 0.1 * _ratio).ceil() + 2;
+  late final _Room _low = _roomWith(above: 0, right: 0.1);
+
+  /// For letters with marks, and for those that lean to the right.
+  late final _Room _high = _roomWith(above: 0.3, right: 0.35);
+  _Room _roomWith({required double above, required double right}) {
+    int pixels(double points) => (points * _ratio).ceil() + 1;
+    final baseline = pixels(_ascent + above * _font.fontSize);
+    return (
+      width: _left + pixels(_cell + right * _font.fontSize) + 1,
+      baseline: baseline,
+      height: baseline + pixels(_descent + above / 3 * _font.fontSize),
+    );
+  }
+
+  /// Which need the [_high] room although they are ASCII, and which do not even have
+  /// enough of that.
+  final Set<_Key> _tall = {};
+  final Set<_Key> _tooLarge = {};
+  _Room _roomOf(_Key key) =>
+      key.charCode < 0x7F && !key.style.isItalic && !_tall.contains(key)
+      ? _low
+      : _high;
   static const _columns = 16;
 
   final List<_Sheet> _sheets = [];
@@ -122,7 +139,7 @@ class GlyphAtlas._(
   /// Another number when a character has another place or a new one is there.
   int _generation = 0;
   int _paintCount = 0;
-  bool _isFilling = false;
+  Future<void>? _filling;
 
   static int _codeOf(int charCode, int quarter) => charCode * 4 + quarter;
   bool _has(_Key key) =>
@@ -174,15 +191,13 @@ class GlyphAtlas._(
       return false;
     }
     pieceCount++;
-    final top = (row - _baseline) / _ratio - _dy;
-    final width = _width.toDouble();
-    final height = _height.toDouble();
     final GridGlyphs(_slots: slots, _places: places) = glyphs;
     for (var i = 0; i < slots.length; i++) {
       final (:sheet, :index) = slots[i];
       final to = sheet.reserve();
-      final left = index % _columns * width;
-      final upper = index ~/ _columns * height;
+      final (:width, :baseline, :height) = sheet.room;
+      final left = (index % _columns * width).toDouble();
+      final upper = (index ~/ _columns * height).toDouble();
       sheet.rects
         ..[to] = left
         ..[to + 1] = upper
@@ -192,7 +207,7 @@ class GlyphAtlas._(
         ..[to] = 1 / _ratio
         ..[to + 1] = 0
         ..[to + 2] = places[i] / _ratio - _dx
-        ..[to + 3] = top;
+        ..[to + 3] = (row - baseline) / _ratio - _dy;
     }
     return true;
   }
@@ -215,51 +230,57 @@ class GlyphAtlas._(
   }
 
   void _fillLater() {
-    if (_isFilling || _isDisposed) {
+    if (_filling != null || _isDisposed) {
       return;
     }
-    _isFilling = true;
-    final SchedulerBinding(:schedulerPhase, :addPostFrameCallback) =
-        SchedulerBinding.instance;
-    if (schedulerPhase == .idle) {
-      unawaited(_fill());
+    if (SchedulerBinding.instance.schedulerPhase == .idle) {
+      unawaited(fill());
     } else {
-      addPostFrameCallback((_) => unawaited(_fill()));
+      SchedulerBinding.instance.addPostFrameCallback((_) => unawaited(fill()));
     }
   }
 
-  /// Gets all that was missing in the last picture.
+  /// Gets all that was missing in the last picture. It is called without waiting for it,
+  /// but for tests.
+  Future<void> fill() =>
+      _filling ??= _fill().whenComplete(() => _filling = null);
+
   Future<void> _fill() async {
     try {
       while (!_isDisposed && _isTrusted != false && await _addSheet()) {}
     } on Exception {
       // Such as no graphics while the application is in the background. The
       // paragraphs stay, and the next picture asks again.
-    } finally {
-      _isFilling = false;
     }
   }
 
-  /// For a test, which cannot wait for it.
-  Future<void> fill() => _fill();
-
   Future<bool> _addSheet() async {
-    final keys = [
+    // Each round makes this shorter: a key gets a slot, or once the higher room, or is
+    // too large for good.
+    final missing = [
       for (final key in _wanted)
-        if (!_has(key)) key,
+        if (!_has(key) && !_tooLarge.contains(key)) key,
+    ];
+    if (missing.isEmpty) {
+      return false;
+    }
+    final room = _roomOf(missing.first);
+    final keys = [
+      for (final key in missing)
+        if (_roomOf(key) == room) key,
     ];
     if (keys.length > fillCount) {
       keys.length = fillCount;
-    }
-    if (keys.isEmpty) {
-      return false;
     }
     // While someone types there is one more now and then, at each of its four places.
     if (keys.length < fillCount ~/ 8) {
       for (final (:charCode, :style, quarter: _) in [...keys]) {
         for (var quarter = 0; quarter < 4; quarter++) {
           final key = (charCode: charCode, quarter: quarter, style: style);
-          if (!_has(key) && !keys.contains(key)) {
+          if (_roomOf(key) == room &&
+              !_has(key) &&
+              !_tooLarge.contains(key) &&
+              !keys.contains(key)) {
             keys.add(key);
           }
         }
@@ -268,16 +289,19 @@ class GlyphAtlas._(
     // So that they do not become many commands, the small ones become one.
     final small = [
       for (final sheet in _sheets)
-        if (sheet.keys.length <= fillCount ~/ 2) sheet,
+        if (sheet.room == room && sheet.keys.length <= fillCount ~/ 2) sheet,
     ];
     final joined = small.length < _kMaxSmall ? const <_Sheet>[] : small;
     for (final sheet in joined) {
       keys.addAll(sheet.keys);
     }
-    if (!_makeRoom(keys.length * _slotByteCount, except: joined)) {
+    if (!_makeRoom(
+      keys.length * room.width * room.height * 4,
+      except: joined,
+    )) {
       return false;
     }
-    final sheet = await _makeSheet(keys);
+    final sheet = await _makeSheet(keys, room);
     if (_isDisposed) {
       sheet.dispose();
       return false;
@@ -292,8 +316,15 @@ class GlyphAtlas._(
       _isTrusted = true;
     }
     _drop(joined);
-    _sheets.add(sheet);
-    for (final (i, (:charCode, :quarter, :style)) in sheet.keys.indexed) {
+    // As new as the last picture, or the next one would take its place for what that
+    // picture needs too, without an end.
+    _sheets.add(sheet..lastPaint = _paintCount);
+    for (final (i, key) in sheet.keys.indexed) {
+      if (sheet.isCutOff(i)) {
+        (room == _low ? _tall : _tooLarge).add(key);
+        continue;
+      }
+      final (:charCode, :quarter, :style) = key;
       (_slots[style] ??= {})[_codeOf(charCode, quarter)] = (
         sheet: sheet,
         index: i,
@@ -341,7 +372,7 @@ class GlyphAtlas._(
     }
   }
 
-  Future<_Sheet> _makeSheet(List<_Key> keys) async {
+  Future<_Sheet> _makeSheet(List<_Key> keys, _Room room) async {
     sheetsMade++;
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder)..scale(_ratio);
@@ -357,19 +388,30 @@ class GlyphAtlas._(
       canvas.drawParagraph(
         paragraph,
         Offset(
-          (i % _columns * _width + _left + quarter / 4) / _ratio,
-          (i ~/ _columns * _height + _baseline) / _ratio -
+          (i % _columns * room.width + _left + quarter / 4) / _ratio,
+          (i ~/ _columns * room.height + room.baseline) / _ratio -
               baseline.roundToDouble(),
         ),
       );
     }
-    final width = math.min(keys.length, _columns) * _width;
-    final height = (keys.length / _columns).ceil() * _height;
+    final width = math.min(keys.length, _columns) * room.width;
+    final height = (keys.length / _columns).ceil() * room.height;
     final picture = recorder.endRecording();
     try {
       // Not `toImageSync`, which does not tell when there is no image.
       final image = await picture.toImage(width, height);
-      return _Sheet(keys, baselines, image, byteCount: width * height * 4);
+      final pixels = (await image.toByteData())!;
+      return _Sheet(
+        keys,
+        baselines,
+        image,
+        room: room,
+        byteCount: width * height * 4,
+        cutOff: {
+          for (var i = 0; i < keys.length; i++)
+            if (_hasInkAtEdge(pixels, width, i, room)) i,
+        },
+      );
     } finally {
       picture.dispose();
       for (final paragraph in paragraphs.values) {
@@ -378,26 +420,52 @@ class GlyphAtlas._(
     }
   }
 
+  /// Whether the character of slot [index] may reach out of it.
+  static bool _hasInkAtEdge(
+    ByteData pixels,
+    int rowLength,
+    int index,
+    _Room room,
+  ) {
+    final (:width, :height, baseline: _) = room;
+    final left = index % _columns * width;
+    final top = index ~/ _columns * height;
+    bool hasInk(int x, int y) =>
+        pixels.getUint8(4 * ((top + y) * rowLength + left + x) + 3) != 0;
+    for (var x = 0; x < width; x++) {
+      if (hasInk(x, 0) || hasInk(x, height - 1)) {
+        return true;
+      }
+    }
+    for (var y = 0; y < height; y++) {
+      if (hasInk(0, y) || hasInk(width - 1, y)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Whether the first characters of [sheet] look as those of the engine beside a whole
   /// pixel, on something dark and something light. If a later engine rounds in
   /// another way or mixes colors in another way, nothing is drawn from here.
   Future<bool> _check(_Sheet sheet) async {
     const x = 3.3, y = 0.4;
+    final (width: slotWidth, :baseline, :height) = sheet.room;
     final count = math.min(sheet.keys.length, _columns);
-    final width = count * (_width + 1) + 8;
+    final width = count * (slotWidth + 1) + 8;
     Future<ByteData> draw(void Function(Canvas canvas, int i) paint) async {
       final recorder = PictureRecorder();
       final canvas = Canvas(recorder)
         ..drawColor(const Color(0xFF1E1E1E), .src)
         ..drawRect(
-          .fromLTWH(0, 0, width / 2, _height + 2),
+          .fromLTWH(0, 0, width / 2, height + 2),
           Paint()..color = const Color(0xFFFAFAFA),
         );
       for (var i = 0; i < count; i++) {
         paint(canvas, i);
       }
       final picture = recorder.endRecording();
-      final image = await picture.toImage(width, _height + 2);
+      final image = await picture.toImage(width, height + 2);
       picture.dispose();
       final data = await image.toByteData();
       image.dispose();
@@ -414,8 +482,8 @@ class GlyphAtlas._(
           paragraph,
           Offset(
             // The place that belongs to this quarter
-            (_checkedPlace(i, x, quarter) + _left) / _ratio,
-            (y + _baseline) / _ratio - paragraph.alphabeticBaseline.round(),
+            (_checkedPlace(i * (slotWidth + 1), x, quarter) + _left) / _ratio,
+            (y + baseline) / _ratio - paragraph.alphabeticBaseline.round(),
           ),
         )
         ..restore();
@@ -425,15 +493,16 @@ class GlyphAtlas._(
       final (:quarter, charCode: _, style: _) = sheet.keys[i];
       sheet.reserve();
       sheet.rects.setAll(0, [
-        (i * _width).toDouble(),
+        (i * slotWidth).toDouble(),
         0,
-        ((i + 1) * _width).toDouble(),
-        _height.toDouble(),
+        ((i + 1) * slotWidth).toDouble(),
+        height.toDouble(),
       ]);
       sheet.transforms.setAll(0, [
         1,
         0,
-        (_checkedPlace(i, x, quarter) + 0.125).floorToDouble(),
+        (_checkedPlace(i * (slotWidth + 1), x, quarter) + 0.125)
+            .floorToDouble(),
         (y + 0.5).floorToDouble(),
       ]);
       sheet.drawTo(canvas);
@@ -454,11 +523,14 @@ class GlyphAtlas._(
   /// A pixel can be rounded once more. Nobody sees that.
   static const _kMaxDifference = 2;
 
-  double _checkedPlace(int i, double x, int quarter) =>
-      x.floorToDouble() + i * (_width + 1) + quarter / 4 + 0.05;
+  static double _checkedPlace(int left, double x, int quarter) =>
+      x.floorToDouble() + left + quarter / 4 + 0.05;
 }
 
 typedef _Key = ({int charCode, int quarter, GlyphStyle style});
+
+/// The size of the slots of a sheet, and where the baseline is in them.
+typedef _Room = ({int width, int height, int baseline});
 typedef _Slot = ({_Sheet sheet, int index});
 
 /// One of the images, with what is drawn from it next.
@@ -468,8 +540,14 @@ class _Sheet(
   /// Where the engine says that the baseline of each is.
   final List<double> baselines,
   final Image _image, {
+  required final _Room room,
   required final int byteCount,
+
+  /// Those that do not have enough room
+  required final Set<int> _cutOff,
 }) {
+  bool isCutOff(int index) => _cutOff.contains(index);
+
   int lastPaint = 0;
   int count = 0;
   Float32List transforms = Float32List(4 * 256);
@@ -516,7 +594,8 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
   double _start = -1;
   bool _isReady = false;
 
-  /// Whether one begins just between two quarters of a pixel at this [_start].
+  /// Whether one begins just between two quarters of a pixel at this [_start], or is
+  /// larger than a slot.
   bool _isUncertain = false;
 
   /// Finds the characters of a text that begins at [start], in pixels. Returns
@@ -572,7 +651,12 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
             slots.add(slot);
           }
         } else {
-          _wanted.add((charCode: charCode, quarter: quarter, style: style));
+          final key = (charCode: charCode, quarter: quarter, style: style);
+          if (atlas._tooLarge.contains(key)) {
+            _isUncertain = true;
+            return false;
+          }
+          _wanted.add(key);
         }
       }
     }

@@ -1,104 +1,38 @@
-import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui';
 
-import 'package:donaco/donaco.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart' show Matrix4;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 
-import '../../../../support/test_editor.dart';
-import '../../../../zz_font.dart';
-
-const _text = '''
-final value = compute(input[134], (it) => { it + 134 }); // comment
-Tiếng Việt: Ấ Ậ Ẵ Ề Ộ Ữ đường dẫn của tệp không hợp lệ
-e\u0301 and a\u0302\u0301 beside plain text; 中文字符 and שלום
-\ttab\tand a bit more != === => <= ~^''';
-
-Future<Uint8List> _paint(
-  TestEditor editor,
-  double ratio, {
-  bool isPlaced = false,
-}) async {
-  final recorder = PictureRecorder();
-  GlyphAtlas.place = isPlaced ? (offset: .zero, scale: ratio) : null;
-  editor.view.textLayer.paint(Canvas(recorder), const Size(900, 240));
-  GlyphAtlas.place = null;
-  final picture = recorder.endRecording();
-  // The engine scales a picture as it does a window.
-  final scene =
-      (SceneBuilder()
-            ..pushTransform(Matrix4.diagonal3Values(ratio, ratio, 1).storage)
-            ..addPicture(.zero, picture))
-          .build();
-  final image = await scene.toImage(
-    (900 * ratio).round(),
-    (240 * ratio).round(),
-  );
-  return (await image.toByteData())!.buffer.asUint8List();
-}
+import '../../../../support/atlas_pixels.dart';
+import '../../../../support/test_font.dart';
 
 void main() {
-  setUpAll(
-    () =>
-        (FontLoader('JetBrains Mono')..addFont(
-              Future.value(
-                ByteData.sublistView(base64Decode(kFont.replaceAll('\n', ''))),
-              ),
-            ))
-            .load(),
-  );
+  setUpAll(loadTestFont);
   tearDown(() => GlyphAtlas.isEnabled = false);
 
-  for (final ratio in [1.0, 1.25, 1.5, 2.0]) {
-    for (final scroll in [0.0, 7.0]) {
-      testWidgets('the picture is the same at $ratio, moved by $scroll', (
+  for (final ratio in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0]) {
+    for (final size in [9.0, 12.0, 13.0, 14.0, 17.0, 20.0]) {
+      testWidgets('size $size with $ratio pixels for each point', (
         tester,
       ) async {
         await tester.runAsync(() async {
-          Future<Uint8List> picture({required bool isEnabled}) async {
-            GlyphAtlas.isEnabled = isEnabled;
-            final editor = TestEditor(_text, pixelRatio: ratio, width: 900);
-            editor.viewModel.viewLayout.setScrollPosition(
-              .immediate,
-              scrollLeft: scroll,
+          for (final (scroll, place, isLight) in [
+            (Offset.zero, Offset.zero, false),
+            (const Offset(7, 5), Offset.zero, true),
+            (const Offset(0, 3), const Offset(0.3, 0.7), false),
+          ]) {
+            final it = await compareAtlasPixels(
+              fontFamily: kTestFontFamily,
+              fontSize: size,
+              ratio: ratio,
+              scroll: scroll,
+              place: place,
+              isLight: isLight,
             );
-            editor.view.render();
-            var result = await _paint(editor, ratio, isPlaced: isEnabled);
-            if (isEnabled) {
-              final atlas = GlyphAtlas.all.single;
-              expect(atlas.sheetCount, 0, reason: 'nothing for one picture');
-              await _paint(editor, ratio, isPlaced: true);
-              await atlas.fill();
-              expect(atlas.isTrusted, isTrue);
-              GlyphAtlas.pieceCount = GlyphAtlas.paragraphCount = 0;
-              result = await _paint(editor, ratio, isPlaced: true);
-              // ignore: avoid_print
-              print(
-                '${GlyphAtlas.pieceCount} from the atlas, ${GlyphAtlas.paragraphCount} not, '
-                '${atlas.slotCount} in ${atlas.sheetCount}, ${atlas.byteCount}',
-              );
-              expect(GlyphAtlas.pieceCount, greaterThan(1));
-            }
-            editor.dispose();
+            // ignore: avoid_print
+            print('AT $ratio $size $place $it');
             expect(GlyphAtlas.all, isEmpty);
-            return result;
           }
-
-          final before = await picture(isEnabled: false);
-          final after = await picture(isEnabled: true);
-          var count = 0, most = 0, lit = 0;
-          for (var i = 0; i < before.length; i++) {
-            final difference = (before[i] - after[i]).abs();
-            if (before[i] != 0) lit++;
-            if (difference != 0) count++;
-            if (difference > most) most = difference;
-          }
-          expect(lit, greaterThan(1000));
-          expect((count, most), (0, 0), reason: 'of $lit');
         });
       });
     }
