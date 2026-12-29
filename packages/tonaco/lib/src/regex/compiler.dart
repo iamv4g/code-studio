@@ -826,19 +826,15 @@ class _Compiler(final RegexTree _tree) {
       _check(node, isWanted: isWanted);
 
   /// Writes code that goes on if [node] is as wanted, and returns the operands
-  /// for where it goes if not.
+  /// for where it goes if not. Until they are landed, they are 0, so that it
+  /// fails.
   List<int> _check(Node node, {required bool isWanted}) {
     switch (node) {
       case AssertionNode(:final assertion):
         return [_assertion(assertion, isWanted: isWanted)];
       case GroupCheckNode(:final groups):
         return [
-          _add(Op.groupCheck, [
-                _bit(isWanted),
-                _kOpen,
-                groups.length,
-                ...groups,
-              ]) +
+          _add(Op.groupCheck, [_bit(isWanted), 0, groups.length, ...groups]) +
               1,
         ];
       case AlternationNode(:final nodes):

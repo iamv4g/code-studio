@@ -158,13 +158,19 @@ class Scanner(final List<Expression> _expressions) {
     if (atStart != null || start == length) return atStart;
 
     if (_behind case final behind?
-        when !_looksBackAtStart && behind.isFor(line, start, options)) {
+        when !_looksBackAtStart &&
+            behind.isFor(line, start, options) &&
+            !_hasGivenUp(behind.match, line)) {
       return behind.match;
     }
     final match = _search(line, start + 1, length, start, options);
     _behind = _Behind(match, line._number, start, options);
     return match;
   }
+
+  /// Whether the expression of [match] has needed too many steps since.
+  bool _hasGivenUp(ScanMatch? match, ScannedLine line) =>
+      match != null && line._givenUp.contains(_expressions[match.index]);
 
   /// Tries the places from [first] to [last] in a search from [start].
   ScanMatch? _search(

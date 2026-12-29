@@ -305,6 +305,36 @@ void main() {
     ]);
   });
 
+  test('what a limit hides', () {
+    expectMatches([
+      // Not that the line ends there.
+      (r'(?~|\n)a$', 'a\nb', [(0, 1)]),
+      (r'(?~|\n)a(?=$)', 'a\nb', [(0, 1)]),
+      (r'(?~|\n)a(?=$|b)', 'a\nb', [(0, 1)]),
+      (r'(?~|\n)a(?!$)', 'a\nb', null),
+      (r'(?~|\n)a(?=\n)', 'a\nb', null),
+      (r'(?~|b)a(?=$)', 'ab', null),
+      // A look behind of several lengths ends where it stands, also for a group
+      // that it calls.
+      (r'((?!b)){0}(?<=xa*\g<1>)b', 'xab', [(2, 3), (2, 2)]),
+      (r'((?!b)|cc){0}(?<=\g<1>)b', 'xab', [(2, 3), (2, 2)]),
+      (r'((?!b)){0}(?<=aa?\g<1>)b', 'ab', [(1, 2), (1, 1)]),
+      (r'((?=b)){0}(?<=aa?\g<1>)b', 'ab', null),
+      // One of one length sees all of the text.
+      (r'((?!b)){0}(?<=a\g<1>)b', 'ab', null),
+      (r'((?=b)){0}(?<=a\g<1>)b', 'ab', [(1, 2), (1, 1)]),
+      (r'((?!b)){0}(?<=(?:a|)\g<1>)b', 'ab', [(1, 2), (1, 1)]),
+      (r'((?!b)){0}(?<=\g<1>a?)b', 'ab', [(1, 2), (1, 1)]),
+    ]);
+  });
+
+  test('a group that has to match, and nothing else', () {
+    expectMatches([
+      (r'(a)?(?(1))c', 'c', null),
+      (r'(a)?(?(1))c', 'ac', [(0, 2), (0, 1)]),
+    ]);
+  });
+
   test('any number of groups around a call in an atomic group', () {
     for (var count = 24; count <= 40; count++) {
       final text = '${'x' * count}aabb';
@@ -384,7 +414,7 @@ void main() {
     }
 
     expect(Machine.defaultMaxStack, 33554432);
-    expect(run(1).stackLength, 512);
+    expect(run(1).room, 512);
     expect(run(340, maxStack: 2048).stepsLeft, greaterThan(0));
     expect(run(341, maxStack: 2048).stepsLeft, 0);
     // A long line does not keep its room for those behind it.
@@ -393,14 +423,45 @@ void main() {
       (16384, 131072, 512),
     ]) {
       final machine = run(size);
-      expect(machine.stackLength, room);
+      expect(machine.room, room);
       machine.setText('a');
-      expect(machine.stackLength, kept);
+      expect(machine.room, kept);
       expect(machine.search(program, 0), MatchResult.matched);
     }
   });
 
+  test('how much room the calls take', () {
+    // Each call keeps what the registers were, and nothing gives that back.
+    final program = programOf(r'(?:(?=(?:\g<1>)*)a)*c(a|b\g<1>)');
+    final machine = Machine()..setText('a' * 500);
+    expect(machine.matchAt(program, 0, 0), MatchResult.failed);
+    expect(machine.room, greaterThan(1 << 19));
+    machine.setText('b');
+    // The choices have fewer than what is kept.
+    expect(machine.room, 16384);
+    final small = Machine(maxStack: 1 << 16)..setText('a' * 500);
+    expect(small.matchAt(program, 0, 0), MatchResult.gaveUp);
+    expect(small.stepsLeft, 0);
+    expect(small.room, lessThan(1 << 18));
+  });
+
   group('steps', () {
+    test('do not depend on what was matched before', () {
+      final program = programOf(r'(b|[ab]\g<1>?)*(?~|b)\G');
+      int left(Machine machine) {
+        machine
+          ..setText('aab')
+          ..stepsLeft = 10000
+          ..search(program, 0);
+        return machine.stepsLeft;
+      }
+
+      final used = Machine()
+        ..setText('aac')
+        ..search(program, 0);
+      expect(left(used), left(Machine()));
+    });
+
     (MatchResult, int) run(String pattern, String text, int steps) {
       final machine = Machine()
         ..setText(text)
@@ -441,7 +502,7 @@ void main() {
       (r'(a+)\1b', 'aaaa', null, 71),
       (r'(?i)(ab)\1;', 'abAB', null, 16),
       ('(?:ab|a){2,3}c', 'aabab', null, 25),
-      (r'(a\g<1>?b);', 'aabb', null, 37),
+      (r'(a\g<1>?b);', 'aabb', null, 38),
       (r'(|a\g<1>b)\g<1>', 'b', (0, 0), 4),
       (r'a*?\b;', 'aab', null, 5),
       ('(?>(?:(a)?b?)*)c', 'ab', null, 24),

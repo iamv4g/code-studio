@@ -123,7 +123,7 @@ class const NextOf(
 ///
 /// The answer may hold too much, never too little.
 class NextFinder({
-  /// Whether an absent function can hide what stands next.
+  /// Whether something can hide what stands next, see [hasLimits].
   final bool _hasLimits = false,
 
   /// With that, the answer is about the first character at or behind the place
@@ -306,8 +306,12 @@ CharSet? singleSetOf(Node node) {
   }
 }
 
-/// Whether an absent function in [node] can hide what stands next.
+/// Whether something in [node] can hide what stands next. A look-behind does it
+/// too, but only a group that it calls can look ahead there.
 bool hasLimits(Node node) =>
     node is AbsentNode ||
     node is AbsentLimitNode ||
+    node is LookNode && node.isBehind && _hasCall(node) ||
     childrenOf(node).any(hasLimits);
+
+bool _hasCall(Node node) => node is CallNode || childrenOf(node).any(_hasCall);

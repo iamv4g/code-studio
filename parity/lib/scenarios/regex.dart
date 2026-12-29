@@ -145,13 +145,33 @@ const _letters = [
 /// lengths for the wasm, which then looks at a wrong place for `\b`.
 String _anyExpression(Rng rng) {
   while (true) {
-    final result = rng.below(8) == 0
-        ? _Recursion(rng).expression()
-        : _Expression(rng).alternation(1 + rng.below(4));
+    final result = switch (rng.below(16)) {
+      0 || 1 => _Recursion(rng).expression(),
+      2 => _limited(rng),
+      _ => _Expression(rng).alternation(1 + rng.below(4)),
+    };
     if (!result.contains('(?i') || !_boundaryBehind.hasMatch(result)) {
       return result;
     }
   }
+}
+
+/// Makes an expression that looks ahead where the text ends for a while: behind
+/// `(?~|…)`, or in a group that a look-behind calls.
+String _limited(Rng rng) {
+  const parts = ['a', 'b', 'ab', r'\n', '[ab]', '.', 'a?', 'b*', '[^b]+', ''];
+  const wanted = ['a', 'b', r'\n', r'$', r'\z', 'ab', r'b|$', r'$|a', r'a\n?'];
+  String part() => _pick(rng, parts);
+  final look = '(?${_pick(rng, const ['=', '!'])}${_pick(rng, wanted)})';
+  if (rng.below(2) == 0) {
+    final limit = _pick(rng, const ['b', r'\n', 'ab', 'a+b', r'a\n']);
+    return '(?~|$limit)${part()}$look${part()}';
+  }
+  // Oniguruma leaves out rounds of a repeat at the start of a look-behind.
+  final before = '${_pick(rng, const ['a', 'b', '[ab]', '(?:a|bb)'])}${part()}';
+  final sign = _pick(rng, const ['=', '!']);
+  return '($look${rng.below(4) == 0 ? '|a' : ''}){0}'
+      '(?<$sign$before\\g<1>${rng.below(4) == 0 ? part() : ''})${part()}';
 }
 
 final _boundaryBehind = RegExp(r'\(\?<[=!][^)]*\\[bB]');

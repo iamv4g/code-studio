@@ -61,7 +61,8 @@ class Machine({
   Int32List _stack = Int32List(_leastStack);
   static const _leastStack = 512;
 
-  /// The most numbers in [_stack] that are kept for the next text.
+  /// The most numbers in [_stack], and in [_frames], that are kept for the next
+  /// text.
   static const _mostKept = 1 << 16;
 
   Int32List _registers = Int32List(64);
@@ -99,8 +100,8 @@ class Machine({
   Int32List places(Program program) =>
       _registers.sublist(SystemRegister.groups, program.groupsEnd);
 
-  /// How many numbers the list of choices has room for, 4 bytes each.
-  int get stackLength => _stack.length;
+  /// How many numbers the choices and the calls have room for, 4 bytes each.
+  int get room => _stack.length + _frames.length;
 
   void setText(String text) {
     final length = text.length;
@@ -113,6 +114,7 @@ class Machine({
     _length = length;
     // What one line needed is not kept for all others.
     if (_stack.length > _mostKept) _stack = Int32List(_leastStack);
+    if (_frames.length > _mostKept) _frames = Int32List(0);
   }
 
   /// Where [group] of the last match starts, or -1.
@@ -466,7 +468,8 @@ class Machine({
             final unit = text[at];
             has = (unit < 128 ? set.ascii[unit] : _otherAt(set, at, end)) != 0;
           } else {
-            has = at == length && code[pc + 4] != 0;
+            // A limit hides the characters behind it, but not that a line ends.
+            has = code[pc + 4] != 0 && (at == length || text[at] == 0x0a);
           }
           if (has == (code[pc + 1] != 0)) {
             pc += 5;
@@ -914,6 +917,10 @@ class Machine({
         final count = program.registerCount - locals;
         final frame = registers[SystemRegister.frameEnd];
         final frameEnd = frame + _frameHead + count;
+        if (frameEnd > maxStack) {
+          stepsLeft = -1;
+          return _fail(top);
+        }
         if (frameEnd > _frames.length) {
           _frames = Int32List(frameEnd * 2)..setAll(0, _frames);
         }
@@ -946,12 +953,11 @@ class Machine({
         final frame = registers[SystemRegister.frame];
         stack = _roomFor(2 + count * 2);
         for (var i = 0; i < count; i++) {
-          final before = frames[frame + _frameHead + i];
-          final now = registers[locals + i];
-          if (before == now) continue;
+          // Also if it is the same as before: the steps depend on how many there
+          // are, and an earlier text may have left anything here.
           stack[top++] = ~(locals + i);
-          stack[top++] = now;
-          registers[locals + i] = before;
+          stack[top++] = registers[locals + i];
+          registers[locals + i] = frames[frame + _frameHead + i];
         }
         stack[top++] = ~SystemRegister.frame;
         stack[top++] = frame;

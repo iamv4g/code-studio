@@ -206,6 +206,10 @@ void main() {
       ('(?~|a)', true),
       ('(?:b|(c(?~a))*)', true),
       ('(?:b|(c(?~|a))*)', true),
+      ('(?<=a|bc)', false),
+      (r'(a){0}\g<1>(?<=b)', false),
+      (r'(a){0}(?<=b\g<1>)', true),
+      (r'(a){0}(?:b|(?<!b|(?:\g<1>)))', true),
     ]) {
       expect(hasLimits(readOniguruma(pattern).root), isHiding, reason: pattern);
     }

@@ -355,6 +355,19 @@ void main() {
       }
     });
 
+    test('a match that is kept goes when its expression has given up', () {
+      final scanner = _scannerOf([
+        r'\G(?:a|aa|aaa)*[bc](?<=a.)|x',
+        'y|x',
+        'nothing',
+      ]);
+      final line = ScannedLine()..start('bcd ${'a' * 60}x');
+      expect(_find(scanner, line, 0), [0, (64, 65)]);
+      expect(_find(scanner, line, 3), [0, (64, 65)]);
+      expect(_find(scanner, line, 4), [1, (64, 65)]);
+      expect(_find(scanner, line, 5), [1, (64, 65)]);
+    });
+
     test('a line has so many', () {
       final scanner = _scannerOf([
         for (final letter in 'bcdefgh'.split('')) _hard(letter),
