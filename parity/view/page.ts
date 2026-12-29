@@ -704,8 +704,8 @@ style.textContent = '.monaco-editor .scroll-decoration, .asks-for-text [widgetId
 document.head.appendChild(style);
 
 // In the one row of pixels below a zone behind the last line the browser gives a letter
-// above the zone, the end of the text or, where a space at its end is shown, nothing. The
-// port always gives the end, as VS Code does a pixel further down.
+// above the zone, the end of the text or, below some texts, nothing. The port always
+// gives the end, as VS Code does a pixel further down.
 interface TextHits { _hitTestViewLines(context: any, request: any): IMouseTarget | null }
 const textHits = MouseTargetFactory as unknown as TextHits;
 const hitText = textHits._hitTestViewLines;
@@ -1361,7 +1361,8 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 		const [first, last] = [Math.max(top, 0), Math.min(bottom, view.height) - 1];
 		const x = Math.floor((start + end) / 2);
 		// Two selections can meet there, with their corners. This place is in none then.
-		const beside = Math.min(x + 6, end - 1);
+		// Further away it could be in the corner at the end of a narrow one.
+		const beside = Math.min(x + 3, end - 1);
 		const from = Math.min(reach(x, first), hasTop ? middle : reach(beside, first));
 		const to = Math.max(reach(x, last), hasBottom ? middle : reach(beside, last));
 		// Where nothing else is beside it: whether the pixel in the corner is painted,

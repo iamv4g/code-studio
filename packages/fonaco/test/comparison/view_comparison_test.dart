@@ -2149,7 +2149,8 @@ Object? _backgroundsOf(
     final (first, last) = (math.max(top, 0), math.min(bottom, height) - 1);
     final x = (start + end) ~/ 2;
     // Two selections can meet there, with their corners. This place is in none then.
-    final beside = math.min(x + 6, end - 1);
+    // Further away it could be in the corner at the end of a narrow one.
+    final beside = math.min(x + 3, end - 1);
     final from = math.min(
       reach(x, first),
       hasTop ? middle : reach(beside, first),

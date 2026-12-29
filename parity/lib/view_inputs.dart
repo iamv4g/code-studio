@@ -1832,7 +1832,8 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
-  // The row of pixels below a zone behind the last line, which ends in a space that is shown.
+  // The row of pixels below a zone behind the last line. Below this text the browser finds
+  // nothing.
   {
     'text': 'ab ',
     'width': 200,
@@ -1857,7 +1858,7 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'points': [
       for (var y = 22; y <= 24; y++)
-        for (final x in const [28, 40, 58, 120]) [x, y],
+        for (final x in const [44, 50, 56, 120]) [x, y],
     ],
     'places': <Object?>[],
   },
@@ -1884,6 +1885,31 @@ final List<Map<String, Object?>> knownViewInputs = [
         ],
       },
       {'scrollTop': 15},
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // Two narrow selections meet in the last line in view, and one of them goes on below.
+  {
+    'text': 'xxxxxxxxxx\nab\nxxxxxxxxxx\n\n\n',
+    'width': 200,
+    'height': 30,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [2, 2, 2, 3],
+          [2, 3, 3, 8],
+        ],
+      },
     ],
     'points': <Object?>[],
     'places': <Object?>[],
