@@ -15,6 +15,7 @@ import { IndentGuidesOverlay } from '../../upstream/src/vs/editor/browser/viewPa
 import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewParts/lineNumbers/lineNumbers.js';
 import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
 import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
+import { SelectionsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/selections/selections.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
@@ -605,11 +606,17 @@ interface Widths {
 	updateLineWidths(): void;
 	_updateLineWidthsFast(): boolean;
 	_ensureMaxLineWidth(width: number): void;
+	readonly _context: ViewContext;
 	readonly _visibleLines: { getStartLineNumber(): number; getEndLineNumber(): number; getVisibleLine(lineNumber: number): ViewLine };
 }
 (ViewLines.prototype as unknown as Widths)._updateLineWidthsFast = function () {
 	if (!isDragScrolling) {
 		this.updateLineWidths();
+		return true;
+	}
+	const { viewLayout, viewModel } = this._context;
+	if (viewLayout.getLinesViewportData().endLineNumber === viewModel.getLineCount()) {
+		// VS Code does not use what it finds at the mouse then, and the port does not look.
 		return true;
 	}
 	const lines = this._visibleLines;
@@ -672,6 +679,16 @@ function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
 	return true;
 }
 
+// In the first and the last line in view VS Code takes the corners of a selection from the
+// picture before, and what it paints for one covers the corner of another selection that
+// begins there. The port only looks at what is selected, see port/notes/view.md.
+interface Corners { _enrichVisibleRangesWithStyle(viewport: unknown, ranges: unknown, previousFrame: unknown): void }
+const selections = SelectionsOverlay.prototype as unknown as Corners;
+const findCorners = selections._enrichVisibleRangesWithStyle;
+selections._enrichVisibleRangesWithStyle = function (viewport, ranges) {
+	findCorners.call(this, viewport, ranges, null);
+};
+
 // A browser scrolls to the element that gets the focus. That of the input stands at
 // the cursor, and VS Code scrolls by as much.
 const focus = HTMLElement.prototype.focus;
@@ -686,6 +703,22 @@ const style = document.createElement('style');
 style.textContent = '.monaco-editor .scroll-decoration, .asks-for-text [widgetId] { pointer-events: none; }';
 document.head.appendChild(style);
 
+// In the one row of pixels below a zone behind the last line the browser gives a letter
+// above the zone, the end of the text or, below some texts, nothing. The port always
+// gives the end, as VS Code does a pixel further down.
+interface TextHits { _hitTestViewLines(context: any, request: any): IMouseTarget | null }
+const textHits = MouseTargetFactory as unknown as TextHits;
+const hitText = textHits._hitTestViewLines;
+textHits._hitTestViewLines = function (context, request) {
+	const target = hitText.call(this, context, request);
+	const { viewLayout, viewModel } = context._context;
+	const lastLine = viewModel.getLineCount();
+	const row = request.mouseVerticalOffset;
+	return target && row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)
+		? request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)))
+		: target;
+};
+
 // On the button behind a line that is too long VS Code finds the place in front of
 // or behind the last character that is shown, the port always the one behind it,
 // see port/notes/view.md.
@@ -693,21 +726,14 @@ interface Hits { createMouseTargetFromHitTestPosition(context: any, request: any
 const hits = MouseTargetFactory as unknown as Hits;
 const createFromHit = hits.createMouseTargetFromHitTestPosition;
 hits.createMouseTargetFromHitTestPosition = function (context, request, span, position, injectedText) {
-	const { viewLayout, viewModel } = context._context;
-	const lastLine = viewModel.getLineCount();
-	const row = request.mouseVerticalOffset;
-	if (row > viewLayout.getVerticalOffsetAfterLineNumber(lastLine) && viewLayout.isAfterLines(row + 1)) {
-		// Only the one row of pixels below a zone behind the last line. There the browser
-		// gives a letter above the zone or the end of the text, the port always the end,
-		// as VS Code does a pixel further down.
-		return request.fulfillContentEmpty(new Position(lastLine, viewModel.getLineMaxColumn(lastLine)));
-	}
+	const { viewModel } = context._context;
 	if (span.classList.contains('mtkoverflow')) {
 		const { configuration } = context._context;
 		const { lineNumber } = position;
-		if (request.mouseContentHorizontalOffset > context.getLineWidth(lineNumber)) {
+		if (request.mouseContentHorizontalOffset >= context.getLineWidth(lineNumber)) {
 			// The first row of pixels below the last line still belongs to it. There the
-			// browser gives the end of the button, also when the mouse is far beside it.
+			// browser gives the end of the button, also when the mouse is right behind it or far
+			// beside it.
 			return request.fulfillContentEmpty(new Position(lineNumber, viewModel.getLineMaxColumn(lineNumber)));
 		}
 		// The indentation of a wrapped line has no places.
@@ -808,17 +834,28 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 'visible';
 let seenBeforePress: Set<HTMLElement> | undefined;
 const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
-//
+
+const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
+/**
+ * What is at a place, from the front to the back, as the port has it. If a widget begins less
+ * than half a pixel after the place, Chrome has it there already.
+ */
+function elementsAt(x: number, y: number): HTMLElement[] {
+	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
+	return (document.elementsFromPoint(Math.floor(x), Math.floor(y)) as HTMLElement[]).filter(element => {
+		const place = widgetOf(element)?.getBoundingClientRect();
+		return !place || place.left <= x && place.top <= y;
+	});
+}
+
 // VS Code looks for the text in the middle of the line at the mouse, where a widget can be
 // that the mouse is not on, or none although it is on one. The port asks at the mouse
 // itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
 	const { clientX, clientY } = pos.toClientCoordinates(window);
-	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
-	const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
 	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
-	const found = target ?? document.elementsFromPoint(Math.floor(clientX), Math.floor(clientY)).find(element => !isNew(widgetOf(element)));
+	const found = target ?? elementsAt(clientX, clientY).find(element => !isNew(widgetOf(element)));
 	const isBehindRuler = !!found?.closest('.decorationsOverviewRuler');
 	const cursors = isBehindRuler ? [] : data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
@@ -943,8 +980,8 @@ function useFinger(editor: IStandaloneCodeEditor, box: DOMRect, { kind, x, y, by
 		return null;
 	}
 	let place = { clientX: box.left + x, clientY: box.top + y };
-	const target = document.elementFromPoint(place.clientX, place.clientY)!;
-	if (target.closest('[widgetId]')) {
+	const target = elementsAt(place.clientX, place.clientY)[0];
+	if (widgetOf(target)) {
 		// VS Code gives the text the focus after a tap, see port/notes/view.md.
 		return null;
 	}
@@ -999,7 +1036,7 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 				const isRepeated = last && last.button === button && stoppedTime! - last.time <= 400 && Math.abs(x - last.x) <= 4 && Math.abs(y - last.y) <= 4;
 				clicks = isRepeated ? clicks + 1 : 1;
 				last = { x, y, button, time: stoppedTime! };
-				const target = document.elementFromPoint(place.clientX, place.clientY)!;
+				const target = elementsAt(place.clientX, place.clientY)[0];
 				seenBeforePress = findSeen();
 				target.dispatchEvent(new PointerEvent('pointerdown', { ...place, button, buttons }));
 				target.dispatchEvent(new MouseEvent('mousedown', { ...place, button, buttons, detail: clicks }));
@@ -1324,7 +1361,8 @@ function backgroundsOf(colorAt: ColorAt, line: { top: number; bottom: number; is
 		const [first, last] = [Math.max(top, 0), Math.min(bottom, view.height) - 1];
 		const x = Math.floor((start + end) / 2);
 		// Two selections can meet there, with their corners. This place is in none then.
-		const beside = Math.min(x + 6, end - 1);
+		// Further away it could be in the corner at the end of a narrow one.
+		const beside = Math.min(x + 3, end - 1);
 		const from = Math.min(reach(x, first), hasTop ? middle : reach(beside, first));
 		const to = Math.max(reach(x, last), hasBottom ? middle : reach(beside, last));
 		// Where nothing else is beside it: whether the pixel in the corner is painted,
@@ -1409,7 +1447,7 @@ function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: nu
 	const { viewLayout } = editor._getViewModel()!;
 	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && contentLeft <= x && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
-		&& !document.elementsFromPoint(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
+		&& !elementsAt(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
 
 /**
@@ -1434,12 +1472,12 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		}
 		const place = { clientX: box.left + x, clientY: box.top + y };
 		target = undefined;
-		document.elementFromPoint(place.clientX, place.clientY)!.dispatchEvent(new MouseEvent('mousemove', { ...place, bubbles: true }));
+		elementsAt(place.clientX, place.clientY)[0].dispatchEvent(new MouseEvent('mousemove', { ...place, bubbles: true }));
 		if (!target) {
 			return 'no event';
 		}
 		const { type, mouseColumn, position, range } = target;
-		const element = document.elementFromPoint(place.clientX, place.clientY)!;
+		const element = elementsAt(place.clientX, place.clientY)[0];
 		// The whole text has one pointer here, see port/notes/view.md: also the cursor,
 		// and the button behind a line that is too long.
 		const isOnText = element.matches('.mtkoverflow, .cursors-layer .cursor');

@@ -1749,6 +1749,212 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A press and a finger at both sides of a widget whose edges are on macOS 3/64 behind a
+  // whole pixel, 5/64 before one, and 35/64 behind one. The first two show it when the
+  // widget is found a tenth of a pixel beside its place. With a spacing in whole thousandths
+  // the port has the widths of Chrome on Linux too, see `withoutScaleError`. A press beside
+  // the widget first moves the cursor away.
+  for (final (letterSpacing, left) in const [
+    (0.75, 146),
+    (0.625, 143),
+    (0.25, 136),
+  ])
+    {
+      'text': List.filled(10, 'x' * 40).join('\n'),
+      'width': 400,
+      'height': 200,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 15,
+        'letterSpacing': letterSpacing,
+        'lineHeight': 20,
+        'lineNumbers': 'off',
+      },
+      'steps': [
+        {
+          'widgets': {
+            'content': [
+              {
+                'at': [1, 20],
+                'other': [1, 2],
+                'preference': [2],
+                'width': 101,
+                'height': 50,
+                'focusesText': false,
+              },
+            ],
+            'overlay': <Object?>[],
+            'margin': <Object?>[],
+          },
+        },
+        {
+          'mouse': [
+            for (final edge in [left, left + 101])
+              for (var x = edge - 1; x <= edge + 2; x++) ...[
+                {'kind': 'hold', 'after': 1000, 'x': x, 'y': 45, 'button': 0},
+                for (final (x, y) in [(60, 110), (x, 45)])
+                  for (final (kind, after) in const [
+                    ('down', 1000),
+                    ('up', 20),
+                  ])
+                    {'kind': kind, 'after': after, 'x': x, 'y': y, 'button': 0},
+              ],
+          ],
+        },
+      ],
+      'points': [
+        for (final edge in [left, left + 101])
+          for (var x = edge - 1; x <= edge + 2; x++) [x, 45],
+      ],
+      'places': <Object?>[],
+    },
+  // Exactly at the end of the button behind a line that is too long, also in the first row
+  // of pixels below it, which still belongs to the last line.
+  {
+    'text': 'x' * 40,
+    'width': 400,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 30,
+      'lineNumbers': 'off',
+      'stopRenderingLineAfter': 10,
+    },
+    'steps': <Object?>[],
+    'points': [
+      for (final y in const [29, 30])
+        for (var x = 230; x <= 260; x++) [x, y],
+    ],
+    'places': <Object?>[],
+  },
+  // The row of pixels below a zone behind the last line. Below this text the browser finds
+  // nothing.
+  {
+    'text': 'ab ',
+    'width': 200,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+      'renderWhitespace': 'trailing',
+      'experimentalWhitespaceRendering': 'off',
+      'disableMonospaceOptimizations': true,
+    },
+    'steps': [
+      {
+        'zones': [
+          {'line': 1, 'pixels': 8, 'sendsClicks': false},
+        ],
+      },
+    ],
+    'points': [
+      for (var y = 22; y <= 24; y++)
+        for (final x in const [44, 50, 56, 120]) [x, y],
+    ],
+    'places': <Object?>[],
+  },
+  // Two selections meet in the line that comes to the top. The one that ends there was
+  // below a longer line before.
+  {
+    'text': 'xxxxxxxxxx\nab\nxxxxxxxxxx\n\n\n\n\n',
+    'width': 200,
+    'height': 60,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [2, 3, 3, 8],
+          [1, 1, 2, 3],
+        ],
+      },
+      {'scrollTop': 15},
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // Two narrow selections meet in the last line in view, and one of them goes on below.
+  {
+    'text': 'xxxxxxxxxx\nab\nxxxxxxxxxx\n\n\n',
+    'width': 200,
+    'height': 30,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 15,
+      'lineNumbers': 'off',
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [2, 2, 2, 3],
+          [2, 3, 3, 8],
+        ],
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // A drag below the editor comes to the last row, the longest, and the text scrolls back
+  // before anyone sees it. All rows are injected texts, so that nothing gets selected.
+  {
+    'text': '',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 33,
+      'lineNumbers': 'off',
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 80,
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final length in const [60, 60, 60, 60, 70])
+            {
+              'at': [1, 1],
+              'text': '${'x' * length} ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, y) in const [
+            ('down', 1000, 6),
+            ('move', 0, 101),
+            ('frame', 100, 101),
+            ('up', 20, 6),
+          ])
+            {'kind': kind, 'after': after, 'x': 100, 'y': y, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A finger taps where a block will stand as soon as the text has the focus.
   {
     'text': 'abc',
