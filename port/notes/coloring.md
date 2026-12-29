@@ -32,6 +32,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **`(?i)` finds more:** `(?i:sss)` matches `ssß`, and `(?i)(ß)\1` matches `ßẞ`. The wasm misses letters that take another number of bytes, also in a look behind. In a set, `(?i)` takes a letter that folds to several, such as `ß` for `ss`, only when the set does not have the first of them.
 - **A reference to a group in that group never matches,** and `(?(1)…)` there never has it, also in later rounds. With calls the wasm mixes the new start with the old end.
 - **Absent functions within each other** give other results. The tests of Oniguruma say of its own that they are strange.
+- **A look behind that begins with a repeat has several lengths,** and so ends where it stands. Oniguruma often leaves out all rounds but the least at its start, `(?<=a?b\b)` is then `(?<=b\b)`, has one length and sees what follows. No look behind of the grammars, of 2973, begins with a repeat.
 - **A look behind that calls a group with `(?~|…)` is not valid.** The wasm accepts some.
 - **`(?~|…)` in a `(?!…)` ends with it.** In the wasm the text stays cut off for all that follows, so that `(?:(?!(?~|y)a)b|ay)` does not match `ay`. No grammar has `(?~|`.
 - **Not supported,** with a `FormatException` that says so: callouts, `\X`, `\y`, `\Y`, the options `C`, `I` and `L`, and references with a level. Of the names of properties, those of blocks, `\p{InBasicLatin}`, short names of scripts, `\p{Latn}`, and rare ones such as `\p{Cased}` are unknown. No grammar has any of them.
