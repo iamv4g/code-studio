@@ -94,13 +94,9 @@ void main() {
   for (final count in [1, 10, 100]) {
     if (!isWanted('long')) break;
     final text = long * count;
-    measure(
-      'long: all matches in 1000 of ${text.length} characters',
-      text.length ~/ 1000,
-      (_) {
-        sum += _tokens(scanner, line, text) & 1;
-      },
-    );
+    measure('long: ${text.length} characters, for each', text.length, (_) {
+      sum += _tokens(scanner, line, text) & 1;
+    });
   }
   measure('new: a scanner with its first line', 1, (_) {
     sum += _tokens(_newScanner(), line, texts[8]) & 1;

@@ -95,7 +95,7 @@ measure('lines: all matches of one', texts.length, () => {
 for (const count of [1, 10, 100]) {
 	if (!isWanted('long')) { break; }
 	const text = long.repeat(count);
-	measure(`long: all matches in 1000 of ${text.length} characters`, Math.trunc(text.length / 1000), () => {
+	measure(`long: ${text.length} characters, for each`, text.length, () => {
 		sum += tokens(scanner, text) & 1;
 	});
 }
