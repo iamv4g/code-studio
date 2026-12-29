@@ -8,7 +8,7 @@ import 'dart:convert';
 /// over.
 const kGrace = Duration(hours: 1);
 
-/// After this time an ended session that has to stay is told to the owner.
+/// After this time an ended session that is still there needs somebody.
 const kOverdue = Duration(hours: 24);
 
 /// A port or infrastructure session without a process.
@@ -223,3 +223,18 @@ List<String> branchesToDelete(
 
 bool _namesBranch(String name, String text) =>
     RegExp('${RegExp.escape(name)}(?![\\w/-])').hasMatch(text);
+
+/// The line that names the ended sessions, with the time since the end of each,
+/// or null for an unknown one.
+String formatEnded(Map<String, Duration?> sessions) {
+  final overdue = [
+    for (final MapEntry(key: name, value: time) in sessions.entries)
+      if (time == null || time >= kOverdue) name,
+  ];
+  return [
+    'Ended and not removed, see tools/clean_sessions.dart: '
+        '${[for (final MapEntry(key: name, value: time) in sessions.entries) '$name (${time == null ? '?' : '${time.inHours} h'})'].join(', ')}',
+    if (overdue.isNotEmpty)
+      'Settle what keeps them, or tell the owner: ${overdue.join(', ')}',
+  ].join('\n');
+}
