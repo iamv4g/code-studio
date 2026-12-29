@@ -20,6 +20,10 @@ extension type _EventTarget._(JSObject _) implements JSObject {
   external void removeEventListener(String type, JSFunction listener);
 }
 
+extension type _InputEvent._(JSObject _) implements JSObject {
+  external bool get defaultPrevented;
+}
+
 extension type _CompositionEvent._(JSObject _) implements JSObject {
   external String? get data;
 }
@@ -29,7 +33,11 @@ class _InputListener({
   required void Function(String text) onUpdate,
   required void Function() onEnd,
 }) implements IDisposable {
-  final JSFunction _onInput = ((JSObject _) => onInput()).toJS;
+  final JSFunction _onInput = ((_InputEvent event) {
+    if (!event.defaultPrevented) {
+      onInput();
+    }
+  }).toJS;
   final JSFunction _onUpdate = ((_CompositionEvent event) => onUpdate(
     event.data ?? '',
   )).toJS;

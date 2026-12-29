@@ -120,7 +120,7 @@ With the semantics on the browser types into the element of the field that a scr
 - **While something is composed, its place is what counts,** and not what the page has named last. Safari (WebKit) commits in two steps without a `compositionupdate`: it takes the composed text out, puts the other one in, and then sends `compositionend`. That was recorded in a web view on macOS. Firefox is said to change the text only after `compositionend`; that order is in the tests, but was not recorded.
 - **The page also says that something is typed** (`beforeinput`). A selected letter that is typed again changes nothing in the text and looks like a move of the cursor, but the other cursors must get it.
 - **Nothing is late.** The engine and the editor hear of each other within the same event. After a change by a program the page has the new text before the next letter.
-- **It costs no more than deltas.** In Chrome on an M1 Pro, from the event of the page to the end of our work, a letter in 1000 lines took 0.9 ms in the median with 25,700 characters in the field. With deltas and the same page it took 1.1 ms, with 20,500 characters 1.3 ms against 0.9.
+- **It costs as much as deltas.** In Chrome on an M1 Pro, from the event of the page to the end of our work, a letter in 1000 lines took 0.7 ms in the median with 13,200 characters in the field, and 0.8 ms with 25,700. With deltas and the same page it was the same.
 - **Without the semantics the browser gives deltas** as before, and nobody listens to the page. The one difference there is the rule for the engine for macOS, see below. macOS, Windows and Linux have only deltas, and nothing changes for them. Tests show both.
 - **The engine chooses the element once for a page,** with the first text input. So the form of a connection never has to change while it is open:
   - When the semantics go on later, the page goes on with the element that it had, which tells deltas as before. The next connection gets the whole text, which that element tells too.
@@ -130,7 +130,14 @@ With the semantics on the browser types into the element of the field that a scr
 
 Tried in Chrome 159 without a window, on macOS, with 32 cases: letters, equal letters at two cursors, Enter and Backspace, compositions with keys, with a chosen part, over a selection, at several cursors, cancelled, and ended by a click, by another text and by a second syllable, a replaced word, a program that changes the text between two letters, a page that loses the focus, letters over several selections, and the events of Safari sent by a script. All had the right text. Not tried: Safari, Firefox, a real input method and a real screen reader.
 
-**What goes wrong in a browser without the semantics** was found beside it and is in `main` too. The engine finds the place of a delta by itself, and is wrong when a page replaces a word before the cursor (`viet` by `việt` over `execCommand` gives `vieta` with the next letter) or deletes with a command of its own. Three more cases went wrong there, before this change and after it: a composition with a chosen part throws and shows its text only at the commit, after a program has changed the text within a composition the next letters are lost, and of two compositions that a click ends the letter after the second is lost. The whole text has the right result in all five.
+**What goes wrong in a browser without the semantics** was found beside it, and is in `main` too:
+
+- A composition with a chosen part throws, and shows its text only at the commit.
+- After a program has changed the text within a composition the next letters are lost.
+- Of two compositions that a click ends, the letter after the second is lost.
+- Flutter's engine needs `beforeinput` to find a delta. `execCommand`, with which a page or an extension can change the text, sends none in Chrome. A word that it replaces before the cursor (`viet` by `việt`) or a text that it deletes goes wrong. With `beforeinput` the word is right.
+
+The whole text has the right result in all of them.
 
 ### The field that a screen reader finds (`screen_reader_content.dart`, `screen_reader_field.dart`)
 

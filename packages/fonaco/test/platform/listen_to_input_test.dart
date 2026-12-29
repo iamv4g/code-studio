@@ -21,6 +21,7 @@ void main() {
     sendCompositionEvent('compositionstart', '');
     sendCompositionEvent('compositionupdate', 'n');
     sendCompositionEvent('beforeinput', 'n');
+    sendCompositionEvent('beforeinput', 'x', isCancelled: true);
     sendCompositionEvent('compositionupdate', '你');
     sendCompositionEvent('compositionend', '你');
     expect(heard, ['n', 'typed', '你', null]);
