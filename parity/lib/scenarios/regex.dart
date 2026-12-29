@@ -125,9 +125,9 @@ List<int>? _placeOf(int group, Machine machine, {required bool isAscii}) {
 class _Expression(final Rng rng) {
   int _groups = 0;
 
-  /// The groups that have ended. Only those can be referred to if the expression
-  /// has calls: in a group that runs once more within itself, the wasm mixes the
-  /// new start with the old end.
+  /// The groups that have ended. Only those are called or referred to if the
+  /// expression has calls: for a group that runs once more within itself, the
+  /// wasm mixes the new start with the old end. [_Recursion] makes such calls.
   final List<int> _closed = [];
   late final bool _hasCalls = rng.below(2) == 0;
 
@@ -209,11 +209,10 @@ class _Expression(final Rng rng) {
         return _special(inner);
       default:
         if (_groups == 0) return _pick(rng, _texts);
-        final group = 1 + rng.below(_groups);
-        if (_hasCalls && rng.below(2) == 0) return '\\g<$group>';
-        if (!_hasCalls) return '\\$group';
+        if (!_hasCalls) return '\\${1 + rng.below(_groups)}';
         if (_closed.isEmpty) return _pick(rng, _texts);
-        return '\\${_closed[rng.below(_closed.length)]}';
+        final group = _closed[rng.below(_closed.length)];
+        return rng.below(2) == 0 ? '\\g<$group>' : '\\$group';
     }
   }
 
