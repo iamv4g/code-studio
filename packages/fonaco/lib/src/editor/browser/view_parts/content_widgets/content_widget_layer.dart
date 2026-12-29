@@ -4,6 +4,7 @@ import 'package:donaco/view.dart'
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../controller/press_focus.dart';
 import '../../view.dart';
 import '../widget_layer.dart';
 
@@ -105,7 +106,7 @@ class _SurfaceState() extends State<_Surface> {
 
   void _focusText() {
     if (widget.focusesText) {
-      LayerElement.focusText(context);
+      LayerElement.textNodeOf(context)?.requestFocusWithPress();
     }
   }
 

@@ -119,6 +119,25 @@ void main() {
 11 forkByNext @2 @12 * *
 12 accept
 1 registers''',
+    '(?:a?|bc)+': '''
+1 emptyStart r0 []
+2 forkByNext @3 @6 * [b]
+3 run [a] 0 1 *
+4 runBack *
+5 jump @7
+6 text "bc"
+7 emptyEnd r0 @9 []
+8 forkByNext @1 @9 * *
+9 accept
+1 registers''',
+    '(?:ab){61,}?': '''
+1 countStart r0
+2 countLoop r0 61 -1 @6 1
+3 countMore r0
+4 text "ab"
+5 jump @2
+6 accept
+1 registers''',
   });
 
   _expectPrograms('alternatives', const {
@@ -271,6 +290,9 @@ void main() {
 8 char c
 9 accept
 1 registers''',
+    '(?>a*)': '''
+1 runPossessive [a] 0 -1
+2 accept''',
   });
 
   _expectPrograms('conditions', const {
@@ -303,6 +325,10 @@ void main() {
     r'\B(?~|)': '''
 1 wordBoundary 0 @0 [0-9 A-Z _ a-z]+
 2 limitRestore -1
+3 accept''',
+    r'(?W:\B0)': '''
+1 wordBoundary 0 @0 [0-9 A-Z _ a-z]
+2 char 0
 3 accept''',
   });
 
@@ -478,7 +504,7 @@ void main() {
 16 accept
 4 registers''',
     '(?<=[ab]c|^)': '''
-1 previous 1 @0 [c] 3
+1 previous 1 @0 [c] 1
 2 mark r0
 3 previous 1 @15 [c] 0
 4 fork @5 @15
@@ -492,7 +518,7 @@ void main() {
 12 behindLeave r1
 13 cut r1 0
 14 jump @16
-15 previous 1 @0 [] 3
+15 previous 1 @0 [] 1
 16 cut r0 0
 17 accept
 5 registers''',
@@ -511,6 +537,53 @@ void main() {
 12 behindLeave r0
 13 cut r0 0
 14 accept
+4 registers''',
+    '(?<=ba+)c': '''
+1 previous 1 @0 [a] 0
+2 mark r0
+3 behindStart r0 2 -1 -
+4 jump @6
+5 behindMore r0 -1 -
+6 char b
+7 run [a] 1 -1 *
+8 runBack *
+9 behindEnd r0
+10 behindLeave r0
+11 cut r0 0
+12 char c
+13 accept
+4 registers''',
+    r'(?i)(k)(?<=\1k)': '''
+1 save start 1
+2 textIgnoringCase "k"
+3 save end 1
+4 mark r0
+5 behindStart r0 2 6 -
+6 jump @8
+7 behindMore r0 6 -
+8 backreference 1 [1]
+9 textIgnoringCase "k"
+10 behindEnd r0
+11 behindLeave r0
+12 cut r0 0
+13 accept
+4 registers''',
+    r'(?i)(?<=(k)k)\g<1>': '''
+1 mark r0
+2 behindStart r0 2 6 -
+3 jump @5
+4 behindMore r0 6 -
+5 save start 1
+6 textIgnoringCase "k"
+7 save end 1
+8 textIgnoringCase "k"
+9 behindEnd r0
+10 behindLeave r0
+11 cut r0 1
+12 save start 1
+13 textIgnoringCase "k"
+14 save end 1
+15 accept
 4 registers''',
   });
 
@@ -570,6 +643,14 @@ void main() {
       expect(isCopied('(?:ab){1,61}'), isFalse);
       expect(isCopied('(?:ab){60,}'), isTrue);
       expect(isCopied('(?:ab){61,}'), isFalse);
+    });
+
+    test('repeats of a call that is no copy', () {
+      // Such a call is one instruction, in a sequence of three.
+      for (final (times, isLoop) in [(20, false), (21, true)]) {
+        final listing = listingOf(programOf('(a\\g<1>?b)(?:\\g<1>x){$times}'));
+        expect(listing.contains('countLoop'), isLoop, reason: '$times');
+      }
     });
   });
 }

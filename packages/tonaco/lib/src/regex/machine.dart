@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'case_folding.dart';
@@ -30,7 +31,10 @@ enum MatchResult {
 /// It keeps its choices in a list of its own and not on the stack of Dart, so
 /// that no text makes it overflow, and counts what it does, so that no
 /// expression runs without an end.
-class Machine {
+class Machine({
+  /// The most numbers in the list of choices. A search that needs more gives up.
+  final int maxStack = defaultMaxStack,
+}) {
   /// The steps that are left, for all searches until somebody sets it again. Each
   /// choice that is taken back is one, and each character on the way from there.
   /// So no loop is without steps: a round that matches nothing is the last one.
@@ -41,8 +45,11 @@ class Machine {
   /// Enough for all that a line in valid use takes.
   static const defaultSteps = 50000000;
 
+  /// 128 MB.
+  static const defaultMaxStack = 1 << 25;
+
   /// The text and [_afterText].
-  Uint16List _text = Uint16List(256)..[0] = _afterText;
+  Uint16List _text = Uint16List.fromList(const [_afterText]);
   int _length = 0;
 
   /// Stands behind the text, so that what is next can be read there, too. It is
@@ -54,8 +61,8 @@ class Machine {
   Int32List _stack = Int32List(_leastStack);
   static const _leastStack = 512;
 
-  /// The most numbers in [_stack], 128 MB.
-  static const _maxStack = 1 << 25;
+  /// The most numbers in [_stack] that are kept for the next text.
+  static const _mostKept = 1 << 16;
 
   Int32List _registers = Int32List(64);
 
@@ -68,11 +75,11 @@ class Machine {
 
   static const _frameHead = 3;
 
-  /// Where the registers of the groups end in the program that runs.
-  int _groupsEnd = 0;
+  /// Stands for a position where there is none.
+  static const _nowhere = -1;
 
-  /// What [_countRun] found: where the least number was reached, or -1.
-  int _least = 0;
+  /// What [_countRun] found: where the least number was reached, or [_nowhere].
+  int _least = _nowhere;
 
   int get length => _length;
 
@@ -92,6 +99,9 @@ class Machine {
   Int32List places(Program program) =>
       _registers.sublist(SystemRegister.groups, program.groupsEnd);
 
+  /// How many numbers the list of choices has room for, 4 bytes each.
+  int get stackLength => _stack.length;
+
   void setText(String text) {
     final length = text.length;
     if (_text.length <= length) _text = Uint16List(length * 2);
@@ -102,7 +112,7 @@ class Machine {
     units[length] = _afterText;
     _length = length;
     // What one line needed is not kept for all others.
-    if (_stack.length > 1 << 16) _stack = Int32List(_leastStack);
+    if (_stack.length > _mostKept) _stack = Int32List(_leastStack);
   }
 
   /// Where [group] of the last match starts, or -1.
@@ -119,28 +129,38 @@ class Machine {
     final length = _length;
     final first = program.first;
     final isTriedOncePerLine = program.isTriedOncePerLine;
-    for (var position = start; ; position++) {
+    for (var position = start; position <= length; position++) {
       if (isTriedOncePerLine && position > start) {
         while (position < length && text[position - 1] != 0x0a) {
           position++;
         }
+        // As Oniguruma, which does not look at the end of the last line.
         if (position == length && text[position - 1] != 0x0a) return .failed;
       }
-      final unit = position < length ? text[position] : -1;
-      final kind = unit < 0 ? 129 : (unit < 128 ? unit : 128);
-      if (first[kind] != 0 && !_isInPair(position, start)) {
+      if (first[_kindAt(text, position, length)] != 0 &&
+          !_isInPair(position, start)) {
         final result = matchAt(program, position, start, options);
         if (result != .failed) return result;
       }
-      if (unit < 0) return .failed;
     }
+    return .failed;
   }
 
   bool _isInPair(int position, int start) =>
       position > start &&
-      position < _length &&
       _text[position] & 0xfc00 == 0xdc00 &&
       _text[position - 1] & 0xfc00 == 0xd800;
+
+  /// The [NextKind] of what stands at [at].
+  @pragma('vm:prefer-inline')
+  @pragma('dart2js:prefer-inline')
+  @pragma('wasm:prefer-inline')
+  static int _kindAt(Uint16List text, int at, int length) {
+    final unit = text[at];
+    return unit < 128
+        ? unit
+        : (at < length ? NextKind.other : NextKind.end).value;
+  }
 
   static int _codePointAt(Uint16List text, int at, int end) {
     final unit = text[at];
@@ -180,13 +200,13 @@ class Machine {
       set.hasOther(_codePointAt(_text, _before(_text, at, 0), at));
 
   /// Where a run of [set] from [at] ends that takes at most [max] of it.
-  /// Afterwards [_least] is where it had [min], or -1.
+  /// Afterwards [_least] is where it had [min], or [_nowhere].
   @pragma('vm:never-inline')
   int _countRun(CharTable set, int at, int end, int min, int max) {
     final text = _text;
     final ascii = set.ascii;
     var count = 0;
-    _least = min == 0 ? at : -1;
+    _least = min == 0 ? at : _nowhere;
     while (at < end && count != max) {
       final unit = text[at];
       final width = unit < 128 ? ascii[unit] : _otherAt(set, at, end);
@@ -222,10 +242,9 @@ class Machine {
     for (var i = SystemRegister.groups; i < groupsEnd; i++) {
       registers[i] = -1;
     }
-    _groupsEnd = groupsEnd;
     registers[SystemRegister.groups] = position;
     registers[SystemRegister.limit] = length;
-    registers[SystemRegister.frame] = -1;
+    registers[SystemRegister.frame] = _nowhere;
     registers[SystemRegister.frameEnd] = 0;
 
     var stack = _stack;
@@ -240,7 +259,7 @@ class Machine {
     while (true) {
       // No instruction here adds more than this.
       if (top + 8 > stack.length) {
-        if (stack.length >= _maxStack) {
+        if (stack.length >= maxStack) {
           stepsLeft = 0;
           return .gaveUp;
         }
@@ -273,7 +292,7 @@ class Machine {
 
         case Op.textIgnoringCase:
           final after = _matchFolded(code, pc + 2, code[pc + 1], at, end);
-          if (after >= 0) {
+          if (after != _nowhere) {
             at = after;
             pc += 2 + code[pc + 1];
             continue;
@@ -302,8 +321,7 @@ class Machine {
           continue;
 
         case Op.forkByNext:
-          final unit = text[at];
-          final kind = unit < 128 ? unit : (at < length ? 128 : 129);
+          final kind = _kindAt(text, at, length);
           final hasSecond = masks[code[pc + 4] + kind] != 0;
           if (masks[code[pc + 3] + kind] != 0) {
             if (hasSecond) {
@@ -319,8 +337,7 @@ class Machine {
           }
 
         case Op.dispatch:
-          final unit = text[at];
-          final kind = unit < 128 ? unit : (at < length ? 128 : 129);
+          final kind = _kindAt(text, at, length);
           pc = code[pc + 2 + masks[code[pc + 1] + kind]];
           if (pc != 0) continue;
 
@@ -328,13 +345,12 @@ class Machine {
           final set = sets[code[pc + 1]];
           at = _countRun(set, at, end, code[pc + 2], code[pc + 3]);
           final least = _least;
-          if (least >= 0) {
+          if (least != _nowhere) {
             final behind = code[pc + 4];
             steps -= at - least;
             var has = true;
             while (true) {
-              final unit = text[at];
-              final kind = unit < 128 ? unit : (at < length ? 128 : 129);
+              final kind = _kindAt(text, at, length);
               if (masks[behind + kind] != 0) break;
               if (at <= least) {
                 has = false;
@@ -360,8 +376,7 @@ class Machine {
           var found = false;
           while (at > least) {
             at = _before(text, at, least);
-            final unit = text[at];
-            final kind = unit < 128 ? unit : (at < length ? 128 : 129);
+            final kind = _kindAt(text, at, length);
             if (masks[behind + kind] != 0) {
               found = true;
               break;
@@ -383,7 +398,7 @@ class Machine {
         case Op.runPossessive:
           final set = sets[code[pc + 1]];
           at = _countRun(set, at, end, code[pc + 2], code[pc + 3]);
-          if (_least >= 0) {
+          if (_least != _nowhere) {
             pc += 4;
             continue;
           }
@@ -410,7 +425,7 @@ class Machine {
           registers[register] = stack[start - 1];
           if (code[pc + 2] != 0) {
             steps -= (top - start) >> 1;
-            top = _keepGroups(start, top);
+            top = _keepGroups(start, top, groupsEnd);
             // Such a loop may never go back.
             if (steps < 0) {
               stepsLeft = 0;
@@ -428,7 +443,7 @@ class Machine {
           registers[register] = stack[start - 1];
           steps -= at - registers[register + 1] + ((top - start) >> 1);
           at = registers[register + 1];
-          top = _keepGroups(start, top);
+          top = _keepGroups(start, top, groupsEnd);
           if (steps < 0) {
             stepsLeft = 0;
             return .gaveUp;
@@ -446,7 +461,7 @@ class Machine {
           top = _undo(registers[code[pc + 1]], top);
 
         case Op.next:
-          var has = false;
+          final bool has;
           if (at < end) {
             final set = sets[code[pc + 3]];
             final unit = text[at];
@@ -462,10 +477,10 @@ class Machine {
           if (pc != 0) continue;
 
         case Op.previous:
-          var has = false;
-          final start = code[pc + 4];
+          final bool has;
+          final atLineStart = code[pc + 4] != 0;
           if (at == 0) {
-            has = start & 1 != 0;
+            has = atLineStart;
           } else {
             final unit = text[at - 1];
             final set = sets[code[pc + 3]];
@@ -473,7 +488,7 @@ class Machine {
                 (unit < 128
                     ? set.ascii[unit] != 0
                     : _hasOtherBefore(set, at)) ||
-                (unit == 0x0a && start & 2 != 0 && at < length);
+                (unit == 0x0a && atLineStart && at < length);
           }
           if (has == (code[pc + 1] != 0)) {
             pc += 5;
@@ -534,9 +549,11 @@ class Machine {
 
         case Op.textNext:
           final count = code[pc + 3];
-          var i = at + count <= end ? 0 : count + 1;
-          while (i < count && text[at + i] == code[pc + 4 + i]) {
-            i++;
+          var i = 0;
+          if (at + count <= end) {
+            while (i < count && text[at + i] == code[pc + 4 + i]) {
+              i++;
+            }
           }
           if ((i == count) == (code[pc + 1] != 0)) {
             pc += 4 + count;
@@ -549,9 +566,11 @@ class Machine {
           final count = code[pc + 3];
           final start = at - count;
           // From the end, where most of them differ already.
-          var i = start >= 0 ? count - 1 : count;
-          while (i >= 0 && i < count && text[start + i] == code[pc + 4 + i]) {
-            i--;
+          var i = count - 1;
+          if (start >= 0) {
+            while (i >= 0 && text[start + i] == code[pc + 4 + i]) {
+              i--;
+            }
           }
           if ((i < 0) == (code[pc + 1] != 0)) {
             pc += 4 + count;
@@ -564,9 +583,10 @@ class Machine {
           stepsLeft = at > from ? steps - (at - from) : steps;
           registers[SystemRegister.groups + 1] = at;
           // A `\K` in a look-ahead can be behind the end.
-          if (registers[SystemRegister.groups] > at) {
-            registers[SystemRegister.groups] = at;
-          }
+          registers[SystemRegister.groups] = math.min(
+            registers[SystemRegister.groups],
+            at,
+          );
           return .matched;
 
         case Op.fail:
@@ -633,15 +653,15 @@ class Machine {
 
   /// Drops the choices from [from] on and keeps what the groups were before.
   /// Returns the new end of the stack.
-  int _keepGroups(int from, int top) {
+  int _keepGroups(int from, int top, int groupsEnd) {
     final stack = _stack;
-    if (_keptIn.length < _groupsEnd) _keptIn = Int32List(_groupsEnd * 2);
+    if (_keptIn.length < groupsEnd) _keptIn = Int32List(groupsEnd * 2);
     final kept = ++_keepCount;
     var to = from - 2;
     for (var i = from; i < top; i += 2) {
       final register = ~stack[i];
       if (register < 0 ||
-          register >= _groupsEnd ||
+          register >= groupsEnd ||
           register == SystemRegister.unused ||
           // All are taken back together, so that only the oldest counts.
           _keptIn[register] == kept) {
@@ -672,8 +692,9 @@ class Machine {
     final text = _text;
     final length = _length;
     final registers = _registers;
-    // Room for what each of these adds, but for those that ask for more.
-    var stack = _roomFor(8);
+    // It has room for what [matchAt] adds in one step. Those that add more ask
+    // for it.
+    var stack = _stack;
     var top = _top;
     var at = _at;
     final end = _end;
@@ -691,7 +712,7 @@ class Machine {
               ? 0
               : (unit < 128 ? set.ascii[unit] : _otherAt(set, at, end));
           if (needed == 0) {
-            final kind = unit < 128 ? unit : (at < length ? 128 : 129);
+            final kind = _kindAt(text, at, length);
             if (masks[behind + kind] != 0) {
               if (width > 0) {
                 stack[top++] = more;
@@ -740,12 +761,15 @@ class Machine {
         registers[register + 3] = end;
         stack[top++] = ~SystemRegister.limit;
         stack[top++] = end;
-        registers[SystemRegister.limit] = from;
+        // As in Oniguruma, where the start of the text is found by what stands
+        // behind it: `(?<=\b)a` matches there, and `(?<=\ba?)a` does not.
+        final limit = min == max ? end : from;
+        registers[SystemRegister.limit] = limit;
         if (target >= 0 || max < 0 || max > min) {
           stack[top++] = pc + 7;
           stack[top++] = at;
         }
-        return _goOn(pc + 5, at, top, from);
+        return _goOn(pc + 5, at, top, limit);
 
       case Op.behindMore:
         final register = code[pc + 1];
@@ -806,7 +830,7 @@ class Machine {
       case Op.emptyStart:
         final register = code[pc + 1];
         final count = code[pc + 2];
-        stack = _roomFor(4 + count * 4);
+        stack = _roomFor(2 + count * 4);
         stack[top++] = ~register;
         stack[top++] = registers[register];
         registers[register] = at;
@@ -840,17 +864,19 @@ class Machine {
       case Op.backreference:
         final ignoresCase = code[pc + 1] != 0;
         final count = code[pc + 2];
-        var after = -1;
-        for (var i = count - 1; i >= 0 && after < 0; i--) {
+        var after = _nowhere;
+        for (var i = count - 1; i >= 0 && after == _nowhere; i--) {
           final from = startOf(code[pc + 3 + i]);
           final to = endOf(code[pc + 3 + i]);
-          if (from < 0 || to < 0) continue;
+          if (from < 0) continue;
           stepsLeft -= to - from;
           after = ignoresCase
               ? _matchAgainIgnoringCase(from, to, at, end)
               : _matchAgain(from, to, at, end);
         }
-        return after < 0 ? _fail(top) : _goOn(pc + 3 + count, after, top, end);
+        return after == _nowhere
+            ? _fail(top)
+            : _goOn(pc + 3 + count, after, top, end);
 
       case Op.groupCheck:
         final count = code[pc + 3];
@@ -876,14 +902,14 @@ class Machine {
 
       case Op.checkCalls:
         final frame = registers[SystemRegister.frame];
-        final depth = frame < 0 ? 0 : _frames[frame + 2];
+        final depth = frame == _nowhere ? 0 : _frames[frame + 2];
         return depth + code[pc + 1] <= _maxCalls
             ? _goOn(pc + 2, at, top, end)
             : _fail(top);
 
       case Op.call:
         final outer = registers[SystemRegister.frame];
-        final depth = outer < 0 ? 1 : _frames[outer + 2] + 1;
+        final depth = outer == _nowhere ? 1 : _frames[outer + 2] + 1;
         if (depth > _maxCalls) return _fail(top);
         final locals = program.groupsEnd;
         final count = program.registerCount - locals;
@@ -896,8 +922,14 @@ class Machine {
         frames[frame] = outer;
         frames[frame + 1] = pc + 2;
         frames[frame + 2] = depth;
+        // If the call fails, what it was called from goes on with its own. Most
+        // instructions do not say what these registers were before.
+        stack = _roomFor(4 + count * 2);
         for (var i = 0; i < count; i++) {
-          frames[frame + _frameHead + i] = registers[locals + i];
+          final before = registers[locals + i];
+          frames[frame + _frameHead + i] = before;
+          stack[top++] = ~(locals + i);
+          stack[top++] = before;
         }
         stack[top++] = ~SystemRegister.frame;
         stack[top++] = outer;
@@ -913,7 +945,7 @@ class Machine {
         final count = program.registerCount - locals;
         final frames = _frames;
         final frame = registers[SystemRegister.frame];
-        stack = _roomFor(4 + count * 2);
+        stack = _roomFor(2 + count * 2);
         for (var i = 0; i < count; i++) {
           final before = frames[frame + _frameHead + i];
           final now = registers[locals + i];
@@ -970,7 +1002,7 @@ class Machine {
         final register = code[pc + 1];
         stack[top++] = ~SystemRegister.limit;
         stack[top++] = end;
-        final before = registers[SystemRegister.limit] = register < 0
+        final before = registers[SystemRegister.limit] = register == _nowhere
             ? length
             : registers[register];
         return _goOn(pc + 2, at, top, before);
@@ -1019,17 +1051,17 @@ class Machine {
   }
 
   /// Where the text goes on behind the [count] folded code points in [code], if
-  /// they stand at [at]. Otherwise -1.
+  /// they stand at [at]. Otherwise [_nowhere].
   int _matchFolded(Int32List code, int from, int count, int at, int end) {
     final text = _text;
     final to = from + count;
     var i = from;
     while (i < to) {
-      if (at >= end) return -1;
+      if (at >= end) return _nowhere;
       final unit = text[at];
       if (unit < 128) {
         if ((unit >= 0x41 && unit <= 0x5a ? unit + 32 : unit) != code[i]) {
-          return -1;
+          return _nowhere;
         }
         at++;
         i++;
@@ -1039,10 +1071,10 @@ class Machine {
       at += c < 0x10000 ? 1 : 2;
       final several = CaseFolding.foldToSeveral(c);
       if (several == null) {
-        if (CaseFolding.fold(c) != code[i++]) return -1;
+        if (CaseFolding.fold(c) != code[i++]) return _nowhere;
       } else {
         for (var j = 0; j < several.length; j++) {
-          if (i == to || several.codeUnitAt(j) != code[i++]) return -1;
+          if (i == to || several.codeUnitAt(j) != code[i++]) return _nowhere;
         }
       }
     }
@@ -1050,9 +1082,9 @@ class Machine {
   }
 
   int _matchAgain(int from, int to, int at, int end) {
-    if (at + to - from > end) return -1;
+    if (at + to - from > end) return _nowhere;
     for (var i = from; i < to; i++) {
-      if (_text[i] != _text[at++]) return -1;
+      if (_text[i] != _text[at++]) return _nowhere;
     }
     return at;
   }

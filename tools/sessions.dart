@@ -32,8 +32,15 @@ Future<void> main(List<String> arguments) async {
   );
   if (ended.isNotEmpty) {
     stdout.writeln(
-      'Ended and not removed, see tools/clean_sessions.dart: '
-      '${[for (final session in ended) session.name].join(', ')}',
+      formatEnded({
+        for (final EndedSession(:name, :sessionId) in ended)
+          name: switch (_transcript(sessionId)) {
+            final transcript? => DateTime.now().difference(
+              transcript.lastModifiedSync(),
+            ),
+            null => null,
+          },
+      }),
     );
   }
   if (arguments.isEmpty) return;
@@ -81,7 +88,13 @@ typedef _Measured = ({int end, int? context, bool wasCompacted});
 /// megabytes, and `--wait` looks again and again.
 final _measured = <String, _Measured>{};
 
-({int? context, bool wasCompacted}) _measure(String id) {
+({int? context, bool wasCompacted}) _measure(String id) =>
+    switch (_transcript(id)) {
+      final transcript? => _measureFile(transcript),
+      null => (context: null, wasCompacted: false),
+    };
+
+File? _transcript(String id) {
   final environment = Platform.environment;
   final settings =
       environment['CLAUDE_CONFIG_DIR'] ?? '${environment['HOME']}/.claude';
@@ -89,10 +102,10 @@ final _measured = <String, _Measured>{};
   if (projects.existsSync()) {
     for (final project in projects.listSync().whereType<Directory>()) {
       final transcript = File('${project.path}/$id.jsonl');
-      if (transcript.existsSync()) return _measureFile(transcript);
+      if (transcript.existsSync()) return transcript;
     }
   }
-  return (context: null, wasCompacted: false);
+  return null;
 }
 
 /// Reads what [transcript] has got since the last look.

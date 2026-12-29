@@ -1,4 +1,3 @@
-import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,27 +5,7 @@ import 'package:fonaco/fonaco.dart';
 
 import '../../../../support/page_field_native.dart'
     if (dart.library.js_interop) '../../../../support/page_field_web.dart';
-
-// A test for the web finds no file outside of this package.
-class _Themes() implements IThemeService {
-  @override
-  final IColorTheme colorTheme = const _Theme();
-
-  @override
-  Event<IColorTheme> get onDidColorThemeChange => Event.none;
-}
-
-class const _Theme() implements IColorTheme {
-  @override
-  EditorColorScheme get type => .dark;
-
-  @override
-  EditorColor? getColor(ThemeColor color, {bool useDefault = true}) =>
-      colorRegistry.resolveDefaultColor(color, this);
-
-  @override
-  bool defines(ThemeColor color) => false;
-}
+import '../../../../support/plain_editor.dart';
 
 void main() {
   testWidgets('an editor in a page keeps the focus with its field', (
@@ -39,21 +18,7 @@ void main() {
       'class': 'flt-text-editing',
     }, parent: view)..focus();
     addTearDown(field.remove);
-    final fonts = SystemFontMeasurements();
-    final services = EditorServices(
-      fontMeasurements: fonts,
-      themes: _Themes(),
-      scheduleAtNextAnimationFrame: scheduleAtNextFrame,
-      clipboard: systemClipboard,
-    );
-    addTearDown(() {
-      services.dispose();
-      fonts.dispose();
-    });
-    final text = services.createText('one');
-    addTearDown(text.dispose);
-    final editor = CodeEditor(services, text: text);
-    addTearDown(editor.dispose);
+    final editor = PlainEditors().create('one');
     await tester.pumpWidget(
       Directionality(
         textDirection: .ltr,

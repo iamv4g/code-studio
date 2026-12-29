@@ -15,6 +15,9 @@ Program compile(RegexTree tree) => _Compiler(tree).compile();
 /// The most instructions that repeats write out instead of counting.
 const _kMaxCopied = 60;
 
+/// Stands for the most of a repeat that has no limit.
+const _kNoMax = -1;
+
 /// Stands for an operand that is not known yet, until it is landed.
 const _kOpen = 0;
 
@@ -343,11 +346,10 @@ class _Compiler(final RegexTree _tree) {
         : null;
   }
 
-  /// Whether [node] has a group whose calls are no copies. That may be one that
+  /// Whether [node] calls a group whose calls are no copies. That may be one that
   /// is being looked at.
   bool _callsBack(Node node) => switch (node) {
     CallNode(:final target) => !_isCopied(target),
-    GroupNode(isCalled: true) => !_isCopied(node),
     _ => childrenOf(node).any(_callsBack),
   };
 
@@ -452,7 +454,7 @@ class _Compiler(final RegexTree _tree) {
       _add(Op.countStart, [register]);
       final start = _code.length;
       final loop = _add(Op.countLoop, [
-        ...[register, min, max ?? -1, _kOpen, isLazy ? 1 : 0],
+        ...[register, min, max ?? _kNoMax, _kOpen, _bit(isLazy)],
       ]);
       _add(Op.countMore, [register]);
       final exits = _loopBody(body, NextMask.all(), canBeEmpty: canBeEmpty);
@@ -521,11 +523,11 @@ class _Compiler(final RegexTree _tree) {
   void _run(CharSet set, int min, int? max, NextMask after) {
     // Where nothing in the set can stand behind it, giving back is no use.
     if ((NextMask.of(set) & after).isEmpty) {
-      _add(Op.runPossessive, [_set(set), min, max ?? -1]);
+      _add(Op.runPossessive, [_set(set), min, max ?? _kNoMax]);
       return;
     }
     final behind = _mask(after);
-    _add(Op.run, [_set(set), min, max ?? -1, behind]);
+    _add(Op.run, [_set(set), min, max ?? _kNoMax, behind]);
     _add(Op.runBack, [behind]);
   }
 
@@ -556,7 +558,7 @@ class _Compiler(final RegexTree _tree) {
       isLazy: false,
     )) {
       if (singleSetOf(one) case final set?) {
-        _add(Op.runPossessive, [_set(set), min, max ?? -1]);
+        _add(Op.runPossessive, [_set(set), min, max ?? _kNoMax]);
         return;
       }
     }
@@ -676,8 +678,14 @@ class _Compiler(final RegexTree _tree) {
 
   /// Writes a check of what stands before, and returns the operand for where it
   /// goes if it is something else.
-  int _checkLast(({CharSet set, int start}) last) =>
-      _add(Op.previous, [1, 0, _set(last.set), last.start]) + 1;
+  int _checkLast(({CharSet set, bool atLineStart}) last) =>
+      _add(Op.previous, [
+        _bit(true),
+        0,
+        _set(last.set),
+        _bit(last.atLineStart),
+      ]) +
+      1;
 
   /// Writes code that matches [node] so that it ends here.
   ///
@@ -696,9 +704,9 @@ class _Compiler(final RegexTree _tree) {
     final register = _register(4);
     final Width(:min, :max) = width;
     _add(Op.mark, [register]);
-    final start = _add(Op.behindStart, [register, min, max ?? -1, -1]);
+    final start = _add(Op.behindStart, [register, min, max ?? _kNoMax, -1]);
     final skip = _add(Op.jump, [_kOpen]);
-    final more = _add(Op.behindMore, [register, max ?? -1, -1]);
+    final more = _add(Op.behindMore, [register, max ?? _kNoMax, -1]);
     _land(skip);
     _emit(node, NextMask.all());
     _add(Op.behindEnd, [register]);
@@ -723,11 +731,13 @@ class _Compiler(final RegexTree _tree) {
   /// The set of what stands before a position up to which [node] matches, and what
   /// else does it as in [Op.previous]. It may hold too much. Null if nothing is
   /// known.
-  ({CharSet set, int start})? _lastOf(Node node) {
+  ({CharSet set, bool atLineStart})? _lastOf(Node node) {
     switch (node) {
       case TextNode(codePoints: [..., final last], :final ignoreCase):
-        if (!ignoreCase) return (set: CharSet.single(last), start: 0);
-        return _isExact ? (set: CaseFolding.equalTo(last), start: 0) : null;
+        if (!ignoreCase) return (set: CharSet.single(last), atLineStart: false);
+        return _isExact
+            ? (set: CaseFolding.equalTo(last), atLineStart: false)
+            : null;
       case SequenceNode(:final nodes):
         for (final node in nodes.reversed) {
           if (_lastOf(node) case final last?) return last;
@@ -736,14 +746,14 @@ class _Compiler(final RegexTree _tree) {
         return null;
       case AlternationNode(:final nodes):
         var set = CharSet.empty;
-        var start = 0;
+        var atLineStart = false;
         for (final node in nodes) {
           final last = _lastOf(node);
           if (last == null) return null;
           set |= last.set;
-          start |= last.start;
+          atLineStart |= last.atLineStart;
         }
-        return (set: set, start: start);
+        return (set: set, atLineStart: atLineStart);
       case RepeatNode(:final body, min: > 0) ||
           GroupNode(:final body, isCalled: false) ||
           AtomicNode(:final body):
@@ -755,29 +765,29 @@ class _Compiler(final RegexTree _tree) {
 
   /// The set of what must stand before a position so that [node] matches up to
   /// it, if that alone decides, and what else does it as in [Op.previous].
-  static ({CharSet set, int start})? _previousSetOf(Node node) {
+  static ({CharSet set, bool atLineStart})? _previousSetOf(Node node) {
     switch (node) {
       case SetNode(:final set):
-        return (set: set, start: 0);
+        return (set: set, atLineStart: false);
       case TextNode(codePoints: [final single], :final ignoreCase):
         return (
           set: ignoreCase
               ? CaseFolding.equalTo(single)
               : CharSet.single(single),
-          start: 0,
+          atLineStart: false,
         );
       case AssertionNode(assertion: .lineStart):
-        return (set: CharSet.empty, start: 3);
+        return (set: CharSet.empty, atLineStart: true);
       case AlternationNode(:final nodes):
         var set = CharSet.empty;
-        var start = 0;
+        var atLineStart = false;
         for (final node in nodes) {
           final one = _previousSetOf(node);
           if (one == null) return null;
           set |= one.set;
-          start |= one.start;
+          atLineStart |= one.atLineStart;
         }
-        return (set: set, start: start);
+        return (set: set, atLineStart: atLineStart);
       case _:
         return null;
     }
@@ -823,7 +833,12 @@ class _Compiler(final RegexTree _tree) {
         return [_assertion(assertion, isWanted: isWanted)];
       case GroupCheckNode(:final groups):
         return [
-          _add(Op.groupCheck, [_bit(isWanted), 0, groups.length, ...groups]) +
+          _add(Op.groupCheck, [
+                _bit(isWanted),
+                _kOpen,
+                groups.length,
+                ...groups,
+              ]) +
               1,
         ];
       case AlternationNode(:final nodes):
@@ -878,9 +893,15 @@ class _Compiler(final RegexTree _tree) {
         ({required isWanted}) {
           final all = AlternationNode(sets);
           if (isBehind) {
-            final (:set, :start) = _previousSetOf(all)!;
+            final (:set, :atLineStart) = _previousSetOf(all)!;
             return [
-              _add(Op.previous, [_bit(isWanted), 0, _set(set), start]) + 1,
+              _add(Op.previous, [
+                    _bit(isWanted),
+                    0,
+                    _set(set),
+                    _bit(atLineStart),
+                  ]) +
+                  1,
             ];
           }
           final (:set, :atEnd) = nextSetOf(all)!;
@@ -922,7 +943,7 @@ class _Compiler(final RegexTree _tree) {
         1;
   }
 
-  static final _asciiWord = Unicode.word & CharSet.range(0, 0x7f);
+  static final _asciiWord = Unicode.word & CharSet.range(0x30, 0x7a);
 
   void _choice(ConditionNode node, NextMask after) {
     final ConditionNode(:condition, :then, :otherwise) = node;

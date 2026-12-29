@@ -1,7 +1,7 @@
 /// Lists the ended Claude Code sessions of this repository and says of each
 /// whether it can go, or why it has to stay.
 ///
-/// Usage: dart run tools/clean_sessions.dart [--remove [NAME]|--hook]
+/// Usage: dart run tools/clean_sessions.dart [--remove [NAME]]
 ///
 /// With `--remove` it removes those that can go with `claude rm`, which deletes
 /// the worktree and the folder for temporary files and keeps the conversation.
@@ -12,10 +12,6 @@
 /// Before that it ends the processes that a session has left behind, and
 /// afterwards it deletes the local branches that are merged and that nobody
 /// needs.
-///
-/// `--hook` removes like `--remove`, at most once an hour, and prints only what
-/// a hook of Claude Code shows. Once a day it also names what has stayed for
-/// longer than that, so that nothing stays unnoticed.
 library;
 
 import 'dart:convert';
@@ -23,15 +19,11 @@ import 'dart:io';
 
 import 'package:code_studio_tools/ended_sessions.dart';
 
-const _kHookInterval = Duration(hours: 1);
-const _kNoticeInterval = Duration(hours: 24);
-
 Future<void> main(List<String> arguments) async {
-  final (:remove, :isHook, :only) = switch (arguments) {
-    [] => (remove: false, isHook: false, only: null),
-    ['--remove'] => (remove: true, isHook: false, only: null),
-    ['--remove', final name] => (remove: true, isHook: false, only: name),
-    ['--hook'] => (remove: true, isHook: true, only: null),
+  final (:remove, :only) = switch (arguments) {
+    [] => (remove: false, only: null),
+    ['--remove'] => (remove: true, only: null),
+    ['--remove', final name] => (remove: true, only: name),
     _ => _usage(),
   };
   final common = (await _output('git', [
@@ -39,65 +31,31 @@ Future<void> main(List<String> arguments) async {
     '--path-format=absolute',
     '--git-common-dir',
   ])).trim();
-  if (!remove) {
-    await _clean(Directory(common).parent.path, remove: false);
-    return;
-  }
+  final root = Directory(common).parent.path;
+  if (!remove) return _clean(root, remove: false);
 
-  // One at a time, and for the hook also the time of the last run. Nothing but
-  // the lock may open this file.
-  final stamp = File('$common/clean-sessions');
-  final last = stamp.existsSync() ? stamp.lastModifiedSync() : null;
-  if (isHook &&
-      last != null &&
-      DateTime.now().difference(last) < _kHookInterval) {
-    return;
-  }
-  final lock = stamp.openSync(mode: FileMode.append);
+  // One run at a time. Nothing else may open this file: a process loses its
+  // lock with the first of its descriptors of the file that it closes.
+  final lock = File('$common/clean-sessions').openSync(mode: FileMode.append);
   try {
     lock.lockSync();
   } on FileSystemException {
-    if (isHook) return;
     stderr.writeln('Another run is at work, try again.');
     exit(1);
   }
   try {
-    final now = DateTime.now();
-    stamp.setLastModifiedSync(now);
-    // Not in the locked file: a process loses its lock with the first of its
-    // descriptors of that file that it closes.
-    final notice = File('$common/clean-sessions-notice');
-    final told = notice.existsSync() ? notice.lastModifiedSync() : null;
-    final isNoticeDue =
-        told == null || now.difference(told) >= _kNoticeInterval;
-    final hasTold = await _clean(
-      Directory(common).parent.path,
-      remove: true,
-      isHook: isHook,
-      only: only,
-      isNoticeDue: isNoticeDue,
-    );
-    if (hasTold) notice.writeAsStringSync('$now\n');
+    await _clean(root, remove: true, only: only);
   } finally {
     lock.closeSync();
   }
 }
 
 Never _usage() {
-  stderr.writeln(
-    'Usage: dart run tools/clean_sessions.dart [--remove [NAME]|--hook]',
-  );
+  stderr.writeln('Usage: dart run tools/clean_sessions.dart [--remove [NAME]]');
   exit(64);
 }
 
-/// Returns whether it has told the owner of the sessions that are overdue.
-Future<bool> _clean(
-  String root, {
-  required bool remove,
-  bool isHook = false,
-  String? only,
-  bool isNoticeDue = false,
-}) async {
+Future<void> _clean(String root, {required bool remove, String? only}) async {
   // Without it a pull request that was merged just now is unknown, and its
   // session stays.
   await Process.run('git', ['-C', root, 'fetch', '--quiet', 'origin', 'main']);
@@ -108,34 +66,23 @@ Future<bool> _clean(
   if (ended.isEmpty && only != null) {
     stderr.writeln('No ended session has the name $only.');
     exitCode = 1;
-    return false;
+    return;
   }
   final merged = await _readMerged(root);
   final machine = await _Machine.look(root, merged);
-  final news = <String>[];
-  final overdue = <String>[];
-  void tell(String line) {
-    if (!isHook) stdout.writeln(line);
-  }
+  Future<String?> reasonOf(_Machine machine, EndedSession session) async =>
+      session.doubt ??
+      reasonToKeep(
+        await machine.findings(session),
+        now: DateTime.now(),
+        isTakenOver: only != null,
+      );
 
-  Future<_Verdict> judge(_Machine machine, EndedSession session) async {
-    final findings = await machine.findings(session);
-    return (
-      reason:
-          session.doubt ??
-          reasonToKeep(
-            findings,
-            now: DateTime.now(),
-            isTakenOver: only != null,
-          ),
-      ended: findings.lastWritten,
-    );
-  }
-
-  final verdicts = await [for (final session in ended) judge(machine, session)]
-      .wait;
+  final reasons = await [
+    for (final session in ended) reasonOf(machine, session),
+  ].wait;
   for (final (index, session) in ended.indexed) {
-    var (:reason, ended: time) = verdicts[index];
+    var reason = reasons[index];
     final name = '${session.name} (${session.id})';
     if (remove && reason == null) {
       // The removals before this one can have taken a while, and somebody can
@@ -144,7 +91,7 @@ Future<bool> _clean(
         final now = (await _readEnded(root)).where((s) => s.id == session.id);
         if (now.isEmpty) return 'it runs again';
         final machine = await _Machine.look(root, merged);
-        final (:reason, ended: _) = await judge(machine, now.single);
+        final reason = await reasonOf(machine, now.single);
         if (reason != null) return reason;
         final leftovers = machine.leftovers(session);
         if (leftovers.isEmpty) return null;
@@ -154,8 +101,9 @@ Future<bool> _clean(
           await Future<void>.delayed(const Duration(milliseconds: 250));
           final still = await _readProcesses();
           if (!leftovers.keys.any(still.containsKey)) {
-            news.add('ended    ${leftovers.length} left by $name: $programs');
-            tell(news.last);
+            stdout.writeln(
+              'ended    ${leftovers.length} left by $name: $programs',
+            );
             return lookAgain();
           }
         }
@@ -165,54 +113,37 @@ Future<bool> _clean(
       reason = await lookAgain();
     }
     if (reason != null) {
-      final line = 'stays    $name: $reason';
-      tell(line);
-      if (time == null || DateTime.now().difference(time) >= kOverdue) {
-        overdue.add(line);
-      }
+      stdout.writeln('stays    $name: $reason');
       if (only != null) exitCode = 1;
     } else if (!remove) {
-      tell('can go   $name');
+      stdout.writeln('can go   $name');
       for (final program in machine.leftovers(session).values) {
-        tell('         and ends with it: $program');
+        stdout.writeln('         and ends with it: $program');
       }
     } else {
       final refusal = await machine.remove(session);
-      news.add(refusal == null ? 'removed  $name' : 'refused  $name: $refusal');
-      tell(news.last);
+      stdout.writeln(
+        refusal == null ? 'removed  $name' : 'refused  $name: $refusal',
+      );
       if (refusal != null) exitCode = 1;
     }
   }
 
-  news.addAll(
-    await _cleanBranches(
-      root,
-      merged,
-      // After a removal the worktrees are others.
-      remove ? await _Machine.look(root, merged) : machine,
-      remove: remove,
-      tell: tell,
-    ),
+  await _cleanBranches(
+    root,
+    merged,
+    // After a removal the worktrees are others.
+    remove ? await _Machine.look(root, merged) : machine,
+    remove: remove,
   );
-  final isTold = isHook && isNoticeDue && overdue.isNotEmpty;
-  final lines = [...news, if (isTold) ...overdue];
-  if (isHook && lines.isNotEmpty) {
-    stdout.writeln(
-      jsonEncode({'systemMessage': 'Ended sessions:\n${lines.join('\n')}'}),
-    );
-  }
-  return isTold;
 }
 
-typedef _Verdict = ({String? reason, DateTime? ended});
-
-/// Deletes the merged branches that nobody needs, and returns what it did.
-Future<List<String>> _cleanBranches(
+/// Deletes the merged branches that nobody needs.
+Future<void> _cleanBranches(
   String root,
   _Merged merged,
   _Machine machine, {
   required bool remove,
-  required void Function(String line) tell,
 }) async {
   final branches = {
     for (final line in const LineSplitter().convert(
@@ -241,30 +172,27 @@ Future<List<String>> _cleanBranches(
     },
     transcripts: machine._sessions.values,
   );
-  final news = <String>[];
   for (final name in names) {
     final commit = branches[name]!.substring(0, 8);
     if (!remove) {
-      tell('can go   the branch $name ($commit)');
+      stdout.writeln('can go   the branch $name ($commit)');
       continue;
     }
     // It refuses a branch that a worktree has taken meanwhile.
     final result = await Process.run('git', ['-C', root, 'branch', '-D', name]);
     if (result.exitCode == 0) {
-      news.add('deleted  the branch $name ($commit)');
-      tell(news.last);
+      stdout.writeln('deleted  the branch $name ($commit)');
     }
   }
   final own = branches.values.where(
     (commit) => !merged.commits.contains(commit),
   );
   if (own.isNotEmpty) {
-    tell(
+    stdout.writeln(
       'stay     ${own.length} branches with commits that are in no pull request '
       'on main',
     );
   }
-  return news;
 }
 
 Future<List<EndedSession>> _readEnded(String root) async => parseEnded(

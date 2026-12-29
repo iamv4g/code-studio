@@ -227,16 +227,16 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
       return;
     }
     _left = focused;
-    focusText(this);
+    textNodeOf(this)?.requestFocus();
   }
 
-  /// Gives the focus to the text of the editor around [context], which is in a layer.
-  static void focusText(BuildContext context) =>
+  /// The node of the text in the editor around [context], which is in a layer.
+  static FocusNode? textNodeOf(BuildContext context) =>
       // The nearest one is that of the FocusTraversalGroup.
-      Focus.maybeOf(context, createDependency: false)?.ancestors
-          .where((it) => it.canRequestFocus)
-          .firstOrNull
-          ?.requestFocus();
+      Focus.maybeOf(
+        context,
+        createDependency: false,
+      )?.ancestors.where((it) => it.canRequestFocus).firstOrNull;
 
   /// Whether nothing has asked for the focus since [node]. What asks for it gets it
   /// after the frame, but all scopes above have it as their last one at once.

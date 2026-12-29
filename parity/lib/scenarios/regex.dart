@@ -13,10 +13,12 @@ String _pick(Rng rng, List<String> list) => list[rng.below(list.length)];
 ///
 /// Nearly all of the expressions are valid. Left out is what
 /// `port/notes/coloring.md` names as different on purpose, and that in which the
-/// wasm is wrong: in a look-behind `\b`, `\R` and several repeats alone that can
-/// all be empty, an absent function within another one, a repeat right before
-/// `\R` or a condition, and without the case `ß` beside another `s` and `ẞ` for
-/// `ß` in a reference.
+/// wasm is wrong: in a look-behind `\b` after something else, `\R` and several
+/// repeats alone that can all be empty, an absent function within another one, a
+/// repeat right before `\R` or a condition, and without the case `ß` beside
+/// another `s` and `ẞ` for `ß` in a reference. Of groups that call themselves,
+/// those that do it in an absent function are left out, those with `(?~|…)` and
+/// `(?!…)`, and loops around a call, where both sides can give up.
 class RegexScenario extends Scenario {
   const RegexScenario();
 
@@ -73,7 +75,7 @@ class RegexScenario extends Scenario {
     final options = search['options']! as int;
     machine
       ..setText(search['text']! as String)
-      ..stepsLeft = 10000000;
+      ..stepsLeft = Machine.defaultSteps;
     final result = machine.search(
       program,
       search['start']! as int,
@@ -127,7 +129,9 @@ const _letters = [
 
 /// An expression, and of what a text for it can be.
 ({String pattern, List<String> letters}) _expressionOf(Rng rng) {
-  var pattern = _Expression(rng).alternation(1 + rng.below(4));
+  var pattern = rng.below(8) == 0
+      ? _Recursion(rng).expression()
+      : _Expression(rng).alternation(1 + rng.below(4));
   final ignoresCase = pattern.contains('(?i');
   if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
   return (
@@ -143,9 +147,9 @@ const _letters = [
 class _Expression(final Rng rng) {
   int _groups = 0;
 
-  /// The groups that have ended. Only those can be referred to if the expression
-  /// has calls: in a group that runs once more within itself, the wasm mixes the
-  /// new start with the old end.
+  /// The groups that have ended. Only those are called or referred to if the
+  /// expression has calls: for a group that runs once more within itself, the
+  /// wasm mixes the new start with the old end. [_Recursion] makes such calls.
   final List<int> _closed = [];
   late final bool _hasCalls = rng.below(2) == 0;
 
@@ -227,11 +231,10 @@ class _Expression(final Rng rng) {
         return _special(inner);
       default:
         if (_groups == 0) return _pick(rng, _texts);
-        final group = 1 + rng.below(_groups);
-        if (_hasCalls && rng.below(2) == 0) return '\\g<$group>';
-        if (!_hasCalls) return '\\$group';
+        if (!_hasCalls) return '\\${1 + rng.below(_groups)}';
         if (_closed.isEmpty) return _pick(rng, _texts);
-        return '\\${_closed[rng.below(_closed.length)]}';
+        final group = _closed[rng.below(_closed.length)];
+        return rng.below(2) == 0 ? '\\g<$group>' : '\\$group';
     }
   }
 
@@ -247,9 +250,22 @@ class _Expression(final Rng rng) {
   };
 
   /// What can stand in a look-behind, and what the wasm matches right there.
-  String _behind(int depth) =>
-      [for (var i = 1 + rng.below(3); i > 0; i--) _sequenceBehind(depth)]
-          .join('|');
+  String _behind(int depth) {
+    // Beside something of several lengths the wasm looks at a wrong place.
+    if (rng.below(6) == 0) {
+      final texts = [
+        for (var i = 1 + rng.below(3); i > 0; i--)
+          _pick(rng, const ['', '', r'\b', r'\B']) +
+              _pick(rng, rng.below(2) == 0 ? _texts : _sets),
+      ];
+      return [
+        _pick(rng, const [r'\b', r'\B', '^']),
+        ...texts,
+      ].join('|');
+    }
+    return [for (var i = 1 + rng.below(3); i > 0; i--) _sequenceBehind(depth)]
+        .join('|');
+  }
 
   String _sequenceBehind(int depth) {
     final nodes = [
@@ -295,15 +311,14 @@ class _Expression(final Rng rng) {
 ///
 /// The expressions are those of [RegexScenario]. Left out are `\K` in a long line,
 /// where the wasm goes by the start of the match and not by where it was tried,
-/// repeats of a group or in a look-behind there, for which one of the two can
-/// need more steps than it has,
-/// and repeats of an absent function, which take so many steps that one of the
-/// two gives up.
+/// calls and repeats of a group or in a look-behind there, for which one of the
+/// two can need more steps than it has, and repeats of an absent function, which
+/// take so many steps that one of the two gives up.
 class RegexScannerScenario extends Scenario {
   const RegexScannerScenario();
 
   static final _notInLongLines = RegExp(
-    r'\\K|\)[*+{]|\(\?<[=!].*(?:[*+]|,\})',
+    r'\\K|\\g|\)[*+{]|\(\?<[=!].*(?:[*+]|,\})',
   );
   static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
 
@@ -381,6 +396,55 @@ class RegexScannerScenario extends Scenario {
           ],
         },
     ];
+  }
+}
+
+/// Makes an expression with a group that calls itself, out of what takes its
+/// choices back or drops them.
+class _Recursion(final Rng rng) {
+  bool _isInAbsent = false;
+
+  /// Whether it has `(?~|…)` or else `(?!…)`.
+  late final bool _cutsText = rng.below(2) == 0;
+
+  static const _parts = [
+    ...['a', 'b', 'c', 'a?', 'b?', '[ab]', 'b*', '(?:ab|a)'],
+  ];
+
+  String expression() {
+    while (true) {
+      final result = '(${_alternation(3)})${_pick(rng, const ['', 'c?', 'b'])}';
+      // A longer one can take more steps than either side makes.
+      if (result.length <= 200) return result;
+    }
+  }
+
+  String _alternation(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _sequence(depth)].join('|');
+
+  String _sequence(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _node(depth)].join();
+
+  String _node(int depth) => switch (depth == 0 ? 0 : rng.below(14)) {
+    < 4 => _pick(rng, _parts),
+    4 || 5 => '(?>${_alternation(depth - 1)})',
+    6 => '(?=${_alternation(depth - 1)})',
+    7 when !_cutsText => '(?!${_alternation(depth - 1)})',
+    8 => '(${_alternation(depth - 1)})',
+    9 => '(?:${_alternation(depth - 1)})${_pick(rng, const ['', '?'])}',
+    _ when _isInAbsent => 'b',
+    10 => _absent(depth),
+    11 when _cutsText =>
+      '(?~|${_pick(rng, const ['c', 'ab', 'bb'])})${_sequence(depth - 1)}',
+    // A letter in front, so that the group does not begin with itself.
+    _ => 'a\\g<1>${_pick(rng, const ['', 'b', 'c'])}',
+  };
+
+  String _absent(int depth) {
+    _isInAbsent = true;
+    final body = _alternation(depth - 1);
+    _isInAbsent = false;
+    return '(?~$body)';
   }
 }
 

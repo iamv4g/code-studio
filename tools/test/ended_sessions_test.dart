@@ -238,6 +238,17 @@ void main() {
     expect(delete(worktree, sessions: {'CS-Port'}), ['worktree-CS-Port-view']);
   });
 
+  test('names the ended sessions, and those that need somebody', () {
+    expect(
+      formatEnded({'a': const Duration(hours: 23, minutes: 59)}),
+      endsWith(': a (23 h)'),
+    );
+    expect(
+      formatEnded({'a': Duration.zero, 'b': kOverdue, 'c': null}).split('\n'),
+      [endsWith(': a (0 h), b (24 h), c (?)'), endsWith(': b, c')],
+    );
+  });
+
   test('reads the worktrees with and without a branch', () {
     expect(
       parseWorktrees(
