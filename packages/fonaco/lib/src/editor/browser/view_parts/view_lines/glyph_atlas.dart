@@ -113,7 +113,7 @@ class GlyphAtlas._(
   late final _Room _low = _roomWith(above: 0, right: 0.1);
 
   /// For letters with marks, and for those that lean to the right.
-  late final _Room _high = _roomWith(above: 0.3, right: 0.35);
+  late final _Room _high = _roomWith(above: 0.4, right: 0.35);
   _Room _roomWith({required double above, required double right}) {
     int pixels(double points) => (points * _ratio).ceil() + 1;
     final baseline = pixels(_ascent + above * _font.fontSize);
@@ -388,7 +388,7 @@ class GlyphAtlas._(
   Future<_Sheet> _makeSheet(List<_Key> keys, _Room room) async {
     sheetsMade++;
     final recorder = PictureRecorder();
-    final canvas = Canvas(recorder)..scale(_ratio);
+    final canvas = Canvas(recorder);
     final baselines = <double>[];
     final paragraphs = <(int, GlyphStyle), Paragraph>{};
     for (final (i, (:charCode, :quarter, :style)) in keys.indexed) {
@@ -398,14 +398,24 @@ class GlyphAtlas._(
       );
       final baseline = paragraph.alphabeticBaseline;
       baselines.add(baseline);
-      canvas.drawParagraph(
-        paragraph,
-        Offset(
-          (i % _columns * room.width + _left + quarter / 4) / _ratio,
-          (i ~/ _columns * room.height + room.baseline) / _ratio -
-              baseline.roundToDouble(),
-        ),
-      );
+      final left = (i % _columns * room.width).toDouble();
+      final top = (i ~/ _columns * room.height).toDouble();
+      canvas
+        ..save()
+        // One without enough room would look as if its neighbor had none either.
+        ..clipRect(
+          .fromLTWH(left, top, room.width.toDouble(), room.height.toDouble()),
+          doAntiAlias: false,
+        )
+        ..scale(_ratio)
+        ..drawParagraph(
+          paragraph,
+          Offset(
+            (left + _left + quarter / 4) / _ratio,
+            (top + room.baseline) / _ratio - baseline.roundToDouble(),
+          ),
+        )
+        ..restore();
     }
     final width = math.min(keys.length, _columns) * room.width;
     final height = (keys.length / _columns).ceil() * room.height;
@@ -628,15 +638,14 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
   double _start = -1;
   bool _isReady = false;
 
-  /// Whether one begins just between two quarters of a pixel at this [_start], or is
-  /// larger than a slot.
-  bool _isUncertain = false;
+  /// Whether one is larger than a slot.
+  bool _isTooLarge = false;
 
   /// Finds the characters of a text that begins at [start], in pixels. Returns
   /// whether all are there. The missing ones are asked for.
   bool _prepare(GlyphAtlas atlas, double start) {
     if (_atlas == atlas && _start == start) {
-      if (_isUncertain) {
+      if (_isTooLarge) {
         return false;
       }
       if (_isReady && _generation == atlas._generation) {
@@ -646,7 +655,7 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
     _atlas = atlas;
     _generation = atlas._generation;
     _start = start;
-    _isReady = _isUncertain = false;
+    _isReady = _isTooLarge = false;
     var count = 0;
     for (final (text, _) in _runs) {
       for (var i = 0; i < text.length; i++) {
@@ -668,16 +677,12 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
         if (_isSpace(charCode)) {
           continue;
         }
-        // As the engine finds the quarter of a pixel.
-        final x = start + column * advance + 0.125;
+        // As the engine finds the quarter of a pixel. Where that is nearly the next one,
+        // the errors of its smaller numbers can say the other. Then the letter stands a
+        // quarter of a pixel beside, which nobody sees.
+        final x = start + column * advance + 0.125 + 1e-6;
         final whole = x.floor();
-        final quarters = (x - whole) * 4;
-        final quarter = quarters.floor();
-        final rest = quarters - quarter;
-        if (rest < GlyphAtlas._kTie || rest > 1 - GlyphAtlas._kTie) {
-          _isUncertain = true;
-          return false;
-        }
+        final quarter = ((x - whole) * 4).floor();
         if (ofStyle?[GlyphAtlas._codeOf(charCode, quarter)] case final slot?) {
           baseline = math.max(baseline, slot.sheet.baselines[slot.index]);
           if (slots.length < count) {
@@ -687,7 +692,7 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
         } else {
           final key = (charCode: charCode, quarter: quarter, style: style);
           if (atlas._tooLarge.contains(key)) {
-            _isUncertain = true;
+            _isTooLarge = true;
             return false;
           }
           _wanted.add(key);
