@@ -61,4 +61,12 @@ void main() {
     ];
     expect(all, [for (var i = 0; i < all.length; i++) i]);
   });
+
+  test('the registers of the machine stand before those of the groups', () {
+    const all = [
+      ...[SystemRegister.limit, SystemRegister.frame, SystemRegister.frameEnd],
+      ...[SystemRegister.unused, SystemRegister.groups],
+    ];
+    expect(all, [0, 1, 2, 3, 4]);
+  });
 }

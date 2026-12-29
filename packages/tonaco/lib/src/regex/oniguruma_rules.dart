@@ -126,6 +126,7 @@ class _RecursionCheck(final GroupNode _group, final WidthFinder _widths) {
 bool isTriedOncePerLine(RegexTree tree, CharSet dot) {
   final widths = WidthFinder(tree.groups);
   final open = <GroupNode>{};
+  late final referred = _referredTo(tree.root).toSet();
 
   bool begins(Node node) {
     switch (node) {
@@ -146,7 +147,7 @@ bool isTriedOncePerLine(RegexTree tree, CharSet dot) {
       case RepeatNode(:final body, :final min):
         return min > 0 && begins(body);
       case GroupNode(:final index, :final body):
-        return !_isReferredTo(tree.root, index) && begins(body);
+        return !referred.contains(index) && begins(body);
       case AtomicNode(:final body):
         return begins(body);
       case CallNode(:final target) when open.add(target):
@@ -159,10 +160,10 @@ bool isTriedOncePerLine(RegexTree tree, CharSet dot) {
   return begins(tree.root);
 }
 
-bool _isReferredTo(Node node, int group) => switch (node) {
-  BackreferenceNode(:final groups) ||
-  GroupCheckNode(:final groups) => groups.contains(group),
-  _ => childrenOf(node).any((child) => _isReferredTo(child, group)),
+/// The groups that something in [node] refers to.
+Iterable<int> _referredTo(Node node) => switch (node) {
+  BackreferenceNode(:final groups) || GroupCheckNode(:final groups) => groups,
+  _ => childrenOf(node).expand(_referredTo),
 };
 
 /// The most code points that a look-behind goes back, if there is a limit.

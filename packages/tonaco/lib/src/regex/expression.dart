@@ -159,15 +159,13 @@ List<NextMask> _neededBy(Node node) {
     case TextNode(:final codePoints, ignoreCase: false):
       return [
         for (final codePoint in codePoints)
-          NextMask.of(CharSet.single(codePoint)),
+          NextMask.none()..add(NextKind.of(codePoint)),
       ];
     case TextNode(:final codePoints):
       return [
         for (final codePoint in codePoints)
-          NextFinder().of(TextNode([codePoint], ignoreCase: true)).taken
-              // One character can stand for several of the text.
-              |
-              (NextMask.none()..add(.other)),
+          // One character of the text can stand for several of these.
+          NextFinder.ignoringCase(codePoint)..add(.other),
       ];
     case SequenceNode(:final nodes):
       return [for (final node in nodes) ..._neededBy(node)];
@@ -190,21 +188,22 @@ List<NextMask> _neededBy(Node node) {
 }
 
 /// How likely a line has something of [mask].
-int _weightOf(NextMask mask) => _weights.entries.fold(
-  0,
-  (sum, entry) => mask.has(entry.key) ? sum + entry.value : sum,
-);
+int _weightOf(NextMask mask) {
+  var result = 0;
+  mask.forEach((kind) => result += _kWeights[kind]);
+  return result;
+}
 
-final _weights = {
-  for (var kind = 0; kind < NextKind.end.value; kind++)
-    kind: switch (kind) {
+final _kWeights = [
+  for (var kind = 0; kind < NextKind.count; kind++)
+    switch (kind) {
       // A line of a grammar ends with a line break.
       0x20 || 0x0a => 1000,
       128 => 20,
       _ when kWordMask.has(kind) => 4,
       _ => 3,
     },
-};
+];
 
 /// The few of [masks] that a line has most seldom.
 List<NextMask> _rarest(List<NextMask> masks) {

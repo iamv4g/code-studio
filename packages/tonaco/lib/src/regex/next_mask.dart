@@ -7,6 +7,9 @@ import 'node.dart';
 /// What can stand at a position: one of the 128 characters of ASCII, any other
 /// one, or the end of the text.
 extension type const NextKind(int value) {
+  /// What [codePoint] is.
+  factory of(int codePoint) => codePoint < 128 ? NextKind(codePoint) : other;
+
   static const other = NextKind(128);
   static const end = NextKind(129);
 
@@ -19,20 +22,23 @@ class NextMask._(final Uint32List _bits) {
 
   factory all() {
     final result = NextMask.none();
-    result._bits.fillRange(0, _words, 0xffffffff);
+    for (var kind = 0; kind < NextKind.count; kind++) {
+      result.add(NextKind(kind));
+    }
     return result;
   }
 
   factory of(CharSet set) {
     final result = NextMask.none();
+    if (set.single case final codePoint?) {
+      return result..add(NextKind.of(codePoint));
+    }
     for (final (first, last) in set.ranges) {
-      // The kinds up to the one for all that are not in ASCII.
-      for (var kind = first; kind <= last && kind <= 128; kind++) {
+      // The ranges behind have nothing new.
+      if (result.has(NextKind.other.value)) break;
+      final to = NextKind.of(last).value;
+      for (var kind = NextKind.of(first).value; kind <= to; kind++) {
         result.add(NextKind(kind));
-      }
-      if (last >= 128) {
-        result.add(NextKind.other);
-        break;
       }
     }
     return result;
@@ -43,33 +49,48 @@ class NextMask._(final Uint32List _bits) {
   void add(NextKind kind) => _bits[kind.value >> 5] |= 1 << (kind.value & 31);
 
   /// Adds what a UTF-16 [unit] of a text is.
-  void addUnit(int unit) {
-    final kind = unit < 128 ? unit : NextKind.other.value;
-    _bits[kind >> 5] |= 1 << (kind & 31);
-  }
+  void addUnit(int unit) => add(NextKind.of(unit));
 
   /// Equal for masks that have the same.
-  Object get key => (_bits[0], _bits[1], _bits[2], _bits[3], _bits[4] & 3);
+  Object get key => (_bits[0], _bits[1], _bits[2], _bits[3], _bits[4]);
 
   bool has(int kind) => _bits[kind >> 5] >> (kind & 31) & 1 != 0;
 
-  NextMask operator |(NextMask other) => NextMask._(
-    Uint32List.fromList([
-      for (var i = 0; i < _words; i++) _bits[i] | other._bits[i],
-    ]),
-  );
+  /// Calls [run] for each kind that this has.
+  void forEach(void Function(int kind) run) {
+    for (var i = 0; i < _words; i++) {
+      var bits = _bits[i];
+      while (bits != 0) {
+        final lowest = bits & -bits;
+        run(i * 32 + lowest.bitLength - 1);
+        bits ^= lowest;
+      }
+    }
+  }
 
-  NextMask operator &(NextMask other) => NextMask._(
-    Uint32List.fromList([
-      for (var i = 0; i < _words; i++) _bits[i] & other._bits[i],
-    ]),
-  );
+  NextMask operator |(NextMask other) {
+    final result = Uint32List(_words);
+    for (var i = 0; i < _words; i++) {
+      result[i] = _bits[i] | other._bits[i];
+    }
+    return NextMask._(result);
+  }
 
-  NextMask without(NextMask other) => NextMask._(
-    Uint32List.fromList([
-      for (var i = 0; i < _words; i++) _bits[i] & ~other._bits[i],
-    ]),
-  );
+  NextMask operator &(NextMask other) {
+    final result = Uint32List(_words);
+    for (var i = 0; i < _words; i++) {
+      result[i] = _bits[i] & other._bits[i];
+    }
+    return NextMask._(result);
+  }
+
+  NextMask without(NextMask other) {
+    final result = Uint32List(_words);
+    for (var i = 0; i < _words; i++) {
+      result[i] = _bits[i] & ~other._bits[i];
+    }
+    return NextMask._(result);
+  }
 
   /// Whether the two have something in common.
   bool meets(NextMask other) {
@@ -79,13 +100,14 @@ class NextMask._(final Uint32List _bits) {
     return false;
   }
 
-  bool get isEmpty =>
-      _bits[0] | _bits[1] | _bits[2] | _bits[3] | (_bits[4] & 3) == 0;
+  bool get isEmpty => _bits.every((bits) => bits == 0);
 
   /// One byte for each [NextKind], 1 for those of the mask.
-  Uint8List toBytes() => Uint8List.fromList([
-    for (var i = 0; i < NextKind.count; i++) has(i) ? 1 : 0,
-  ]);
+  Uint8List toBytes() {
+    final result = Uint8List(NextKind.count);
+    forEach((kind) => result[kind] = 1);
+    return result;
+  }
 }
 
 /// With what a node can go on.
@@ -132,7 +154,7 @@ class NextFinder({
         for (final codePoint in codePoints) {
           final next = _ofOne(
             ignoreCase
-                ? _ignoringCase(codePoint)
+                ? ignoringCase(codePoint)
                 : NextMask.of(CharSet.single(codePoint)),
           );
           taken |= next.taken;
@@ -217,10 +239,11 @@ class NextFinder({
     return result;
   }
 
-  static NextMask _ignoringCase(int codePoint) {
+  /// With what a text can begin that is equal to [codePoint] without the case.
+  static NextMask ignoringCase(int codePoint) {
     final several = CaseFolding.foldToSeveral(codePoint);
     if (several != null) {
-      return _ignoringCase(several.runes.first)..add(.other);
+      return ignoringCase(several.runes.first)..add(.other);
     }
     final result = NextMask.of(CaseFolding.equalTo(codePoint));
     if (CaseFolding.startsSeveral.contains(CaseFolding.fold(codePoint))) {
