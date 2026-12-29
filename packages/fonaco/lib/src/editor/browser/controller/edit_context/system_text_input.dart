@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../platform/keep_field_focus.dart';
 import '../../../../platform/listen_to_input_native.dart'
     if (dart.library.js_interop) '../../../../platform/listen_to_input_web.dart';
+import '../../../../platform/page.dart';
 import '../../view.dart';
 import 'screen_reader_page_size.dart';
 
@@ -41,6 +43,9 @@ class SystemTextInput(
       })?
       _listenToInput =
       kListenToInput,
+
+  /// The page of a browser, or null elsewhere.
+  @visibleForTesting final IPage? _page = kPage,
 }) extends ViewEventHandler with TextInputClient, DeltaTextInputClient {
   /// How many connections with a whole text there were.
   static int _wholeTextCount = 0;
@@ -54,6 +59,9 @@ class SystemTextInput(
   /// whole text is right with both.
   late final WholeTextInput? _wholeText;
   late final IDisposable? _listener;
+
+  /// Keeps the focus with the field of [_connection] in a browser.
+  IDisposable? _focusKeeper;
 
   late final EditContext _context = EditContext(
     _viewModel,
@@ -122,12 +130,16 @@ class SystemTextInput(
     );
     _context.update();
     _connection.show();
+    final connection = _connection;
+    if (_page case final page?) {
+      _focusKeeper?.dispose();
+      _focusKeeper = keepFieldFocus(page, isWanted: () => connection.attached);
+    }
     if (_wholeText != null) {
       // With the semantics on the page gives the field to the new connection only
       // when it changes. The engine takes the focus from the field of the
       // connection before in a timer, and that ends the new one too if it has the
       // field already.
-      final connection = _connection;
       Timer.run(() {
         if (connection.attached) {
           _view?.screenReaderContent.inputId = ++_wholeTextCount;
@@ -157,6 +169,7 @@ class SystemTextInput(
     // taken the focus away, which is not over yet.
     scheduleMicrotask(_context.reset);
     _listener?.dispose();
+    _focusKeeper?.dispose();
     _connection.close();
     super.dispose();
   }
