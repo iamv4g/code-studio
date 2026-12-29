@@ -294,6 +294,17 @@ void main() {
     expect(_find(scanner, 'bxb', 0), [0, (0, 0)]);
   });
 
+  test('a match has the text of its groups', () {
+    final line = ScannedLine()..start('xabc');
+    final match = _scannerOf([r'(a)(b)?(x)?(?<=^(x)ab)']).find(line, 1)!;
+    expect(
+      [for (var i = 0; i < 5; i++) match.textOf(i, line.text)],
+      [
+        ...['ab', 'a', 'b', '', 'x'],
+      ],
+    );
+  });
+
   group('the steps', () {
     final head = 'bcdefgh ';
     final text = '$head${'a' * 60}x';
