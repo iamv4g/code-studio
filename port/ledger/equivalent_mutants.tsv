@@ -651,3 +651,9 @@ packages/tonaco/lib/src/regex/char_set.dart	hasOther: 256 => 257 #1	A page has o
 packages/tonaco/lib/src/regex/oniguruma_reader.dart	_kTooBig: 0x40000000 => 1073741825 #1	Any number does that is larger than each limit it is compared with, 100000 for a repeat and 32767 for groups.
 packages/tonaco/lib/src/regex/oniguruma_reader.dart	_repeat: min * inner.min > 0x7fffffff => min * inner.min >= 0x7fffffff #1	0x7fffffff is a prime number and larger than each of the two, so that their product is never the same.
 packages/tonaco/lib/src/regex/oniguruma_reader.dart	_isLastStray: false => true #1	It is only read together with a code point, and what adds one sets it.
+packages/tonaco/lib/src/regex/compiler.dart	_kOpen: 0 => 1 #1	It holds the place of a target that _land or the end of _alternation writes before the program runs.
+packages/tonaco/lib/src/regex/compiler.dart	_asciiWord: 0x7a => 123 #1	U+007B is `{`, which is in no word, so that the set is the same.
+packages/tonaco/lib/src/regex/compiler.dart	_alternation: 1 => 2 #3	The entry for the empty chain is skipped, and any negative number keeps `rest > 0` false for it.
+packages/tonaco/lib/src/regex/compiler.dart	_alternation: 1 => 2 #4	The entry for the empty chain is skipped, and any negative number keeps `rest > 0` false for it.
+packages/tonaco/lib/src/regex/compiler.dart	_alternation: rest * nodes.length + i => rest * nodes.length - i #1	It is the key of a pair, and `i` is less than `nodes.length`: either way each pair has one of its own.
+packages/tonaco/lib/src/regex/compiler.dart	_sizeOf: 1 => 2 #1	It is only compared with _kMaxCopied, and any size above it is too much.

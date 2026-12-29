@@ -15,6 +15,9 @@ Program compile(RegexTree tree) => _Compiler(tree).compile();
 /// The most instructions that repeats write out instead of counting.
 const _kMaxCopied = 60;
 
+/// Stands for the most of a repeat that has no limit.
+const _kNoMax = -1;
+
 /// Stands for an operand that is not known yet, until it is landed.
 const _kOpen = 0;
 
@@ -348,11 +351,10 @@ class _Compiler(final RegexTree _tree) {
         : null;
   }
 
-  /// Whether [node] has a group whose calls are no copies. That may be one that
+  /// Whether [node] calls a group whose calls are no copies. That may be one that
   /// is being looked at.
   bool _callsBack(Node node) => switch (node) {
     CallNode(:final target) => !_isCopied(target),
-    GroupNode(isCalled: true) => !_isCopied(node),
     _ => childrenOf(node).any(_callsBack),
   };
 
@@ -457,7 +459,7 @@ class _Compiler(final RegexTree _tree) {
       _add(Op.countStart, [register]);
       final start = _code.length;
       final loop = _add(Op.countLoop, [
-        ...[register, min, max ?? -1, _kOpen, isLazy ? 1 : 0],
+        ...[register, min, max ?? _kNoMax, _kOpen, _bit(isLazy)],
       ]);
       _add(Op.countMore, [register]);
       final exits = _loopBody(body, NextMask.all(), canBeEmpty: canBeEmpty);
@@ -526,11 +528,11 @@ class _Compiler(final RegexTree _tree) {
   void _run(CharSet set, int min, int? max, NextMask after) {
     // Where nothing in the set can stand behind it, giving back is no use.
     if ((NextMask.of(set) & after).isEmpty) {
-      _add(Op.runPossessive, [_set(set), min, max ?? -1]);
+      _add(Op.runPossessive, [_set(set), min, max ?? _kNoMax]);
       return;
     }
     final behind = _mask(after);
-    _add(Op.run, [_set(set), min, max ?? -1, behind]);
+    _add(Op.run, [_set(set), min, max ?? _kNoMax, behind]);
     _add(Op.runBack, [behind]);
   }
 
@@ -561,7 +563,7 @@ class _Compiler(final RegexTree _tree) {
       isLazy: false,
     )) {
       if (singleSetOf(one) case final set?) {
-        _add(Op.runPossessive, [_set(set), min, max ?? -1]);
+        _add(Op.runPossessive, [_set(set), min, max ?? _kNoMax]);
         return;
       }
     }
@@ -701,9 +703,9 @@ class _Compiler(final RegexTree _tree) {
     final register = _register(4);
     final Width(:min, :max) = width;
     _add(Op.mark, [register]);
-    final start = _add(Op.behindStart, [register, min, max ?? -1, -1]);
+    final start = _add(Op.behindStart, [register, min, max ?? _kNoMax, -1]);
     final skip = _add(Op.jump, [_kOpen]);
-    final more = _add(Op.behindMore, [register, max ?? -1, -1]);
+    final more = _add(Op.behindMore, [register, max ?? _kNoMax, -1]);
     _land(skip);
     _emit(node, NextMask.all());
     _add(Op.behindEnd, [register]);
@@ -828,7 +830,12 @@ class _Compiler(final RegexTree _tree) {
         return [_assertion(assertion, isWanted: isWanted)];
       case GroupCheckNode(:final groups):
         return [
-          _add(Op.groupCheck, [_bit(isWanted), 0, groups.length, ...groups]) +
+          _add(Op.groupCheck, [
+                _bit(isWanted),
+                _kOpen,
+                groups.length,
+                ...groups,
+              ]) +
               1,
         ];
       case AlternationNode(:final nodes):
@@ -927,7 +934,7 @@ class _Compiler(final RegexTree _tree) {
         1;
   }
 
-  static final _asciiWord = Unicode.word & CharSet.range(0, 0x7f);
+  static final _asciiWord = Unicode.word & CharSet.range(0x30, 0x7a);
 
   void _choice(ConditionNode node, NextMask after) {
     final ConditionNode(:condition, :then, :otherwise) = node;

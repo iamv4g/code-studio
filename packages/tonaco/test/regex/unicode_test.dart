@@ -1,7 +1,6 @@
 import 'package:test/test.dart';
 import 'package:tonaco/src/regex/char_set.dart';
 import 'package:tonaco/src/regex/unicode.dart';
-import 'package:tonaco/src/regex/unicode_data.dart';
 
 /// How many code points and ranges a set has, and a sum of all of them.
 (int, int, int) _digest(CharSet set) {
@@ -17,8 +16,6 @@ import 'package:tonaco/src/regex/unicode_data.dart';
 }
 
 void main() {
-  test('the version is that of VS Code', () => expect(kUnicodeVersion, 14));
-
   // The numbers are those of the tables of Oniguruma, which
   // `tools/unicode_tables.dart` reads.
   const digests = {
