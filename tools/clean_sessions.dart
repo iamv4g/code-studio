@@ -44,7 +44,8 @@ Future<void> main(List<String> arguments) async {
     return;
   }
 
-  // One at a time, and for the hook also the time of the last run.
+  // One at a time, and for the hook also the time of the last run. Nothing but
+  // the lock may open this file.
   final stamp = File('$common/clean-sessions');
   final last = stamp.existsSync() ? stamp.lastModifiedSync() : null;
   if (isHook &&
@@ -63,8 +64,10 @@ Future<void> main(List<String> arguments) async {
   try {
     final now = DateTime.now();
     stamp.setLastModifiedSync(now);
-    // It has the time of the last notice.
-    final told = DateTime.tryParse(stamp.readAsStringSync());
+    // Not in the locked file: a process loses its lock with the first of its
+    // descriptors of that file that it closes.
+    final notice = File('$common/clean-sessions-notice');
+    final told = notice.existsSync() ? notice.lastModifiedSync() : null;
     final isNoticeDue =
         told == null || now.difference(told) >= _kNoticeInterval;
     final hasTold = await _clean(
@@ -74,7 +77,7 @@ Future<void> main(List<String> arguments) async {
       only: only,
       isNoticeDue: isNoticeDue,
     );
-    if (hasTold) stamp.writeAsStringSync(now.toIso8601String());
+    if (hasTold) notice.writeAsStringSync('$now\n');
   } finally {
     lock.closeSync();
   }

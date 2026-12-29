@@ -175,7 +175,9 @@ final _process = RegExp(r'^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.+?)\s*$');
 /// one at its top, when that has no parent any more and its program lies in one
 /// of [folders]. Null when there is none, and then somebody can still need it.
 ///
-/// A trial that is cut off leaves its browser behind in this way.
+/// A trial that is cut off leaves its browser behind in this way. An application
+/// with a window has no parent either when the owner has opened it, so nothing
+/// inside a bundle of macOS counts.
 int? leftoverRoot(
   int id,
   Map<int, MachineProcess> processes, {
@@ -185,7 +187,7 @@ int? leftoverRoot(
   final seen = <int>{};
   while (seen.add(top)) {
     final process = processes[top];
-    if (process == null) return null;
+    if (process == null || process.program.contains('.app/')) return null;
     if (process.parent == 1) {
       final isOwn = folders.any((f) => process.program.startsWith('$f/'));
       return isOwn ? top : null;

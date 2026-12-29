@@ -179,7 +179,10 @@ void main() {
       '   31    30       10:00 $own/build/chrome shell/chrome\n'
       '   40     1       00:09 $own-2/chrome\n'
       '   50    51       00:09 $own/a\n'
-      '   51    50       00:09 $own/b\n',
+      '   51    50       00:09 $own/b\n'
+      '   60     1       00:09 $own/build/Example.app/Contents/MacOS/Example\n'
+      '   61    60       00:09 $own/build/helper\n'
+      '   62    20       00:09 $own/build/Example.app/Contents/MacOS/Example\n',
     );
     int? rootOf(int id) => leftoverRoot(id, processes, folders: [own]);
 
@@ -197,6 +200,13 @@ void main() {
       // session, one that is gone, and a circle.
       expect([30, 31, 40, 99, 50].map(rootOf), everyElement(isNull));
     });
+
+    test(
+      'is not an application with a window, which the owner can have open',
+      () {
+        expect([60, 61, 62].map(rootOf), everyElement(isNull));
+      },
+    );
   });
 
   test('deletes only merged branches that nobody needs', () {

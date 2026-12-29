@@ -71,8 +71,8 @@ The tool removes only a session `CS-Port-…` or `CS-Infra-…` for which all of
 
 Nothing that a session forgets may keep it for good, so the tool also settles what it left behind:
 
-- It ends the processes of the session that have lost their parent, such as the browser of a trial that was cut off: only those whose program lies in one of its folders, and only when nothing else keeps the session. Any other process keeps it and is named with its id and age.
-- It deletes the local branches whose commits are all on `main` or in a pull request that is there, when no worktree has them and no running port session names them. A branch with commits of its own stays: whoever made it as a copy or a trial deletes it before the handover, or names it in the note.
+- It ends the processes of the session that have lost their parent, such as the browser of a trial that was cut off: only those whose program lies in one of its folders, and only when nothing else keeps the session. Any other process keeps it and is named with its id and age, also an application in a bundle (`.app`), which the owner can have open.
+- It deletes the local branches, not only those of the session, whose commits are all on `main` or in a pull request that is there, when no worktree has them and no running port session names them. Each run with `--remove` or by the hook does that, also when the session stays. A branch with commits of its own stays: whoever made it as a copy or a trial deletes it before the handover, or names it in the note.
 
 It never forces: a session that `claude rm` refuses stays. Without a name, `--remove` takes every session that ended at least an hour ago, and without an option the tool only lists. `dart run tools/sessions.dart` names the ended sessions that are still there. When something keeps one, settle it, or tell the owner in the next report, also when a removal was refused or denied: do not leave it to the handover alone.
 
