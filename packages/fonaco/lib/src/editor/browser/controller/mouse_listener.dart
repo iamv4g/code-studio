@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../view.dart';
 import '../view_parts/widget_layer.dart';
+import 'press_focus.dart';
 import 'touch_listener.dart';
 
 /// Tells the [view] what the mouse, a pen or a finger does on it, and shows the
@@ -302,7 +303,10 @@ class _MouseListenerState() extends State<MouseListener> {
       _stop(view);
       if (view.mouse case final mouse?
           when mouse.onMouseDown(_read(event, button))) {
-        Focus.maybeOf(context, createDependency: false)?.requestFocus();
+        Focus.maybeOf(
+          context,
+          createDependency: false,
+        )?.requestFocusWithPress();
         HardwareKeyboard.instance.addHandler(_onKey);
         _lifecycle = AppLifecycleListener(onInactive: () => _stop(view));
       }
