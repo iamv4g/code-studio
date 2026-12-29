@@ -62,6 +62,7 @@ void main() {
     List<String> innerWorktrees = const [],
     List<String> users = const [],
     String? keepNote,
+    bool isTakenOver = false,
   }) => reasonToKeep(
     Findings(
       lastWritten: ago == null ? null : now.subtract(ago),
@@ -74,6 +75,7 @@ void main() {
       keepNote: keepNote,
     ),
     now: now,
+    isTakenOver: isTakenOver,
   );
 
   test('a session that is handed over and merged can go after a time', () {
@@ -81,8 +83,16 @@ void main() {
     expect(reason(ago: kGrace), isNull);
     expect(
       reason(ago: kGrace - const Duration(seconds: 1)),
-      contains('6 hours'),
+      contains('60 minutes'),
     );
+  });
+
+  test('a session whose successor works need not wait, all else holds', () {
+    expect(reason(ago: Duration.zero, isTakenOver: true), isNull);
+    expect(reason(ago: null, isTakenOver: true), contains('transcript'));
+    expect(reason(branch: 'x', isTakenOver: true), contains('holds x'));
+    expect(reason(isMerged: false, isTakenOver: true), contains('merged'));
+    expect(reason(keepNote: 'why', isTakenOver: true), 'KEEP: why');
   });
 
   test('each open point keeps the session', () {

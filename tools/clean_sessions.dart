@@ -1,12 +1,14 @@
 /// Lists the ended Claude Code sessions of this repository and says of each
 /// whether it can go, or why it has to stay.
 ///
-/// Usage: dart run tools/clean_sessions.dart [--remove|--hook]
+/// Usage: dart run tools/clean_sessions.dart [--remove [NAME]|--hook]
 ///
 /// With `--remove` it removes those that can go with `claude rm`, which deletes
 /// the worktree and the folder for temporary files and keeps the conversation.
-/// It never forces: what `claude rm` refuses stays. `--hook` does the same at
-/// most once an hour and prints only what a hook of Claude Code shows.
+/// It never forces: what `claude rm` refuses stays. NAME is one session whose
+/// successor has taken over: it need not have ended a while ago, and all other
+/// conditions hold for it too. `--hook` removes like `--remove`, at most once an
+/// hour, and prints only what a hook of Claude Code shows.
 library;
 
 import 'dart:convert';
@@ -17,10 +19,11 @@ import 'package:code_studio_tools/ended_sessions.dart';
 const _kHookInterval = Duration(hours: 1);
 
 Future<void> main(List<String> arguments) async {
-  final (:remove, :isHook) = switch (arguments) {
-    [] => (remove: false, isHook: false),
-    ['--remove'] => (remove: true, isHook: false),
-    ['--hook'] => (remove: true, isHook: true),
+  final (:remove, :isHook, :only) = switch (arguments) {
+    [] => (remove: false, isHook: false, only: null),
+    ['--remove'] => (remove: true, isHook: false, only: null),
+    ['--remove', final name] => (remove: true, isHook: false, only: name),
+    ['--hook'] => (remove: true, isHook: true, only: null),
     _ => _usage(),
   };
   final common = (await _output('git', [
@@ -42,19 +45,27 @@ Future<void> main(List<String> arguments) async {
   try {
     lock.lockSync();
   } on FileSystemException {
-    if (!isHook) stderr.writeln('Another run is at work.');
-    return;
+    if (isHook) return;
+    stderr.writeln('Another run is at work, try again.');
+    exit(1);
   }
   try {
     stamp.setLastModifiedSync(DateTime.now());
-    await _clean(Directory(common).parent.path, remove: true, isHook: isHook);
+    await _clean(
+      Directory(common).parent.path,
+      remove: true,
+      isHook: isHook,
+      only: only,
+    );
   } finally {
     lock.closeSync();
   }
 }
 
 Never _usage() {
-  stderr.writeln('Usage: dart run tools/clean_sessions.dart [--remove|--hook]');
+  stderr.writeln(
+    'Usage: dart run tools/clean_sessions.dart [--remove [NAME]|--hook]',
+  );
   exit(64);
 }
 
@@ -62,17 +73,28 @@ Future<void> _clean(
   String root, {
   required bool remove,
   bool isHook = false,
+  String? only,
 }) async {
   final ended = parseEnded(
     await _output('claude', ['agents', '--json', '--all']),
     root: root,
-  );
-  if (ended.isEmpty) return;
+  ).where((session) => only == null || session.name == only).toList();
+  if (ended.isEmpty) {
+    if (only != null) {
+      stderr.writeln('No ended session has the name $only.');
+      exitCode = 1;
+    }
+    return;
+  }
   final machine = await _Machine.look(root);
   final news = <String>[];
   final findings = await ended.map(machine.findings).wait;
   for (final (index, session) in ended.indexed) {
-    final reason = reasonToKeep(findings[index], now: DateTime.now());
+    final reason = reasonToKeep(
+      findings[index],
+      now: DateTime.now(),
+      isTakenOver: only != null,
+    );
     final name = '${session.name} (${session.id})';
     if (reason != null) {
       if (!isHook) stdout.writeln('stays    $name: $reason');
@@ -236,14 +258,30 @@ class _Machine._({
     if (onMain.exitCode == 0) return true;
     // A pull request is squashed, so its own commits are not on `main`. GitHub
     // does not know a commit that was never pushed, which is an error here.
-    final merged = await Process.run('gh', [
+    final heads = await _api(
+      'commits/$commit/pulls',
+      '.[] | select(.merged_at != null) | .head.sha',
+    );
+    for (final head in heads) {
+      if (head == commit) return true;
+      // Commits can have come on top of it. Those that a rebase dropped are not
+      // below the head.
+      final place = await _api('compare/$commit...$head', '.status');
+      if (place case ['ahead']) return true;
+    }
+    return false;
+  }
+
+  /// The lines that [filter] takes from an answer of GitHub, none on an error.
+  Future<List<String>> _api(String path, String filter) async {
+    final result = await Process.run('gh', [
       'api',
-      'repos/{owner}/{repo}/commits/$commit/pulls',
+      'repos/{owner}/{repo}/$path',
       '--jq',
-      'map(select(.merged_at != null and .head.sha == "$commit")) | length',
+      filter,
     ], workingDirectory: _root);
-    return merged.exitCode == 0 &&
-        (int.tryParse((merged.stdout as String).trim()) ?? 0) > 0;
+    if (result.exitCode != 0) return const [];
+    return const LineSplitter().convert((result.stdout as String).trim());
   }
 
   /// Removes [session], and returns why that was refused, or null.

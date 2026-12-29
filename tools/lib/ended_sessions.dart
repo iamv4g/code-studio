@@ -4,9 +4,9 @@ library;
 
 import 'dart:convert';
 
-/// How long an ended session stays, so that its successor can still look into
-/// its files.
-const kGrace = Duration(hours: 6);
+/// How long an ended session stays when nobody says that its successor has taken
+/// over.
+const kGrace = Duration(hours: 1);
 
 /// A port or infrastructure session without a process.
 class const EndedSession({
@@ -72,22 +72,27 @@ class const Findings({
   required final String? keepNote,
 });
 
-/// Why the session has to stay, or null when it can go.
-String? reasonToKeep(Findings findings, {required DateTime now}) =>
-    switch (findings) {
-      Findings(keepNote: final note?) =>
-        'KEEP: ${note.trim().isEmpty ? 'no reason given' : note.trim()}',
-      Findings(lastWritten: null) => 'its transcript is not found',
-      Findings(:final lastWritten?) when now.difference(lastWritten) < kGrace =>
-        'ended less than ${kGrace.inHours} hours ago',
-      Findings(hasWorktree: false) => 'no worktree has its name',
-      Findings(:final branch?) => 'its worktree still holds $branch',
-      Findings(hasChanges: true) => 'its worktree has changes in no commit',
-      Findings(isMerged: false) => 'its commit is in no merged pull request',
-      Findings(innerWorktrees: [final path, ...]) => 'has a worktree at $path',
-      Findings(users: [final user, ...]) => 'in use by $user',
-      _ => null,
-    };
+/// Why the session has to stay, or null when it can go. [isTakenOver] says that
+/// its successor works, so that it need not wait for [kGrace].
+String? reasonToKeep(
+  Findings findings, {
+  required DateTime now,
+  bool isTakenOver = false,
+}) => switch (findings) {
+  Findings(keepNote: final note?) =>
+    'KEEP: ${note.trim().isEmpty ? 'no reason given' : note.trim()}',
+  Findings(lastWritten: null) => 'its transcript is not found',
+  Findings(:final lastWritten?)
+      when !isTakenOver && now.difference(lastWritten) < kGrace =>
+    'ended less than ${kGrace.inMinutes} minutes ago',
+  Findings(hasWorktree: false) => 'no worktree has its name',
+  Findings(:final branch?) => 'its worktree still holds $branch',
+  Findings(hasChanges: true) => 'its worktree has changes in no commit',
+  Findings(isMerged: false) => 'its commit is in no merged pull request',
+  Findings(innerWorktrees: [final path, ...]) => 'has a worktree at $path',
+  Findings(users: [final user, ...]) => 'in use by $user',
+  _ => null,
+};
 
 /// The worktrees in the output of `git worktree list --porcelain`, by path.
 Map<String, ({String commit, String? branch})> parseWorktrees(String text) => {
