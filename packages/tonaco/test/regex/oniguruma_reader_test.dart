@@ -219,6 +219,11 @@ void main() {
     ]),
   );
 
+  test('a class with only bytes that are no characters is empty', () {
+    final GroupNode(:body) = readOniguruma(r'[\x80-\xff]').root as GroupNode;
+    expect('${(body as SetNode).set}', '');
+  });
+
   test(
     'bytes that begin no character',
     () => expectMatches(const [

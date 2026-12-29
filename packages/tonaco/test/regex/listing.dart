@@ -26,7 +26,7 @@ const _kInstructions = {
   Op.closeGroup: ('closeGroup', 'rr'),
   Op.mark: ('mark', 'r'),
   Op.cut: ('cut', 'rn'),
-  Op.unmark: ('unmark', 'r'),
+  Op.unmark: ('unmark', ''),
   Op.failToMark: ('failToMark', 'r'),
   Op.cutAndReturn: ('cutAndReturn', 'r'),
   Op.next: ('next', 'ntsn'),

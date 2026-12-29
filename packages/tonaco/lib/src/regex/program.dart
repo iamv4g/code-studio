@@ -61,13 +61,14 @@ abstract final class Op {
   /// `register of the group, register`: the group goes from the position in the register to here.
   static const closeGroup = 16;
 
-  /// `register`: keeps how many choices there are.
+  /// `register`: keeps how many choices there are. That is always done before the
+  /// register is read, so that nothing takes back what it was.
   static const mark = 17;
 
   /// `register, keeps groups`: drops the choices since [mark].
   static const cut = 18;
 
-  /// `register`: takes [mark] back, after a choice made right behind it.
+  /// Takes [mark] back, after a choice made right behind it.
   static const unmark = 19;
 
   /// `register`: goes back to [mark], and then fails.

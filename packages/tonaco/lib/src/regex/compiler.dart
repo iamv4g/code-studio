@@ -609,7 +609,7 @@ class _Compiler(final RegexTree _tree) {
       _emit(body, all);
       _add(Op.failToMark, [register]);
       _land(fork + 1);
-      _add(Op.unmark, [register]);
+      _add(Op.unmark);
     } else {
       final register = _register(2);
       _add(Op.save, [register + 1]);
@@ -719,7 +719,7 @@ class _Compiler(final RegexTree _tree) {
       _add(Op.failToMark, [register]);
       _land(start + 3);
       _land(more + 2);
-      _add(Op.unmark, [register]);
+      _add(Op.unmark);
       if (other != null) _land(other);
     } else {
       _add(Op.behindLeave, [register]);
@@ -970,7 +970,7 @@ class _Compiler(final RegexTree _tree) {
     _emit(then, after);
     final end = _add(Op.jump, [_kOpen]);
     _land(fork + 1);
-    _add(Op.unmark, [register]);
+    _add(Op.unmark);
     _emit(otherwise, after);
     _land(end);
   }
