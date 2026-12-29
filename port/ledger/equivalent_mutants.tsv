@@ -661,8 +661,8 @@ packages/tonaco/lib/src/regex/machine.dart	_registers: 64 => 65 #1	Only how much
 packages/tonaco/lib/src/regex/machine.dart	_frames: 0 => 1 #1	Only how much room a list has at first or gets: it is enough either way, and it grows when it is not.
 packages/tonaco/lib/src/regex/machine.dart	_frameHead: 3 => 4 #1	It leaves one number of each frame unused.
 packages/tonaco/lib/src/regex/machine.dart	setText: 2 => 3 #1	Only how much room a list has at first or gets: it is enough either way, and it grows when it is not.
-packages/tonaco/lib/src/regex/machine.dart	_kindAt: unit < 128 => unit <= 128 #1	The kind of 128 is NextKind.other, which is 128, too.
-packages/tonaco/lib/src/regex/machine.dart	_kindAt: 128 => 129 #1	The kind of 128 is NextKind.other, which is 128, too.
+packages/tonaco/lib/src/regex/machine.dart	kindAt: unit < 128 => unit <= 128 #1	The kind of 128 is NextKind.other, which is 128, too.
+packages/tonaco/lib/src/regex/machine.dart	kindAt: 128 => 129 #1	The kind of 128 is NextKind.other, which is 128, too.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: _registers.length < program.registerCount => _registers.length <= program.registerCount #1	Only how much room a list has at first or gets: it is enough either way, and it grows when it is not.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 2 => 3 #1	Only how much room a list has at first or gets: it is enough either way, and it grows when it is not.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #1	The frames of the calls then begin one number later.
@@ -716,3 +716,13 @@ packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #40	Only the target 0
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #45	Only the target 0 is affected, and the instruction there does nothing but fail.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #46	Only the target 0 is affected, and the instruction there does nothing but fail.
 packages/tonaco/lib/src/regex/oniguruma_reader.dart	_rawCodePoint: 0xf5 => 246 #1	With 0xf5 begins what is behind _kMaxInText, which _checked refuses.
+packages/tonaco/lib/src/regex/scanner.dart	_runStart: 0 => 1 #1	ScannedLine.start sets it, and before that there is no place to look at.
+packages/tonaco/lib/src/regex/scanner.dart	_runEnd: 0 => 1 #1	ScannedLine.start sets it, and before that there is no place to look at.
+packages/tonaco/lib/src/regex/scanner.dart	_behindRun: 0 => 1 #1	_findRun sets it before it is read: at the start of a line no run is known.
+packages/tonaco/lib/src/regex/scanner.dart	_lastNumber: 0 => 1 #1	Each line only needs a number of its own.
+packages/tonaco/lib/src/regex/scanner.dart	_tables: 2 => 3 #1	Only how much room the list has, of which the last third would stay empty.
+packages/tonaco/lib/src/regex/scanner.dart	blanks: 2 => 3 #1	It only has to be another number than those of the other runs.
+packages/tonaco/lib/src/regex/expression.dart	_line: 1 => 2 #1	No line has a number below 1, so that -2 says as well as -1 that none was asked for.
+packages/tonaco/lib/src/regex/expression.dart	_isPossible: true => false #1	It is read only for the line of the last answer, which sets it.
+packages/tonaco/lib/src/regex/expression.dart	_canBegin: true => false #3	Only a group that begins with itself reads it, and readOniguruma refuses that.
+packages/tonaco/lib/src/regex/expression.dart	_kWeights: 1000 => 1001 #1	Both are more than a set that counts may have.
