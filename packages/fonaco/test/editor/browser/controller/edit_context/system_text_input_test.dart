@@ -35,21 +35,24 @@ class _CountedPlace extends RenderProxyBox {
   }
 }
 
-/// A page that tells what an input method composes in it.
+/// A page that tells what is typed and composed in it.
 class _Page {
+  void Function()? onInput;
   void Function(String text)? onUpdate;
   void Function()? onEnd;
 
   IDisposable listen({
+    required void Function() onInput,
     required void Function(String text) onUpdate,
     required void Function() onEnd,
   }) {
     if (this.onUpdate != null) {
       throw StateError('Somebody listens already.');
     }
+    this.onInput = onInput;
     this.onUpdate = onUpdate;
     this.onEnd = onEnd;
-    return toDisposable(() => this.onUpdate = this.onEnd = null);
+    return toDisposable(() => this.onInput = this.onUpdate = this.onEnd = null);
   }
 }
 
@@ -676,7 +679,7 @@ void main() {
       view: editor.view,
       viewId: tester.view.viewId,
       onClosed: () {},
-      listenToComposition: page.listen,
+      listenToInput: page.listen,
     );
 
     void testBrowser(
@@ -721,6 +724,22 @@ void main() {
       await system.sendWhole(at(4, 'xoooone'));
       expect(editor.model.getValue(), 'xoooone\ntwo');
       expect(system.calls, hasLength(1));
+      input.dispose();
+    });
+
+    testBrowser('each cursor gets the letter that was selected', (
+      tester,
+    ) async {
+      final input = connect(tester);
+      await tester.pump();
+      editor.viewModel.setSelections('test', const [
+        Selection(1, 3, 1, 4),
+        Selection(2, 1, 2, 2),
+      ]);
+      await tester.idle();
+      page.onInput!();
+      await system.sendWhole(at(3, system.value.text));
+      expect(editor.model.getValue(), 'one\newo');
       input.dispose();
     });
 

@@ -60,6 +60,11 @@ int _between(String text, int offset) =>
     ? offset - 1
     : offset;
 
+/// The browsers whose events differ at the end of a composition. Safari takes the
+/// text out and puts another one in without saying that it is composed, and Firefox
+/// changes the text only when the composition is over.
+enum _Browser { chrome, safari, firefox }
+
 /// The text field of a browser, with an editor that has the same text. It says only
 /// what its text is, and what is composed.
 class _Field(final TestCodeEditor _editor) {
@@ -95,6 +100,7 @@ class _Field(final TestCodeEditor _editor) {
   void update() => _context.update();
 
   void _change(int start, int end, String text, int cursor, [int? cursorEnd]) {
+    _input.startInput();
     state = (
       text: state.text.replaceRange(start, end, text),
       selectionStart: start + cursor,
@@ -135,11 +141,28 @@ class _Field(final TestCodeEditor _editor) {
     _change(start, endExclusive, text, cursor, cursorEnd);
   }
 
-  void commit(String text) {
-    compose(text, text.length);
-    composing = null;
-    if (_input.endComposition() case final change?) {
-      _context.apply(change);
+  /// Commits as [browser] tells that.
+  void commit(String text, [_Browser browser = .chrome]) {
+    void end() {
+      composing = null;
+      if (_input.endComposition() case final change?) {
+        _context.apply(change);
+      }
+    }
+
+    final OffsetRange(:start, :endExclusive) = composing!;
+    switch (browser) {
+      case .chrome:
+        compose(text, text.length);
+        end();
+      case .safari:
+        _change(start, endExclusive, '', 0);
+        _change(start, start, text, text.length);
+        end();
+      case .firefox:
+        _input.compose(text);
+        end();
+        _change(start, endExclusive, text, text.length);
     }
     for (final callback in [..._later]) {
       callback();
@@ -168,7 +191,9 @@ void main() {
           ('a word before the cursor', 'x viet| y', 'x việt| y', 4, 5, 'ệ'),
           ('a longer word', 'x o| y', 'x own| y', 3, 3, 'wn'),
           ('a letter over a selection', 'a|bc|d', 'ax|d', 1, 3, 'x'),
-          ('the begin of a selection', 'a|bc|d', 'ab|d', 2, 3, ''),
+          ('the begin of a selection', 'a|bc|d', 'ab|d', 1, 3, 'b'),
+          ('the end of a selection', 'a|bc|d', 'ac|d', 1, 3, 'c'),
+          ('a selection among the same letters', 'a|aa|a', 'aa|a', 1, 3, 'a'),
           ('a selection that is deleted', 'a|bc|d', 'a|d', 1, 3, ''),
           ('a change before the cursor', 'one two|', 'six two|', 0, 3, 'six'),
           ('a change behind the cursor', '|one two', '|one six', 4, 7, 'six'),
@@ -192,6 +217,25 @@ void main() {
         expect(change.composing, isNull);
       });
     }
+  });
+
+  test('names a selected text that is typed again, but no move', () {
+    final input = WholeTextInput()..replace(_read('a|b|b'));
+    expect(input.changeTo(_read('ab|b')).isMove, isTrue);
+    input
+      ..replace(_read('a|b|b'))
+      ..startInput();
+    final change = input.changeTo(_read('ab|b'));
+    expect((change.start, change.end, change.text), (1, 2, 'b'));
+    // It counts for one change, and not for a text of the editor.
+    expect(input.changeTo(_read('a|b|b')).isMove, isTrue);
+    expect(input.changeTo(_read('ab|b')).isMove, isTrue);
+    input.replace(_read('a|b|b'));
+    expect(input.changeTo(_read('ab|b')).isMove, isTrue);
+    input
+      ..startInput()
+      ..replace(_read('a|b|b'));
+    expect(input.changeTo(_read('ab|b')).isMove, isTrue);
   });
 
   group('composition', () {
@@ -307,6 +351,30 @@ void main() {
       );
     });
 
+    test('keeps its place without being named again', () {
+      final input = WholeTextInput()..replace(_read('ni|\n'));
+      expectNamed(
+        input,
+        'ni',
+        'nini|\n',
+        named: (2, 2, 'ni'),
+        composing: OffsetRange(2, 4),
+      );
+      // The same text again changes nothing, so that no change is told.
+      input.compose('ni');
+      final deletion = input.changeTo(_read('ni|\n'));
+      expect((deletion.start, deletion.end, deletion.text), (2, 4, ''));
+      expect(deletion.composing, OffsetRange(2, 2));
+      final insertion = input.changeTo(_read('ni你好|\n'));
+      expect((insertion.start, insertion.end, insertion.text), (2, 2, '你好'));
+      expect(insertion.composing, OffsetRange(2, 4));
+      // Another text elsewhere is none of it.
+      final other = input.changeTo(_read('xni你好|\n'));
+      expect((other.start, other.end, other.text), (0, 0, 'x'));
+      expect(other.composing, isNull);
+      expect(input.endComposition(), isNull);
+    });
+
     test('begins in an empty field', () {
       expectNamed(
         WholeTextInput(),
@@ -357,6 +425,14 @@ void main() {
     });
   });
 
+  for (final browser in _Browser.values) {
+    test('each cursor gets the same in ${browser.name}', () {
+      for (var seed = 0; seed < 300; seed++) {
+        _typeAtSeveralCursors(seed, browser);
+      }
+    });
+  }
+
   for (final system in OperatingSystem.values) {
     test('the editor has the text of the field on ${system.name}', () {
       final previous = operatingSystem;
@@ -399,7 +475,7 @@ void _typeAtRandom(int seed) {
         case 2 when isComposing:
           final composed = line(0);
           log.add('commits "$composed"');
-          field.commit(composed);
+          field.commit(composed, _Browser.values[seed % 3]);
         case 0 || 1 || 2:
           final typed = text(1, 2);
           log.add('types "$typed"');
@@ -443,6 +519,69 @@ void _typeAtRandom(int seed) {
           reason: reason,
         );
       }
+    }
+  });
+}
+
+/// Types, composes and commits at the same place of several equal lines, with a
+/// selection in each or without one. The lines have to be equal after each step.
+void _typeAtSeveralCursors(int seed, _Browser browser) {
+  final random = math.Random(seed);
+  String text(int least, int most) => [
+    for (var i = least + random.nextInt(most - least + 1); i > 0; i--)
+      const ['a', 'a', 'b', '😀', '😁'][random.nextInt(5)],
+  ].join();
+
+  final count = 2 + random.nextInt(2);
+  var line = text(0, 6);
+  String all() => List.filled(count, line).join('\n');
+
+  withTestCodeEditor(all(), (editor) {
+    final field = _Field(editor);
+    final log = <String>[];
+    // What the next text takes the place of.
+    var (start, end) = (0, 0);
+
+    void select(int anchor, int cursor) {
+      (start, end) = (math.min(anchor, cursor), math.max(anchor, cursor));
+      editor.selections = [
+        for (var i = 1; i <= count; i++)
+          Selection(i, anchor + 1, i, cursor + 1),
+      ];
+      field.update();
+    }
+
+    select(0, 0);
+    for (var step = 0; step < 12; step++) {
+      final before = '$line $start-$end';
+      final isComposing = field.composing != null;
+      final typed = text(isComposing ? 0 : 1, 3);
+      switch (random.nextInt(isComposing ? 3 : 5)) {
+        case 0 || 1 when isComposing || random.nextBool():
+          log.add('composes "$typed" in $before');
+          field.compose(typed, typed.length);
+          line = line.replaceRange(start, end, typed);
+          end = start + typed.length;
+        case 2 when isComposing:
+          log.add('commits "$typed" in $before');
+          field.commit(typed, browser);
+          line = line.replaceRange(start, end, typed);
+          start = end = start + typed.length;
+        case 0 || 1 || 2:
+          log.add('types "$typed" in $before');
+          field.type(typed);
+          line = line.replaceRange(start, end, typed);
+          start = end = start + typed.length;
+        default:
+          final anchor = _between(line, random.nextInt(line.length + 1));
+          final cursor = _between(line, random.nextInt(line.length + 1));
+          log.add('selects $anchor-$cursor');
+          select(anchor, cursor);
+      }
+      final reason = 'seed $seed: ${log.join(', ')}';
+      expect(editor.value, all(), reason: reason);
+      expect(editor.selections, hasLength(count), reason: reason);
+      expect(field.stopCount, 0, reason: reason);
     }
   });
 }

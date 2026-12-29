@@ -7,8 +7,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
-import '../../../../platform/listen_to_composition_native.dart'
-    if (dart.library.js_interop) '../../../../platform/listen_to_composition_web.dart';
+import '../../../../platform/listen_to_input_native.dart'
+    if (dart.library.js_interop) '../../../../platform/listen_to_input_web.dart';
 import '../../view.dart';
 import 'screen_reader_page_size.dart';
 
@@ -33,14 +33,15 @@ class SystemTextInput(
   /// Called when the system has closed the connection.
   required final void Function() _onClosed,
 
-  /// Hears of what is composed in a browser, or null elsewhere.
+  /// Hears of what is typed and composed in a browser, or null elsewhere.
   @visibleForTesting
   final IDisposable Function({
+        required void Function() onInput,
         required void Function(String text) onUpdate,
         required void Function() onEnd,
       })?
-      _listenToComposition =
-      kListenToComposition,
+      _listenToInput =
+      kListenToInput,
 }) extends ViewEventHandler with TextInputClient, DeltaTextInputClient {
   /// How many connections with a whole text there were.
   static int _wholeTextCount = 0;
@@ -49,7 +50,7 @@ class SystemTextInput(
 
   /// Finds the changes in the whole text, or null where the system names them.
   WholeTextInput? _wholeText;
-  IDisposable? _composition;
+  IDisposable? _listener;
 
   late final EditContext _context = EditContext(
     _viewModel,
@@ -83,16 +84,17 @@ class SystemTextInput(
   bool get isComposing => _context.isComposing;
 
   void _connect() {
-    _composition?.dispose();
+    _listener?.dispose();
     // With the semantics on the browser types into the field that a screen reader
     // finds. Flutter's engine (3.50.3) does not hear there what is typed and what is
     // composed, and tells a letter as a move of the cursor. Which field it is, is
     // settled for the whole page with the first connection, so that it does not
     // matter when the semantics go on later.
-    if (_listenToComposition case final listen?
+    if (_listenToInput case final listen?
         when WidgetsBinding.instance.platformDispatcher.semanticsEnabled) {
       final wholeText = _wholeText = WholeTextInput();
-      _composition = listen(
+      _listener = listen(
+        onInput: wholeText.startInput,
         onUpdate: wholeText.compose,
         onEnd: () {
           if (wholeText.endComposition() case final change?) {
@@ -102,7 +104,7 @@ class SystemTextInput(
       );
     } else {
       _wholeText = null;
-      _composition = null;
+      _listener = null;
     }
     _connection = TextInput.attach(
       this,
@@ -152,7 +154,7 @@ class SystemTextInput(
     // Flutter still builds the frame in which this one goes. And typing can have
     // taken the focus away, which is not over yet.
     scheduleMicrotask(_context.reset);
-    _composition?.dispose();
+    _listener?.dispose();
     _connection.close();
     super.dispose();
   }
