@@ -241,6 +241,14 @@ void main() {
       expect(_find(scanner, line, 4), [1, (4, 8)]);
     });
 
+    test('is another in the next line', () {
+      final scanner = _scannerOf([r'\w+\(', r'\w+=']);
+      final line = ScannedLine()..start('foo(');
+      expect(_find(scanner, line, 0), [0, (0, 4)]);
+      line.start('foobar=');
+      expect(_find(scanner, line, 0), [1, (0, 7)]);
+    });
+
     test('at the end of the line, or a character that is not in ASCII', () {
       final scanner = _scannerOf([r'\w+é', r'\w+$']);
       expect(_find(scanner, 'fooé', 0), [0, (0, 4)]);
@@ -322,6 +330,21 @@ void main() {
       // Each search passes about 100 places and finds the ends of 50 runs.
       expect(found.take(3), everyElement((100, 101)));
       expect(found.last, isNull);
+      expect(line.isGivenUp, isTrue);
+    });
+
+    test('the way to the end of the line counts, and to that of a word', () {
+      final line = ScannedLine()..start('- ' * 50, steps: 700);
+      final scanner = _scannerOf([r'(?<=\Gq)b|b']);
+      expect(_find(scanner, line, 0), isNull);
+      expect(line.isGivenUp, isFalse);
+      for (var at = 1; at < 10; at++) {
+        expect(_find(scanner, line, at), isNull);
+      }
+      expect(line.isGivenUp, isTrue);
+
+      line.start('a' * 1000, steps: 900);
+      expect(_find(_scannerOf(['[a-z]']), line, 0), [0, (0, 1)]);
       expect(line.isGivenUp, isTrue);
     });
 
