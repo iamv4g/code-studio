@@ -1,5 +1,6 @@
 /// Lists the Claude Code sessions of this repository with the tokens in their
-/// context, and says which are full or wait for an answer.
+/// context, and says which were compacted or wait for an answer, and which have
+/// ended and are not removed yet.
 ///
 /// Usage: dart run tools/sessions.dart [--wait]
 ///
@@ -10,8 +11,9 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
+import 'dart:typed_data';
 
+import 'package:code_studio_tools/ended_sessions.dart';
 import 'package:code_studio_tools/sessions.dart';
 
 const _kInterval = Duration(seconds: 30);
@@ -24,6 +26,16 @@ Future<void> main(List<String> arguments) async {
   final root = await _mainDirectory();
   var sessions = await _read(root);
   stdout.writeln(formatSessions(sessions));
+  final ended = parseEnded(
+    await _output('claude', ['agents', '--json', '--all']),
+    root: root,
+  );
+  if (ended.isNotEmpty) {
+    stdout.writeln(
+      'Ended and not removed, see tools/clean_sessions.dart: '
+      '${[for (final session in ended) session.name].join(', ')}',
+    );
+  }
   if (arguments.isEmpty) return;
   while (true) {
     await Future<void>.delayed(_kInterval);
@@ -51,7 +63,7 @@ Future<String> _mainDirectory() async {
 Future<List<Session>> _read(String root) async => parseSessions(
   await _output('claude', ['agents', '--json']),
   root: root,
-  contextOf: _contextOf,
+  measure: _measure,
 );
 
 Future<String> _output(String program, List<String> arguments) async {
@@ -63,34 +75,48 @@ Future<String> _output(String program, List<String> arguments) async {
   return result.stdout as String;
 }
 
-int? _contextOf(String id) {
+typedef _Measured = ({int end, int? context, bool wasCompacted});
+
+/// What was read of each transcript up to a place in it. They have many
+/// megabytes, and `--wait` looks again and again.
+final _measured = <String, _Measured>{};
+
+({int? context, bool wasCompacted}) _measure(String id) {
   final environment = Platform.environment;
   final settings =
       environment['CLAUDE_CONFIG_DIR'] ?? '${environment['HOME']}/.claude';
   final projects = Directory('$settings/projects');
-  if (!projects.existsSync()) return null;
-  for (final project in projects.listSync().whereType<Directory>()) {
-    final transcript = File('${project.path}/$id.jsonl');
-    if (transcript.existsSync()) return _lastContext(transcript);
+  if (projects.existsSync()) {
+    for (final project in projects.listSync().whereType<Directory>()) {
+      final transcript = File('${project.path}/$id.jsonl');
+      if (transcript.existsSync()) return _measureFile(transcript);
+    }
   }
-  return null;
+  return (context: null, wasCompacted: false);
 }
 
-/// Reads the end of [transcript], which can have many megabytes, and more of it
-/// only while no answer is found.
-int? _lastContext(File transcript) {
+/// Reads what [transcript] has got since the last look.
+({int? context, bool wasCompacted}) _measureFile(File transcript) {
   final file = transcript.openSync();
   try {
     final length = file.lengthSync();
-    for (var size = 1 << 20; ; size *= 4) {
-      final start = max(0, length - size);
-      file.setPositionSync(start);
-      final lines = const LineSplitter().convert(
-        utf8.decode(file.readSync(length - start), allowMalformed: true),
-      );
-      final found = contextTokens(lines);
-      if (found != null || start == 0) return found;
+    var known = _measured[transcript.path];
+    if (known == null || known.end > length) {
+      known = (end: 0, context: null, wasCompacted: false);
     }
+    file.setPositionSync(known.end);
+    final bytes = file.readSync(length - known.end);
+    // The last line can be half written.
+    final end = bytes.lastIndexOf(0x0a) + 1;
+    final lines = const LineSplitter().convert(
+      utf8.decode(Uint8List.sublistView(bytes, 0, end), allowMalformed: true),
+    );
+    final now = _measured[transcript.path] = (
+      end: known.end + end,
+      context: contextTokens(lines) ?? known.context,
+      wasCompacted: known.wasCompacted || lines.any(isCompaction),
+    );
+    return (context: now.context, wasCompacted: now.wasCompacted);
   } finally {
     file.closeSync();
   }

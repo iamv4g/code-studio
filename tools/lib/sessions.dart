@@ -3,25 +3,25 @@ library;
 
 import 'dart:convert';
 
-/// From this many tokens on a session begins no new group. It does not stop in
-/// the middle of one, see "One session, one group" in `port/loop.md`.
-const kRenewalLimit = 200000;
-
-/// A running session. [context] is null when its transcript does not tell it.
+/// A running session.
 class const Session({
   required final String id,
   required final String name,
   required final String status,
-  required final int? context,
-}) {
-  bool get isFull => (context ?? 0) >= kRenewalLimit;
 
+  /// The tokens in its context, or null when its transcript does not tell them.
+  required final int? context,
+
+  /// Whether Claude Code has summarized its context at least once. From then on
+  /// it begins no new group, see "One session, one group" in `port/loop.md`.
+  required final bool wasCompacted,
+}) {
   bool get isWaiting => status == 'waiting';
 
   /// What the list says of the session, or null.
   String? get remark => switch (this) {
     Session(isWaiting: true) => 'waits for an answer in its window',
-    Session(isFull: true) => 'is full: no new group after this one',
+    Session(wasCompacted: true) => 'was compacted: no new group after this one',
     _ => null,
   };
 }
@@ -31,23 +31,25 @@ class const Session({
 List<Session> parseSessions(
   String json, {
   required String root,
-  required int? Function(String id) contextOf,
+  required ({int? context, bool wasCompacted}) Function(String id) measure,
 }) => [
   for (final entry in jsonDecode(json) as List<Object?>)
     if (entry case {'sessionId': final String id, 'cwd': final String directory}
         when directory == root || directory.startsWith('$root/'))
-      Session(
-        id: id,
-        name: switch (entry) {
-          {'name': final String name} => name,
-          _ => id,
-        },
-        status: switch (entry) {
-          {'status': final String status} => status,
-          _ => 'unknown',
-        },
-        context: contextOf(id),
-      ),
+      if (measure(id) case (:final context, :final wasCompacted))
+        Session(
+          id: id,
+          name: switch (entry) {
+            {'name': final String name} => name,
+            _ => id,
+          },
+          status: switch (entry) {
+            {'status': final String status} => status,
+            _ => 'unknown',
+          },
+          context: context,
+          wasCompacted: wasCompacted,
+        ),
 ];
 
 /// The tokens that the last answer in [lines] of a transcript had before it,
@@ -82,6 +84,10 @@ int? contextTokens(List<String> lines) {
   }
   return null;
 }
+
+/// Whether a line of a transcript says that the context was summarized. A line
+/// that only quotes such a line has the quotes escaped.
+bool isCompaction(String line) => line.contains('"subtype":"compact_boundary"');
 
 /// The sessions of [now] that wait and did not in [before].
 List<Session> newlyWaiting(List<Session> before, List<Session> now) {
