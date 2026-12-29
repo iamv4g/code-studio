@@ -16,6 +16,7 @@ import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewPar
 import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
 import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
 import { SelectionsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/selections/selections.js';
+import { isHighContrast } from '../../upstream/src/vs/platform/theme/common/theme.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
@@ -420,16 +421,16 @@ columns._ensureMaxLineWidth = function (width) {
 //
 // With a theme of high contrast it puts the selected text into an element of its own. If
 // a selection ends between a letter and its accent, that parts the two, and Chrome has the
-// end behind the letter. With other themes it is in front of it, as in the port.
+// end behind the letter. While they are in one element it is in front of it, as in the port.
 const { renderLine } = ViewLine.prototype;
 ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, viewportData, sb) {
 	const limit = this['_options'].stopRenderingLineAfter;
 	const { getViewLineRenderingData, selections } = viewportData;
-	const endsHere = selections.some(it => !it.isEmpty() && (it.startLineNumber === lineNumber || it.endLineNumber === lineNumber));
+	const endsHere = isHighContrast(this['_options'].themeType) && selections.some(it => !it.isEmpty() && (it.startLineNumber === lineNumber || it.endLineNumber === lineNumber));
 	if (endsHere) {
 		const { content } = getViewLineRenderingData.call(viewportData, lineNumber);
 		const inFrontOfLetter = ({ lineNumber: line, column }: Position) => {
-			while (line === lineNumber && column > 1 && /^\p{M}/u.test(content.slice(column - 1))) {
+			while (line === lineNumber && column > 1 && /[\u0300-\u036f]/.test(content.charAt(column - 1))) {
 				column--;
 			}
 			return new Position(line, column);

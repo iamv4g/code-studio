@@ -1914,33 +1914,34 @@ final List<Map<String, Object?>> knownViewInputs = [
     'points': <Object?>[],
     'places': <Object?>[],
   },
-  // A selection that begins and one that ends between a letter and its accent.
-  {
-    'text': 'ae\u0301b\nae\u0301b',
-    'width': 200,
-    'height': 60,
-    'theme': 'hc-light',
-    'colors': {'editor.selectionBackground': '#0000ff'},
-    'options': {
-      'fontFamily': 'JetBrains Mono',
-      'fontSize': 10,
-      'lineHeight': 15,
-      'lineNumbers': 'off',
-    },
-    'steps': [
-      {'focus': true},
-      {
-        'select': [
-          [1, 3, 2, 3],
-        ],
+  // A selection that begins and ends between a letter and its accent.
+  for (final theme in const ['hc-black', 'hc-light'])
+    {
+      'text': 'ae\u0301b\nae\u0301b',
+      'width': 200,
+      'height': 60,
+      'theme': theme,
+      'colors': {'editor.selectionBackground': '#0000ff'},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 10,
+        'lineHeight': 15,
+        'lineNumbers': 'off',
       },
-    ],
-    'points': [
-      for (final y in const [7, 22])
-        for (var x = 40; x <= 60; x += 2) [x, y],
-    ],
-    'places': <Object?>[],
-  },
+      'steps': [
+        {'focus': true},
+        {
+          'select': [
+            [1, 3, 2, 3],
+          ],
+        },
+      ],
+      'points': [
+        for (final y in const [7, 22])
+          for (var x = 40; x <= 60; x += 2) [x, y],
+      ],
+      'places': <Object?>[],
+    },
   // A drag below the editor comes to the last row, the longest, and the text scrolls back
   // before anyone sees it. All rows are injected texts, so that nothing gets selected.
   {
