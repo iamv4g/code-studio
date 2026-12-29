@@ -5,6 +5,7 @@ void main() {
   test('joins ranges that overlap or touch', () {
     expect('${CharSet([(4, 7), (1, 2), (3, 3), (6, 9), (11, 12)])}', '1-9 b-c');
     expect('${CharSet([(1, 9), (2, 3)])}', '1-9');
+    expect('${CharSet([(0x1f, 0x2f), (0x3f, 0x3f)])}', '1f-2f 3f');
     expect('${CharSet([])}', '');
   });
 
@@ -64,6 +65,7 @@ void main() {
     expect(~CharSet.any, CharSet.empty);
     expect(~CharSet.empty, CharSet.any);
     expect('${~CharSet.range(0x100, kMaxCodePoint)}', '0-ff');
+    expect('${~CharSet.range(0, kMaxCodePoint - 1)}', '10ffff');
   });
 
   test('a set of one code point', () {
@@ -80,6 +82,9 @@ void main() {
     expect(CharSet([(6, 7), (1, 2), (3, 3)]).hashCode, set.hashCode);
     expect(CharSet([(1, 3), (6, 8)]) == set, isFalse);
     expect(CharSet([(1, 3)]) == set, isFalse);
+    expect(CharSet([(2, 3), (6, 7)]) == set, isFalse);
+    // ignore: unrelated_type_equality_checks
+    expect(set == set && set != 1, isTrue);
   });
 
   test('the table says the same as the set', () {
@@ -92,6 +97,8 @@ void main() {
       CharSet([(0x41, 0x42), (0x90, 0x90)]),
     ]) {
       final table = set.table;
+      expect(table.ascii, hasLength(128));
+      expect(table.ascii, everyElement(lessThan(2)));
       for (var c = 0; c < 0x300; c++) {
         final isIn = c < 0x80 ? table.ascii[c] != 0 : table.hasOther(c);
         expect(isIn, set.contains(c), reason: '$c in $set');

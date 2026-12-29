@@ -35,7 +35,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 - **Absent functions within each other** give other results. The tests of Oniguruma say of its own that they are strange.
 - **A look behind that calls a group with `(?~|…)` is not valid.** The wasm accepts some.
 - **Not supported,** with a `FormatException` that says so: callouts, `\X`, `\y`, `\Y`, the options `C`, `I` and `L`, and references with a level. Of the names of properties, those of blocks, `\p{InBasicLatin}`, short names of scripts, `\p{Latn}`, and rare ones such as `\p{Cased}` are unknown. No grammar has any of them.
-- **Less than Oniguruma takes:** groups within each other to a depth of 1000, there about 2000; and groups that call each other so that the number of ways doubles again and again, which there takes as long as it takes.
+- **Less than Oniguruma takes:** groups within each other to a depth of 249, there about 2000, because the stack of a browser is small, and the deepest expression of a grammar has 28; and groups that call each other so that the number of ways doubles again and again, which there takes as long as it takes.
 - **A little that Oniguruma refuses is valid here,** and the other way around: bytes such as `\xe0\x80\x80` that are no right UTF-8, `(?:a{100000}){21474}`, and `(?i)(?<=\1)(ss)`.
 
 - **In a line of 1000 bytes and more the wasm orders matches by where they start,** in a shorter one by where they were tried, which differs with `\K`. Here the place where it was tried counts in each line.

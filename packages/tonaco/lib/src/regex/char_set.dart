@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
@@ -18,7 +19,7 @@ class CharSet._(final Uint32List _ranges) {
     final result = <int>[];
     for (final (first, last) in sorted) {
       if (result.isNotEmpty && first <= result.last + 1) {
-        if (last > result.last) result.last = last;
+        result.last = math.max(result.last, last);
       } else {
         result
           ..add(first)
@@ -45,8 +46,10 @@ class CharSet._(final Uint32List _ranges) {
   }
 
   /// The only code point of this set, or null if it has none or several.
-  int? get single =>
-      _ranges.length == 2 && _ranges[0] == _ranges[1] ? _ranges[0] : null;
+  int? get single => switch (_ranges) {
+    [final first, final last] when first == last => first,
+    _ => null,
+  };
 
   bool contains(int codePoint) {
     var low = 0;
@@ -60,7 +63,7 @@ class CharSet._(final Uint32List _ranges) {
       }
     }
     // After the first code point of a range, or on the last one of it.
-    return low.isOdd || (low > 0 && _ranges[low - 1] == codePoint);
+    return low.isOdd || (low != 0 && _ranges[low - 1] == codePoint);
   }
 
   CharSet operator |(CharSet other) {
@@ -82,8 +85,8 @@ class CharSet._(final Uint32List _ranges) {
         last = b[j + 1];
         j += 2;
       }
-      if (length > 0 && first <= result[length - 1] + 1) {
-        if (last > result[length - 1]) result[length - 1] = last;
+      if (length != 0 && first <= result[length - 1] + 1) {
+        result[length - 1] = math.max(result[length - 1], last);
       } else {
         result[length++] = first;
         result[length++] = last;
@@ -97,8 +100,8 @@ class CharSet._(final Uint32List _ranges) {
     final b = other._ranges;
     final result = <int>[];
     for (var i = 0, j = 0; i < a.length && j < b.length;) {
-      final first = a[i] > b[j] ? a[i] : b[j];
-      final last = a[i + 1] < b[j + 1] ? a[i + 1] : b[j + 1];
+      final first = math.max(a[i], b[j]);
+      final last = math.min(a[i + 1], b[j + 1]);
       if (first <= last) {
         result
           ..add(first)
@@ -134,27 +137,23 @@ class CharSet._(final Uint32List _ranges) {
   }
 
   /// Whether the set has a code point from [first] to [last].
-  bool hasAnyOf(int first, int last) =>
-      contains(first) || _nextStart(first) <= last;
-
-  /// Whether the set has all code points from [first] to [last].
-  bool hasAllOf(int first, int last) =>
-      contains(first) && _rangeEnd(first) >= last;
-
-  /// The start of the first range behind [codePoint], or beyond all code points.
-  int _nextStart(int codePoint) {
-    for (var i = 0; i < _ranges.length; i += 2) {
-      if (_ranges[i] > codePoint) return _ranges[i];
-    }
-    return kMaxCodePoint + 1;
+  bool hasAnyOf(int first, int last) {
+    final range = _rangeFrom(first);
+    return range != null && range.$1 <= last;
   }
 
-  /// The end of the range that has [codePoint].
-  int _rangeEnd(int codePoint) {
-    for (var i = 1; i < _ranges.length; i += 2) {
-      if (_ranges[i] >= codePoint) return _ranges[i];
+  /// Whether the set has all code points from [first] to [last].
+  bool hasAllOf(int first, int last) {
+    final range = _rangeFrom(first);
+    return range != null && range.$1 <= first && range.$2 >= last;
+  }
+
+  /// The first range that does not end before [codePoint].
+  (int, int)? _rangeFrom(int codePoint) {
+    for (final range in ranges) {
+      if (range.$2 >= codePoint) return range;
     }
-    return kMaxCodePoint;
+    return null;
   }
 
   /// What a machine needs of this set.
@@ -187,7 +186,7 @@ class CharSet._(final Uint32List _ranges) {
 /// A [CharSet] made for quick questions.
 class CharTable._(final CharSet _set) {
   /// One byte for each character of ASCII.
-  final Uint8List ascii = _asciiOf(_set);
+  final Uint8List ascii = _bytesOf(_set, 0, 128);
 
   final bool _hasNoOther = !_set.hasAnyOf(0x80, kMaxCodePoint);
   final bool _hasAllOther = _set.hasAllOf(0x80, kMaxCodePoint);
@@ -195,11 +194,13 @@ class CharTable._(final CharSet _set) {
   /// One byte for each 256 code points, made when one of them is asked for.
   final Map<int, Uint8List> _pages = {};
 
-  static Uint8List _asciiOf(CharSet set) {
-    final result = Uint8List(128);
-    for (final (first, last) in set.ranges) {
-      if (first >= 128) break;
-      result.fillRange(first, last < 128 ? last + 1 : 128, 1);
+  /// One byte for each of [count] code points from [first] on, 1 for those of
+  /// [set].
+  static Uint8List _bytesOf(CharSet set, int first, int count) {
+    final result = Uint8List(count);
+    final part = set & CharSet.range(first, first + count - 1);
+    for (final (from, to) in part.ranges) {
+      result.fillRange(from - first, to - first + 1, 1);
     }
     return result;
   }
@@ -208,11 +209,11 @@ class CharTable._(final CharSet _set) {
   bool hasOther(int codePoint) {
     if (_hasNoOther) return false;
     if (_hasAllOther) return true;
-    final page = _pages[codePoint >> 8] ??= _makePage(codePoint & ~0xff);
+    final page = _pages[codePoint >> 8] ??= _bytesOf(
+      _set,
+      codePoint & ~0xff,
+      256,
+    );
     return page[codePoint & 0xff] != 0;
   }
-
-  Uint8List _makePage(int first) => Uint8List.fromList([
-    for (var i = 0; i < 256; i++) _set.contains(first + i) ? 1 : 0,
-  ]);
 }

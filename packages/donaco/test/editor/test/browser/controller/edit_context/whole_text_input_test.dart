@@ -67,12 +67,22 @@ enum _Browser { chrome, safari, firefox }
 
 /// The text field of a browser, with an editor that has the same text. It says only
 /// what its text is, and what is composed.
-class _Field(final TestCodeEditor _editor) {
+class _Field(
+  final TestCodeEditor _editor, {
+
+  /// Without a page it has the lines of the selection, as without a screen reader.
+  bool hasPage = true,
+}) {
   final _input = WholeTextInput();
   late final EditContext _context;
   final List<void Function()> _later = [];
 
   late TextInputState state;
+
+  /// The whole text as it has to be, and where [state] begins in it.
+  late String text = _editor.value;
+  int _start = 0;
+
   OffsetRange? composing;
   int stopCount = 0;
 
@@ -83,6 +93,7 @@ class _Field(final TestCodeEditor _editor) {
       send: (state) {
         this.state = state;
         composing = null;
+        _findStart();
         _input.replace(state);
       },
       stopInputMethod: () {
@@ -91,16 +102,32 @@ class _Field(final TestCodeEditor _editor) {
         _context.update();
       },
       runLater: _later.add,
-      linesPerPage: () => 500,
+      linesPerPage: () => hasPage ? 500 : null,
       isInBrowser: true,
     )..update();
   }
 
+  void _findStart() => _start =
+      _editor.model.getOffsetAt(_editor.selection.startPosition) -
+      state.selectionStart;
+
   /// The editor has done something of its own.
-  void update() => _context.update();
+  void update() {
+    text = _editor.value;
+    _context.update();
+    // A line can have gone up or down without another text.
+    _findStart();
+  }
+
+  /// The browser moves the cursor itself.
+  void move(int cursor) {
+    state = (text: state.text, selectionStart: cursor, selectionEnd: cursor);
+    _context.apply(_input.changeTo(state));
+  }
 
   void _change(int start, int end, String text, int cursor, [int? cursorEnd]) {
     _input.startInput();
+    this.text = this.text.replaceRange(_start + start, _start + end, text);
     state = (
       text: state.text.replaceRange(start, end, text),
       selectionStart: start + cursor,
@@ -108,6 +135,9 @@ class _Field(final TestCodeEditor _editor) {
     );
     _context.apply(_input.changeTo(state));
   }
+
+  void replace(int start, int end, String text) =>
+      _change(start, end, text, text.length);
 
   void type(String text) =>
       _change(state.selectionStart, state.selectionEnd, text, text.length);
@@ -139,6 +169,16 @@ class _Field(final TestCodeEditor _editor) {
     composing = .ofStartAndLength(start, text.length);
     _input.compose(text);
     _change(start, endExclusive, text, cursor, cursorEnd);
+  }
+
+  /// Composes what stands before the cursor.
+  void composeAgain(String text) {
+    final end = state.selectionEnd;
+    composing = OffsetRange(end - text.length, end);
+    _input
+      ..compose(text)
+      ..startInput();
+    _context.apply(_input.changeTo(state));
   }
 
   /// Commits as [browser] tells that.
@@ -351,6 +391,41 @@ void main() {
       );
     });
 
+    test('takes up the same word again where the cursor is', () {
+      // Chrome names it, and then tells the text that is the same.
+      expectNamed(
+        WholeTextInput()..replace(_read('viet\nviet|')),
+        'viet',
+        'viet\nviet|',
+        named: (0, 0, ''),
+        composing: OffsetRange(5, 9),
+      );
+      expectNamed(
+        WholeTextInput()..replace(_read('viet vi|et viet')),
+        'viet',
+        'viet vi|et viet',
+        named: (0, 0, ''),
+        composing: OffsetRange(5, 9),
+      );
+      withTestCodeEditor('viet\nviet', (editor) {
+        editor.position = const Position(2, 5);
+        final field = _Field(editor)..type('x');
+        editor.model.undo();
+        field
+          ..update()
+          ..composeAgain('viet');
+        expect(field.stopCount, 0);
+        // Nothing is typed yet.
+        expect(editor.model.canUndo, isFalse);
+        expect(editor.model.canRedo, isTrue);
+        field
+          ..compose('việt', 4)
+          ..commit('việt')
+          ..type('a');
+        expect(editor.value, 'viet\nviệta');
+      });
+    });
+
     test('keeps its place without being named again', () {
       final input = WholeTextInput()..replace(_read('ni|\n'));
       expectNamed(
@@ -425,29 +500,65 @@ void main() {
     });
   });
 
-  for (final browser in _Browser.values) {
-    test('each cursor gets the same in ${browser.name}', () {
-      for (var seed = 0; seed < 300; seed++) {
-        _typeAtSeveralCursors(seed, browser);
-      }
-    });
-  }
+  for (final hasPage in [true, false]) {
+    final piece = hasPage ? 'a page' : 'a line';
 
-  for (final system in OperatingSystem.values) {
-    test('the editor has the text of the field on ${system.name}', () {
-      final previous = operatingSystem;
-      operatingSystem = system;
-      addTearDown(() => operatingSystem = previous);
-      for (var seed = 0; seed < 300; seed++) {
-        _typeAtRandom(seed);
-      }
+    test('a move over what is selected types nothing, with $piece', () {
+      withTestCodeEditor('one\ntwo', (editor) {
+        editor.selections = const [
+          Selection(1, 1, 1, 4),
+          Selection(2, 1, 2, 4),
+        ];
+        _Field(editor, hasPage: hasPage).move(3);
+        expect(editor.value, 'one\ntwo');
+        // The same letters typed again reach the other cursor.
+        editor.selections = const [
+          Selection(1, 1, 1, 4),
+          Selection(2, 1, 2, 4),
+        ];
+        _Field(editor, hasPage: hasPage).type('one');
+        expect(editor.value, 'one\none');
+      });
     });
+
+    test('a change where the cursor was is not late, with $piece', () {
+      withTestCodeEditor('one\ntwo', (editor) {
+        editor.position = const Position(1, 4);
+        final field = _Field(editor, hasPage: hasPage);
+        editor.position = const Position(1, 3);
+        field
+          ..update()
+          ..replace(2, 3, 'xy');
+        expect(editor.value, 'onxy\ntwo');
+        // A late change would leave it where it was.
+        expect(editor.position, const Position(1, 5));
+      });
+    });
+
+    for (final browser in _Browser.values) {
+      test('each cursor gets the same in ${browser.name}, with $piece', () {
+        for (var seed = 0; seed < 300; seed++) {
+          _typeAtSeveralCursors(seed, browser, hasPage: hasPage);
+        }
+      });
+    }
+
+    for (final system in OperatingSystem.values) {
+      test('the editor has the text on ${system.name}, with $piece', () {
+        final previous = operatingSystem;
+        operatingSystem = system;
+        addTearDown(() => operatingSystem = previous);
+        for (var seed = 0; seed < 300; seed++) {
+          _typeAtRandom(seed, hasPage: hasPage);
+        }
+      });
+    }
   }
 }
 
 /// Types, composes, deletes and moves in a field, and changes the text and the
 /// cursor in the editor. Both have to have the same after each step.
-void _typeAtRandom(int seed) {
+void _typeAtRandom(int seed, {required bool hasPage}) {
   final random = math.Random(seed);
   // Few letters, so that many equal ones are beside each other.
   String text(int least, int most) => [
@@ -460,7 +571,7 @@ void _typeAtRandom(int seed) {
   int placeIn(String text) => _between(text, random.nextInt(text.length + 1));
 
   withTestCodeEditor(text(0, 8), (editor) {
-    final field = _Field(editor);
+    final field = _Field(editor, hasPage: hasPage);
     final log = <String>[];
     for (var step = 0; step < 12; step++) {
       final before = field.state;
@@ -494,8 +605,8 @@ void _typeAtRandom(int seed) {
           ]);
           field.update();
         default:
-          final anchor = placeIn(field.state.text);
-          final cursor = placeIn(field.state.text);
+          final anchor = placeIn(editor.value);
+          final cursor = placeIn(editor.value);
           log.add('selects $anchor-$cursor');
           editor.selection = Selection.fromPositions(
             editor.model.getPositionAt(anchor),
@@ -504,18 +615,33 @@ void _typeAtRandom(int seed) {
           field.update();
       }
       final reason = 'seed $seed: $before ${log.join(', ')}';
-      expect(editor.value, field.state.text, reason: reason);
+      final TextInputState state = field.state;
+      expect(editor.value, field.text, reason: reason);
       expect(field.stopCount, 0, reason: reason);
       if (field.composing == null) {
+        final Selection(:startLineNumber, :endLineNumber) = editor.selection;
         final Selection(:startPosition, :endPosition) = editor.selection;
+        // Where the field begins in the text.
+        final start = hasPage
+            ? 0
+            : editor.model.getOffsetAt(Position(startLineNumber, 1));
+        final end = hasPage
+            ? editor.value.length
+            : editor.model.getOffsetAt(
+                Position(
+                  endLineNumber,
+                  editor.model.getLineMaxColumn(endLineNumber),
+                ),
+              );
+        expect(state.text, editor.value.substring(start, end), reason: reason);
         expect(
           editor.model.getOffsetAt(startPosition),
-          field.state.selectionStart,
+          start + state.selectionStart,
           reason: reason,
         );
         expect(
           editor.model.getOffsetAt(endPosition),
-          field.state.selectionEnd,
+          start + state.selectionEnd,
           reason: reason,
         );
       }
@@ -525,7 +651,11 @@ void _typeAtRandom(int seed) {
 
 /// Types, composes and commits at the same place of several equal lines, with a
 /// selection in each or without one. The lines have to be equal after each step.
-void _typeAtSeveralCursors(int seed, _Browser browser) {
+void _typeAtSeveralCursors(
+  int seed,
+  _Browser browser, {
+  required bool hasPage,
+}) {
   final random = math.Random(seed);
   String text(int least, int most) => [
     for (var i = least + random.nextInt(most - least + 1); i > 0; i--)
@@ -537,7 +667,7 @@ void _typeAtSeveralCursors(int seed, _Browser browser) {
   String all() => List.filled(count, line).join('\n');
 
   withTestCodeEditor(all(), (editor) {
-    final field = _Field(editor);
+    final field = _Field(editor, hasPage: hasPage);
     final log = <String>[];
     // What the next text takes the place of.
     var (start, end) = (0, 0);

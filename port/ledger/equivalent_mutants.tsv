@@ -637,3 +637,9 @@ packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	writ
 packages/fonaco/lib/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart	reveal: 0 => 1 #1	The left side of a rectangle for EditorView.reveal, which reads neither the left nor the width of one that is not in the text, as isInText: false says.
 packages/fonaco/lib/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart	reveal: 0 => 1 #2	The width of a rectangle for EditorView.reveal, which reads neither the left nor the width of one that is not in the text, as isInText: false says.
 packages/fonaco/lib/src/editor/browser/view_parts/widget_layer.dart	_isEditorSeen: false => true #1	Each layout sets it before anything reads it but wasSeen. That only says whether the kept widgets are looked through once, and a new layer has none.
+packages/tonaco/lib/src/regex/case_folding.dart	fold: 0x80 => 129 #1	U+0080 is a control character: the tables of Oniguruma do not fold it, so that both ways return it.
+packages/tonaco/lib/src/regex/case_folding.dart	fold: codePoint < 0x80 => codePoint <= 0x80 #1	U+0080 is a control character: the tables of Oniguruma do not fold it, so that both ways return it.
+packages/tonaco/lib/src/regex/next_mask.dart	_words: 5 => 6 #1	One more number of 32 bits, which is 0 in each mask: 5 hold 160 kinds, and there are 130.
+packages/tonaco/lib/src/regex/unicode.dart	_readCategories: 9 => 10 #1	Only a `:` would be read in another way, and the tables that tools/unicode_tables.dart writes have letters and digits.
+packages/tonaco/lib/src/regex/next_mask.dart	constructor.of: 128 => 129 #1	128 stands for each character outside of ASCII, so that NextKind(128) is the same as other.
+packages/tonaco/lib/src/regex/next_mask.dart	constructor.of: codePoint < 128 => codePoint <= 128 #1	128 stands for each character outside of ASCII, so that NextKind(128) is the same as other.

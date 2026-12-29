@@ -17,8 +17,18 @@ void main() {
     },
   });
 
-  Session session(String id, {String status = 'busy', int? context}) =>
-      Session(id: id, name: id, status: status, context: context);
+  Session session(
+    String id, {
+    String status = 'busy',
+    int? context,
+    bool wasCompacted = false,
+  }) => Session(
+    id: id,
+    name: id,
+    status: status,
+    context: context,
+    wasCompacted: wasCompacted,
+  );
 
   group('contextTokens', () {
     test('takes the last answer, with what comes from the cache', () {
@@ -65,31 +75,45 @@ void main() {
         {'sessionId': 'c', 'cwd': '/repository', 'name': 'Other'},
       ]),
       root: '/repo',
-      contextOf: (id) => id == 'a' ? 7 : null,
+      measure: (id) => id == 'a'
+          ? (context: 7, wasCompacted: true)
+          : (context: null, wasCompacted: false),
     );
     expect(
-      [for (final s in sessions) (s.id, s.name, s.status, s.context)],
-      [('a', 'One', 'idle', 7), ('b', 'b', 'unknown', null)],
+      [
+        for (final s in sessions)
+          (s.id, s.name, s.status, s.context, s.wasCompacted),
+      ],
+      [('a', 'One', 'idle', 7, true), ('b', 'b', 'unknown', null, false)],
     );
   });
 
-  test('a session is full from the limit on', () {
-    expect(session('a', context: kRenewalLimit - 1).remark, isNull);
-    expect(session('a', context: kRenewalLimit).remark, contains('full'));
-    expect(session('a').remark, isNull);
+  test('a session begins no new group once it was compacted', () {
+    expect(session('a', context: 360000).remark, isNull);
+    expect(
+      session('a', context: 90000, wasCompacted: true).remark,
+      contains('no new group'),
+    );
   });
 
-  test('tells once that a session waits, and not that it is full', () {
+  test('knows a compaction, and not a line that quotes one', () {
+    final line = jsonEncode({'type': 'system', 'subtype': 'compact_boundary'});
+    expect(isCompaction(line), isTrue);
+    expect(isCompaction(jsonEncode({'content': line})), isFalse);
+    expect(isCompaction(answer(5000)), isFalse);
+  });
+
+  test('tells once that a session waits, and not that it was compacted', () {
     final before = [
       session('a', context: 10),
       session('b', status: 'waiting'),
       session('c'),
     ];
     final now = [
-      session('a', context: kRenewalLimit),
+      session('a', wasCompacted: true),
       session('b', status: 'waiting'),
       session('c', status: 'waiting'),
-      session('d', status: 'waiting', context: kRenewalLimit),
+      session('d', status: 'waiting', wasCompacted: true),
     ];
     expect([for (final s in newlyWaiting(before, now)) s.id], ['c', 'd']);
     expect(newlyWaiting(now, before), isEmpty);
@@ -100,9 +124,9 @@ void main() {
       formatSessions([
         session('small', context: 50999),
         session('none', status: 'idle'),
-        session('big', context: 316000),
+        session('big', context: 316000, wasCompacted: true),
       ]),
-      ' 316k  busy      big is full: no new group after this one\n'
+      ' 316k  busy      big was compacted: no new group after this one\n'
       '  50k  busy      small\n'
       '    ?  idle      none',
     );
