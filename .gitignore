@@ -7,8 +7,10 @@ build/
 coverage/
 pubspec_overrides.yaml
 
-# Pinned VS Code checkout, fetched by tools/fetch_upstream.dart.
+# Pinned sources of VS Code and of what it colors with, fetched by
+# tools/fetch_upstream.dart.
 /upstream
+/upstream_packages
 
 .claude/settings.local.json
 .claude/worktrees/

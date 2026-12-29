@@ -65,6 +65,7 @@ import { projectionData } from './projectionData.js';
 import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
+import { regex, regexSyntax } from './regex.js';
 import { rgba } from './rgba.js';
 import { scrollable } from './scrollable.js';
 import { selection } from './selection.js';
@@ -190,6 +191,8 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	rangeMapping,
 	rangePriorityQueue,
 	rect,
+	regex,
+	regexSyntax,
 	rgba,
 	scrollable,
 	selection,

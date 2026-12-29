@@ -5,10 +5,10 @@
 ```
 apps/code_studio   desktop app                       (planned)
 packages/fonaco    Flutter view    packages/jonaco   Jaspr view   (planned)
-packages/donaco    pure Dart core
+packages/donaco    pure Dart core    packages/tonaco   coloring by TextMate grammars
 ```
 
-Dependencies point down only. `fonaco` and `jonaco` never depend on each other.
+Dependencies point down only. `fonaco` and `jonaco` never depend on each other, and neither do `donaco` and `tonaco`.
 
 **`donaco`** owns everything that does not need a screen: `src/vs/editor/common` and the logic of `src/vs/editor/contrib`. It imports only the SDK libraries and packages allowed in [`tools/lib/purity.dart`](tools/lib/purity.dart). `tools/check_port.dart` enforces this. Its tests run on the VM and compiled to JavaScript, because integers behave differently on the two.
 
@@ -17,6 +17,8 @@ Dependencies point down only. `fonaco` and `jonaco` never depend on each other.
 Pure Dart knows neither the process nor the browser, so `donaco` does not find out on which operating system it runs. The view package sets `operatingSystem` of `base/common/platform.dart` once, before it uses the editor. Without that `donaco` follows the conventions of Linux, and file paths are wrong on Windows. Nothing in `donaco` may keep a value that depends on it from before it is set. Agreed with the owner on 2026-12-23.
 
 For the same reason `setTimeout0` of `platform.dart` and `runWhenGlobalIdle` of `base/common/async.dart` are variables, with a plain `Timer` behind them. On the web the view package has to set `setTimeout0`, because browsers delay nested timers; see [port/notes/view.md](port/notes/view.md). Where it knows of idle time it also sets `runWhenGlobalIdle`.
+
+**`tonaco`** colors code by the TextMate grammars that VS Code has, in pure Dart too. VS Code takes this from two packages outside of `src/vs/editor`, `vscode-textmate` and `vscode-oniguruma`, so that it is no part of the ledger's share of VS Code. An app that does not color does not carry it: `donaco` only knows the interface of a tokenizer. Its regular expressions, in `lib/src/regex`, use nothing of the rest of the package. `tools/check_port.dart` enforces both. See [port/notes/coloring.md](port/notes/coloring.md).
 
 **`fonaco`** replaces the DOM code of `src/vs/editor/browser` with Flutter render objects. That part is a redesign, not a line-by-line port: upstream's behavior and measurements stay the specification.
 

@@ -56,11 +56,26 @@ const _groups = <String, List<_Step>>{
       directory: 'packages/donaco',
       command: ['dart', 'test'],
     ),
+    (
+      name: 'tonaco on the VM',
+      directory: 'packages/tonaco',
+      command: ['dart', 'test'],
+    ),
+    (
+      name: 'tables of Unicode',
+      directory: '.',
+      command: ['dart', 'run', 'tools/unicode_tables.dart', '--check'],
+    ),
   ],
   'web': [
     (
       name: 'donaco on Chrome',
       directory: 'packages/donaco',
+      command: ['dart', 'test', '--platform=chrome'],
+    ),
+    (
+      name: 'tonaco on Chrome',
+      directory: 'packages/tonaco',
       command: ['dart', 'test', '--platform=chrome'],
     ),
   ],

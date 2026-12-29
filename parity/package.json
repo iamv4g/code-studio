@@ -5,6 +5,7 @@
   "devDependencies": {
     "@vscode/diff": "0.0.2-176",
     "esbuild": "0.28.2",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vscode-oniguruma": "1.7.0"
   }
 }

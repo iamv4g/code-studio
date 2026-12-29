@@ -1,4 +1,5 @@
-/// Keeps `donaco` free of platform libraries.
+/// Keeps `donaco` and `tonaco` free of platform libraries, and the regular
+/// expressions of `tonaco` free of everything else.
 library;
 
 const _allowedSdkLibraries = {
@@ -9,7 +10,11 @@ const _allowedSdkLibraries = {
   'dart:typed_data',
 };
 
-const _allowedPackages = {'donaco', 'collection', 'meta'};
+/// The packages that each package may use.
+const _allowedPackages = {
+  'donaco': {'donaco', 'collection', 'meta'},
+  'tonaco': {'tonaco', 'meta'},
+};
 
 final _directive = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]([^;]*);''',
@@ -17,21 +22,36 @@ final _directive = RegExp(
 );
 final _conditionalUri = RegExp(r'''\bif\s*\([^)]*\)\s*['"]([^'"]+)['"]''');
 
-/// Returns the URIs [source] imports or exports that `donaco` may not use.
-List<String> findForbiddenImports(String source) => [
+/// Returns the URIs [source] imports or exports that [package] may not use.
+List<String> findForbiddenImports(String source, {String package = 'donaco'}) =>
+    [
+      for (final uri in _importsOf(source))
+        if (!_isAllowed(uri, package)) uri,
+    ];
+
+/// Returns the URIs [source] imports or exports from outside its directory.
+///
+/// For `packages/tonaco/lib/src/regex`, which knows nothing of grammars and of
+/// the editor, so that something else can use it.
+List<String> findImportsFromOutside(String source) => [
+  for (final uri in _importsOf(source))
+    if (uri.contains('/') && !uri.startsWith('package:meta/')) uri,
+];
+
+Iterable<String> _importsOf(String source) => [
   for (final match in _directive.allMatches(source))
     for (final uri in [
       match[1]!,
       ..._conditionalUri.allMatches(match[2]!).map((m) => m[1]!),
     ])
-      if (!_isAllowed(uri)) uri,
+      uri,
 ];
 
-bool _isAllowed(String uri) {
+bool _isAllowed(String uri, String package) {
   if (uri.startsWith('dart:')) return _allowedSdkLibraries.contains(uri);
   if (uri.startsWith('package:')) {
-    final package = uri.substring('package:'.length).split('/').first;
-    return _allowedPackages.contains(package);
+    final used = uri.substring('package:'.length).split('/').first;
+    return _allowedPackages[package]!.contains(used);
   }
   return true;
 }
