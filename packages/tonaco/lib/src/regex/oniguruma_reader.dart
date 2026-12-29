@@ -173,7 +173,9 @@ class _Reader(final String _text) {
       final start = _at;
       var node = _item(options);
       isString &= !isEnded && node is TextNode && _standsForItself(start);
+      Node? firstGroup;
       if (wrapsFirst && isGroup && nodes.isEmpty && _isPlainGroup(start)) {
+        firstGroup = node;
         node = _wrapped(node);
       }
       while (true) {
@@ -198,10 +200,13 @@ class _Reader(final String _text) {
           _fail('parse depth limit over');
         }
         final repeated = _repeat(node, quantifier);
-        // `{1}` is nothing, but the string goes no further.
-        isString &= identical(repeated, node);
+        // `{1}` is nothing, but the string goes no further, and a group at the
+        // start is not kept as one any more.
+        final isNothing = identical(repeated, node);
+        isString &= isNothing;
         isEnded = true;
-        node = repeated;
+        node = isNothing ? firstGroup ?? node : repeated;
+        firstGroup = null;
         // Of `(?:ab){1}*` only the `b` is repeated.
         if (_strings.contains(node)) isGroup = false;
       }
