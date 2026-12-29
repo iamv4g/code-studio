@@ -397,20 +397,27 @@ void main() {
         WholeTextInput()..replace(_read('viet\nviet|')),
         'viet',
         'viet\nviet|',
-        named: (5, 9, 'viet'),
+        named: (0, 0, ''),
         composing: OffsetRange(5, 9),
       );
       expectNamed(
         WholeTextInput()..replace(_read('viet vi|et viet')),
         'viet',
         'viet vi|et viet',
-        named: (5, 9, 'viet'),
+        named: (0, 0, ''),
         composing: OffsetRange(5, 9),
       );
       withTestCodeEditor('viet\nviet', (editor) {
         editor.position = const Position(2, 5);
-        final field = _Field(editor)..composeAgain('viet');
+        final field = _Field(editor)..type('x');
+        editor.model.undo();
+        field
+          ..update()
+          ..composeAgain('viet');
         expect(field.stopCount, 0);
+        // Nothing is typed yet.
+        expect(editor.model.canUndo, isFalse);
+        expect(editor.model.canRedo, isTrue);
         field
           ..compose('việt', 4)
           ..commit('việt')

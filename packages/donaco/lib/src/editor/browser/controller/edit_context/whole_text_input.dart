@@ -137,12 +137,15 @@ class WholeTextInput {
       for (var i = math.max(least, 0); i <= start; i++) {
         if (text.startsWith(composed, i)) {
           _composing = .ofStartAndLength(i, composed.length);
-          return _change(
-            state,
-            i,
-            i + composed.length + oldText.length - text.length,
-            composed,
-          );
+          // What is only taken up is not typed, so that redo stays.
+          return change.isMove
+              ? _change(state, 0, 0, '')
+              : _change(
+                  state,
+                  i,
+                  i + composed.length + oldText.length - text.length,
+                  composed,
+                );
         }
       }
     }
