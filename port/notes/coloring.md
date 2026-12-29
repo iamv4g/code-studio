@@ -22,6 +22,7 @@
 What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0. "No grammar" means none of the 5888 expressions in the grammars of VS Code.
 
 - **A repeat before `\R` or before a condition works.** `(?:\\.|\w)*\R` matches `ab` and a line break. The wasm finds nothing: it takes the head of the first alternative for what always stands next. `\R+` and `(?(a)a|b)+` have the same fault there.
+- **A look behind at the end of a long line sees what stands there.** In a line of 1000 bytes or more the wasm finds nothing for `(?<=a)\z` behind `a`, and `(?<!a)\z` matches there: it goes to the end at once and then takes the start of the search for the end of the text. In a shorter line it is right. No grammar has an expression that can only match at the end and looks behind there.
 - **Half of a character of two units is no character.** Only a search that starts within one sees the half. The wasm then begins at the whole.
 - **An expression that is not valid throws a `FormatException`.** `createOnigScanner` never throws, because the check was optimized away when the wasm was made. The scanner is then empty or has a wrong expression in it.
 - **A group without a match is at -1.** The wasm says 4294967295, or the length of the text if that is not all in ASCII.

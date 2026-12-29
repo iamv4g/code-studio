@@ -136,6 +136,16 @@ void main() {
     expect(_find(_scannerOf(['b', 'abc', 'a']), 'xabc', 0), [1, (1, 4)]);
   });
 
+  test('a look behind at the end, also of a long line', () {
+    for (final length in [3, 1100]) {
+      final text = 'x' * length + 'a';
+      final end = [0, (length + 1, length + 1)];
+      expect(_find(_scannerOf([r'(?<=a)\z']), text, 0), end);
+      expect(_find(_scannerOf([r'(?<=xa|b)\Z']), text, 0), end);
+      expect(_find(_scannerOf([r'(?<!a)\z']), text, 0), isNull);
+    }
+  });
+
   test('one without a match at the end of the line', () {
     expect(_find(_scannerOf(['b', r'$']), 'aa', 0), [1, (2, 2)]);
     expect(_find(_scannerOf(['b', '']), 'aa', 2), [1, (2, 2)]);

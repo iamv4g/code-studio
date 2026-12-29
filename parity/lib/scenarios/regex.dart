@@ -120,6 +120,9 @@ SearchOptions _optionsOf(int options) => SearchOptions(
 );
 
 final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
+
+/// The same with the start or the end of a group between.
+final _apartS = RegExp(r'(?<=[ßs][()?:>]+)ß|ß(?=[()?:>]+[ßs])');
 final _reference = RegExp(r'\\d');
 
 const _letters = [
@@ -131,7 +134,9 @@ const _letters = [
 ({String pattern, List<String> letters}) _expressionOf(Rng rng) {
   var pattern = _anyExpression(rng);
   final ignoresCase = pattern.contains('(?i');
-  if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
+  if (ignoresCase) {
+    pattern = pattern.replaceAll(_severalS, 'ss').replaceAll(_apartS, 'k');
+  }
   return (
     pattern: pattern,
     letters: [
@@ -351,29 +356,38 @@ class RegexScannerScenario extends Scenario {
   const RegexScannerScenario();
 
   static final _notInLongLines = RegExp(
-    r'\\K|\\g|\)[*+{]|\(\?<[=!].*(?:[*+]|,\})',
+    r'\\K|\\g|\)[*+{]|\(\?<[=!].*(?:[*+]|,\}|\\[zZ])|\\[zZ].*\(\?<[=!]',
   );
   static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
+
+  /// For each character more the ways of such an expression double, and the wasm
+  /// finds nothing when they are more than 10 million.
+  static final _repeatedRepeat = RegExp(r'[*+}].*\)[*+{]');
 
   @override
   String get name => 'regexScanner';
 
   @override
   Object? generate(Rng rng) {
-    // The wasm looks in another way for matches in a long line.
+    // The wasm looks in another way for matches in a long line. An expression
+    // that calls itself often takes more steps than either side makes, and is
+    // then out for the rest of the line only here.
     final isLong = rng.below(20) == 0;
     final patterns = <String>[];
     var letters = const <String>[];
     for (var i = 1 + rng.below(6); i > 0; i--) {
       var (:pattern, letters: all) = _expressionOf(rng);
       while (isLong && _notInLongLines.hasMatch(pattern) ||
-          _repeatedAbsent.hasMatch(pattern)) {
+          _repeatedAbsent.hasMatch(pattern) ||
+          r'\g<1>'.allMatches(pattern).length > 5) {
         (:pattern, letters: all) = _expressionOf(rng);
       }
       patterns.add(pattern);
       if (letters.isEmpty || all.length < letters.length) letters = all;
     }
-    final length = isLong ? 1000 + rng.below(100) : rng.below(24);
+    final length = isLong
+        ? 1000 + rng.below(100)
+        : rng.below(patterns.any(_repeatedRepeat.hasMatch) ? 12 : 24);
     final parts = [for (var i = length; i > 0; i--) _pick(rng, letters)];
     final text = parts.join();
     final searches = <Map<String, Object?>>[];
