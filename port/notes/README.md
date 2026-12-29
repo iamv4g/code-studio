@@ -12,6 +12,7 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [diff.md](diff.md): `common/diff` and `src/vs/base/common/diff`, the comparison of two texts.
 - [tokens.md](tokens.md): `common/tokens` and `encodedTokenAttributes.ts`.
 - [languages.md](languages.md): `common/languages`.
+- [coloring.md](coloring.md): `tonaco`, coloring by TextMate grammars, and its regular expressions.
 - [platform.md](platform.md): `src/vs/platform` and `nls.ts`.
 - [speed.md](speed.md): measurements against upstream, and what the platforms make slow.
 - [view.md](view.md): what `fonaco` takes from `src/vs/editor/browser`, and in which order.

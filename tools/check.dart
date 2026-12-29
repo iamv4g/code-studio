@@ -61,6 +61,11 @@ const _groups = <String, List<_Step>>{
       directory: 'packages/tonaco',
       command: ['dart', 'test'],
     ),
+    (
+      name: 'tables of Unicode',
+      directory: '.',
+      command: ['dart', 'run', 'tools/unicode_tables.dart', '--check'],
+    ),
   ],
   'web': [
     (

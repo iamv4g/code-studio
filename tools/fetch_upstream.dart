@@ -16,6 +16,26 @@ Future<void> main() async {
   for (final MapEntry(key: name, value: pin) in packages.entries) {
     await _fetch(pin! as _Pin, into: 'upstream_packages/$name', name: name);
   }
+
+  // The comparison has to run what the release of VS Code has.
+  final [wanted, compared] = [
+    for (final path in ['upstream/package.json', 'parity/package.json'])
+      _versionsOf(path)['vscode-oniguruma'],
+  ];
+  if (wanted != compared) {
+    stderr.writeln(
+      'VS Code has vscode-oniguruma $wanted, parity/package.json $compared.',
+    );
+    exit(1);
+  }
+}
+
+Map<String, Object?> _versionsOf(String path) {
+  final package = jsonDecode(File(path).readAsStringSync()) as _Pin;
+  return {
+    for (final kind in ['dependencies', 'devDependencies'])
+      ...?package[kind] as Map<String, Object?>?,
+  };
 }
 
 Future<void> _fetch(
