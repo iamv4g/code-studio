@@ -292,6 +292,16 @@ void main() {
     expect(machine.search(programOf(r'b\b'), 0), MatchResult.matched);
   });
 
+  test('any number of groups', () {
+    // With 30, as many as there is room for at first.
+    for (var count = 28; count <= 32; count++) {
+      expect(find('(a)' * count, 'a' * count), [
+        (0, count),
+        for (var i = 0; i < count; i++) (i, i + 1),
+      ]);
+    }
+  });
+
   test('many choices, without the stack of Dart', () {
     final text = '${'ab' * 100000}c';
     expect(find('(?:a|b)*c', text), [(0, 200001)]);
