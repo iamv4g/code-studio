@@ -166,6 +166,7 @@ void main() {
       (r'[a-z\-+*%]', '(', false),
       (r'[a-zA-B\-+*]', '(', true),
       ('[a-yé]', '-', false),
+      ('[a-zé]', '-', true),
     ]) {
       expect(_isPossible(pattern, text), isPossible, reason: '$pattern, $text');
     }

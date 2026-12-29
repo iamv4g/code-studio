@@ -230,6 +230,11 @@ void main() {
     expect(_find(_scannerOf([r'(?<=\n)a', '^c']), 'bac', 0), isNull);
   });
 
+  test('the start and the end of a word are not within it', () {
+    expect(_find(_scannerOf([r'\bb']), 'a -b', 0), [0, (3, 4)]);
+    expect(_find(_scannerOf([r'\b-']), 'a b-', 1), [0, (3, 4)]);
+  });
+
   test('a pair is not divided, but where the search begins', () {
     expect(_find(_scannerOf(['[^a]']), 'a😀b', 0), [0, (1, 3)]);
     expect(_find(_scannerOf(['[^a]']), 'a😀b', 2), [0, (2, 3)]);
