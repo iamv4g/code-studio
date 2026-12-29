@@ -308,10 +308,7 @@ class GlyphAtlas._(
     for (final sheet in joined) {
       keys.addAll(sheet.keys);
     }
-    if (!_makeRoom(
-      keys.length * room.width * room.height * 4,
-      except: joined,
-    )) {
+    if (!_makeRoom(_byteCountOf(_sizeOf(keys.length, room)), except: joined)) {
       return false;
     }
     final sheet = await _makeSheet(keys, room);
@@ -385,6 +382,12 @@ class GlyphAtlas._(
     }
   }
 
+  static (int width, int height) _sizeOf(int count, _Room room) => (
+    math.min(count, _columns) * room.width,
+    (count / _columns).ceil() * room.height,
+  );
+  static int _byteCountOf((int, int) size) => size.$1 * size.$2 * 4;
+
   Future<_Sheet> _makeSheet(List<_Key> keys, _Room room) async {
     sheetsMade++;
     final recorder = PictureRecorder();
@@ -417,8 +420,7 @@ class GlyphAtlas._(
         )
         ..restore();
     }
-    final width = math.min(keys.length, _columns) * room.width;
-    final height = (keys.length / _columns).ceil() * room.height;
+    final (width, height) = _sizeOf(keys.length, room);
     final picture = recorder.endRecording();
     try {
       // Not `toImageSync`, which does not tell when there is no image.
@@ -429,7 +431,7 @@ class GlyphAtlas._(
         baselines,
         image,
         room: room,
-        byteCount: width * height * 4,
+        byteCount: _byteCountOf((width, height)),
         cutOff: {
           for (var i = 0; i < keys.length; i++)
             if (_hasInkAtEdge(pixels, width, i, room)) i,
