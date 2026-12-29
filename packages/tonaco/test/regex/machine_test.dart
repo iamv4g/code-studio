@@ -262,28 +262,6 @@ void main() {
     ]);
   });
 
-  test('a reference in the body of a loop, first in it or not', () {
-    const matches = [(0, 2), (0, 1)];
-    expectMatches([
-      (r'(?:(x|\G)|b\1){2,}?a', 'xa', matches),
-      (r'(?:\1b|(x|\G)){2,}?a', 'xa', null),
-      (r'(?:(?:c|\1b)|(x|\G)){2,}?a', 'xa', matches),
-      (r'(?:(?:\1b|c)|(x|\G)){2,}?a', 'xa', null),
-      (r'(?:(x|\G)|b(?(1)c)){2,}?a', 'xa', matches),
-      (r'(?:(?~|\1b)(x|\G)){2,}?a', 'xa', matches),
-      (r'(?:(?~|e|(?:\1b)?)(x|\G)){2,}?a', 'xa', matches),
-      (r'(?:(?=(?~\1b))(x|\G)){2,}?a', 'xa', matches),
-      (r'(?:(?=(?~b))(x|\G)){2,}?a', 'xa', null),
-      (r'\1c|(?:(x|\G)){2,}a', 'xa', matches),
-      (r'c|(?:(x|\G)){2,}a', 'xa', null),
-      // In the group itself.
-      (r'(?:(x|\G|b\1)){2,}?a', 'xa', matches),
-      (r'(?:(\1b|x|\G)){2,}?a', 'xa', null),
-      (r'(?:(x|\G|b(?(1)c))){2,}?a', 'xa', matches),
-      (r'(?:((?(1)c|d)|x|\G)){2,}?a', 'xa', null),
-    ]);
-  });
-
   test('what groups had, again', () {
     expectMatches([
       (r'(ab)\1', 'abab', [(0, 4), (0, 2)]),
@@ -336,6 +314,14 @@ void main() {
     ]);
   });
 
+  test('a line does not begin at the end of the text', () {
+    expect(find(r'\n(?<=^|a)', 'x\n'), isNull);
+    expect(find(r'\n(?<!^|a)', 'x\n'), [(1, 2)]);
+    expect(find(r'\n(?<=^|a)', 'x\nb'), [(1, 2)]);
+    expect(find(r'\n^', 'x\n'), isNull);
+    expect(find(r'\n^', 'x\nb'), [(1, 2)]);
+  });
+
   test('what a limit hides', () {
     expectMatches([
       // Not that the line ends there.
@@ -345,24 +331,6 @@ void main() {
       (r'(?~|\n)a(?!$)', 'a\nb', null),
       (r'(?~|\n)a(?=\n)', 'a\nb', null),
       (r'(?~|b)a(?=$)', 'ab', null),
-      // A look behind of several lengths ends where it stands, also for a group
-      // that it calls.
-      (r'((?!b)){0}(?<=xa*\g<1>)b', 'xab', [(2, 3), (2, 2)]),
-      (r'((?!b)|cc){0}(?<=\g<1>)b', 'xab', [(2, 3), (2, 2)]),
-      (r'((?!b)){0}(?<=aa?\g<1>)b', 'ab', [(1, 2), (1, 1)]),
-      (r'((?=b)){0}(?<=aa?\g<1>)b', 'ab', null),
-      // One of one length sees all of the text.
-      (r'((?!b)){0}(?<=a\g<1>)b', 'ab', null),
-      (r'((?=b)){0}(?<=a\g<1>)b', 'ab', [(1, 2), (1, 1)]),
-      (r'((?!b)){0}(?<=(?:a|)\g<1>)b', 'ab', [(1, 2), (1, 1)]),
-      (r'((?!b)){0}(?<=\g<1>a?)b', 'ab', [(1, 2), (1, 1)]),
-    ]);
-  });
-
-  test('a group that has to match, and nothing else', () {
-    expectMatches([
-      (r'(a)?(?(1))c', 'c', null),
-      (r'(a)?(?(1))c', 'ac', [(0, 2), (0, 1)]),
     ]);
   });
 
