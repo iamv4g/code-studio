@@ -5,8 +5,11 @@ typedef _Json = Map<String, Object?>;
 typedef _Place = (_Json rule, int grammar, _Json? hidden);
 
 /// Changes the blocks in the grammars of [input] that have only missing patterns
-/// and are reached from their own captures, and nothing else. They lose these
-/// patterns.
+/// and are reached from their own captures. They lose these patterns.
+///
+/// A rule can stand in places with other hidden names. Upstream makes it once, for
+/// the place that it comes to first. Here it counts if it is of this kind in one of
+/// them, so that a few blocks change that are not of it where upstream makes them.
 ///
 /// Upstream keeps such a block or leaves it out by which rule it comes to first,
 /// and the port always leaves it out, see `port/notes/coloring.md`.
@@ -112,12 +115,14 @@ class _Graph(
   /// The rules of the captures, which are those with patterns.
   List<_Place> _capturesOf(_Place place) {
     final (rule, grammar, hidden) = place;
-    final keys = rule.containsKey('begin')
-        ? [
+    // As in upstream an empty `match` or `while` is none, but an empty `begin` is
+    // one.
+    final keys = !rule.containsKey('begin')
+        ? [if (rule['match'] != '') 'captures']
+        : [
             'beginCaptures',
-            if (rule.containsKey('while')) 'whileCaptures' else 'endCaptures',
-          ]
-        : const ['captures'];
+            (rule['while'] ?? '') == '' ? 'endCaptures' : 'whileCaptures',
+          ];
     return [
       for (final key in keys)
         for (final capture
