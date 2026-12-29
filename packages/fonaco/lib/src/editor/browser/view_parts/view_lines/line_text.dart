@@ -822,7 +822,9 @@ class LineText._(
         }
       }
       final place = origin.translate(_start + piece.left, 0);
-      if (atlas != null) {
+      // In a draft what is ready comes as it will stay: to draw all of a page for the
+      // first time in one picture takes as long as two.
+      if (atlas != null && !(GlyphAtlas.isDraft && piece._picture != null)) {
         if (piece.gridWith(this) case final grid? when atlas.add(grid, place)) {
           if (!GlyphAtlas.isDraft) {
             // Most likely not needed again.
