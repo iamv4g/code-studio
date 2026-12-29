@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dextmate/src/grammar/grammar.dart';
 import 'package:dextmate/src/grammar/line_state.dart';
+import 'package:dextmate/src/grammar/state_difference.dart';
 import 'package:dextmate/src/plist.dart';
 import 'package:dextmate/src/raw_grammar.dart';
 import 'package:test/test.dart';
@@ -197,6 +198,11 @@ void _run(_Json test, Map<String, RawGrammar> grammars) {
       ],
       reason: 'Tokenizing line $line',
     );
-    state = result.state;
+    if (state == null) {
+      state = result.state;
+    } else {
+      state = StateDifference.between(state, result.state).applyTo(state);
+      expect(state.equals(result.state), isTrue);
+    }
   }
 }

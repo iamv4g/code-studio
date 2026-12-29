@@ -5,7 +5,9 @@ import { Registry, type StateStack } from '../../upstream_packages/vscode-textma
 const require = createRequire(import.meta.url);
 const { loadWASM, createOnigScanner, createOnigString } = require('vscode-oniguruma');
 const wasm = readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm'));
-const loaded = loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
+export const loaded = loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
+
+export const onigLib = { createOnigScanner, createOnigString };
 
 interface Input { grammars: { scopeName: string }[]; injected: string[]; lines: string[] }
 
@@ -21,7 +23,7 @@ function namesOf(state: any): string {
 export async function textmateLines({ grammars, injected, lines }: Input): Promise<unknown> {
 	await loaded;
 	const registry = new Registry({
-		onigLib: Promise.resolve({ createOnigScanner, createOnigString }),
+		onigLib: Promise.resolve(onigLib),
 		loadGrammar: async () => undefined,
 	});
 	try {

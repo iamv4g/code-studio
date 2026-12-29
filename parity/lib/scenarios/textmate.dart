@@ -62,7 +62,7 @@ class TextmateLinesScenario extends Scenario {
       'injected': injected as List<Object?>,
       'lines': lines as List<Object?>,
     } = input! as _Json;
-    final repository = _Repository([
+    final repository = TextmateRepository([
       for (final grammar in grammars.cast<_Json>()) RawGrammar(grammar),
     ], injected.cast());
     final grammar = Grammar(repository.grammars.first, repository);
@@ -83,8 +83,11 @@ class TextmateLinesScenario extends Scenario {
   }
 }
 
-class _Repository(final List<RawGrammar> grammars, final List<String> _injected)
-    implements IGrammarRepository {
+/// The [grammars] of a scenario, of which the first one takes in others.
+class TextmateRepository(
+  final List<RawGrammar> grammars,
+  final List<String> _injected,
+) implements IGrammarRepository {
   @override
   bool has(String scopeName) => lookup(scopeName) != null;
 

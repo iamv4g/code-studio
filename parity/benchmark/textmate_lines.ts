@@ -300,7 +300,21 @@ const { loadWASM, createOnigScanner, createOnigString } = require('vscode-onigur
 const wasm = readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm'));
 await loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 const onigLib = { createOnigScanner, createOnigString };
-const registry = new SyncRegistry(Theme.createFromRawTheme(undefined), Promise.resolve(onigLib));
+/** The same as in `textmate_lines.dart`. */
+const newTheme = () => Theme.createFromRawTheme({ settings: JSON.parse(`[
+ {"settings": {"foreground": "#111111", "background": "#EEEEEE"}},
+ {"scope": "comment, punctuation.definition.comment", "settings": {"foreground": "#222222", "fontStyle": "italic"}},
+ {"scope": ["keyword", "storage"], "settings": {"foreground": "#333333"}},
+ {"scope": "storage.type", "settings": {"foreground": "#444444"}},
+ {"scope": "entity.name.function", "settings": {"foreground": "#555555"}},
+ {"scope": "entity.name.type, entity.other.inherited-class", "settings": {"foreground": "#666666"}},
+ {"scope": "string", "settings": {"foreground": "#777777"}},
+ {"scope": "constant.numeric", "settings": {"foreground": "#888888"}},
+ {"scope": "string constant.character.escape", "settings": {"foreground": "#999999"}},
+ {"scope": "meta.class meta.method keyword.control", "settings": {"fontStyle": "bold"}},
+ {"scope": "meta.block variable", "settings": {"foreground": "#AAAAAA"}}
+]`) });
+const registry = new SyncRegistry(newTheme(), Promise.resolve(onigLib));
 
 const newGrammar = () => createGrammar('source.example', JSON.parse(grammarText), 0, null, null, null, registry, onigLib);
 
@@ -327,6 +341,14 @@ for (const line of lines) {
 let sum = 0;
 for (let i = 0; i < text.length; i++) { sum = (sum * 31 + text.charCodeAt(i)) % 1000003; }
 check('scopes', sum);
+let numbers = 0;
+state = null;
+for (const line of lines) {
+	const result = grammar.tokenizeLine2(line, state);
+	state = result.ruleStack;
+	for (const number of result.tokens) { numbers = (numbers * 31 + number) % 1000003; }
+}
+check('numbers', numbers);
 
 measure('lines: the names of the scopes of one', lines.length, () => {
 	let state: StateStackImpl | null = null;
@@ -348,5 +370,10 @@ measure('new: a grammar with all lines', 1, () => {
 	const grammar = newGrammar();
 	sum += tokens(grammar, lines) & 1;
 	grammar.dispose();
+});
+// Upstream has to go over the lines again.
+measure('theme: another one for a line', lines.length, () => {
+	registry.setTheme(newTheme());
+	sum += tokens(grammar, lines) & 1;
 });
 keep(sum);

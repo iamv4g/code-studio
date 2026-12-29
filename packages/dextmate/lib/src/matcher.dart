@@ -7,13 +7,23 @@ import 'utils.dart';
 /// enough.
 class ScopeSelector._(
   final SelectorPriority priority,
+  final _Matcher _matches,
 
-  /// Whether it means a place with these scopes, from the outermost on.
-  final bool Function(List<String> scopes) matches,
+  /// The names of the selector. Those that have to be within each other are one
+  /// list, from the outermost on.
+  final List<List<String>> sequences,
 ) {
   /// Commas outside of parentheses stand between selectors with a priority of
   /// their own.
   static List<ScopeSelector> parseAll(String text) => _Parser(text).selectors();
+
+  /// Whether it means a place with these [scopes], from the outermost on.
+  bool matches(List<String> scopes) =>
+      matchesWhere((names) => _areWithin(scopes, names));
+
+  /// The same for one who knows which of the [sequences] are there.
+  bool matchesWhere(bool Function(List<String> names) isThere) =>
+      _matches(isThere);
 }
 
 /// Which of several matches at the same place wins.
@@ -26,13 +36,14 @@ enum SelectorPriority {
   low,
 }
 
-typedef _Matcher = bool Function(List<String> scopes);
+typedef _Matcher = bool Function(bool Function(List<String> names) isThere);
 
 class _Parser(String text) {
   final List<String> _tokens = [
     for (final match in _token.allMatches(text)) match[0]!,
   ];
   int _next = 0;
+  List<List<String>> _sequences = [];
 
   static final _token = RegExp(r'[LR]:|[\w.:][\w.:\-]*|[,|\-()]');
 
@@ -47,7 +58,8 @@ class _Parser(String text) {
   List<ScopeSelector> selectors() {
     final result = <ScopeSelector>[];
     while (_current != null) {
-      result.add(._(_priority(), _conjunction()));
+      _sequences = [];
+      result.add(._(_priority(), _conjunction(), _sequences));
       if (!_take(',')) break;
     }
     return result;
@@ -70,13 +82,13 @@ class _Parser(String text) {
     for (var part = _operand(); part != null; part = _operand()) {
       parts.add(part);
     }
-    return (scopes) => parts.every((matches) => matches(scopes));
+    return (isThere) => parts.every((matches) => matches(isThere));
   }
 
   _Matcher? _operand() {
     if (_take('-')) {
       final excluded = _operand();
-      return (scopes) => excluded != null && !excluded(scopes);
+      return (isThere) => excluded != null && !excluded(isThere);
     }
     if (_take('(')) {
       final alternatives = [_conjunction()];
@@ -84,12 +96,14 @@ class _Parser(String text) {
         alternatives.add(_conjunction());
       }
       _take(')');
-      return (scopes) => alternatives.any((matches) => matches(scopes));
+      return (isThere) => alternatives.any((matches) => matches(isThere));
     }
     final names = [
       for (; _current != null && !_signs.contains(_current); _next++) _current!,
     ];
-    return names.isEmpty ? null : (scopes) => _areWithin(scopes, names);
+    if (names.isEmpty) return null;
+    _sequences.add(names);
+    return (isThere) => isThere(names);
   }
 
   static const _signs = {',', '|', '-', '(', ')'};

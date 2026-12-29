@@ -104,7 +104,7 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 
 ## The scopes of a line
 
-`Grammar.tokenizeLine` gives the tokens with their scopes and the state for the next line, as `tokenizeLine` of upstream does. What a theme and a language make of the scopes follows with the themes.
+`Grammar.tokenizeLine` gives the tokens with their scopes and the state for the next line, as `tokenizeLine` of upstream does. What a theme and a language make of the scopes is in [The numbers of a token](#the-numbers-of-a-token).
 
 - **A line that has used up its steps** keeps the tokens found so far. The last of them goes on to the end of the line, and the next line begins with the state that this one began with. VS Code does the same after its 500 ms. Only the first line of a file is an exception, which is the first one there again: here the second one is not, so that `\A` does not match in it.
 - **A part of a match that is gone over by itself** ends the line for a while instead of being copied, and has the steps of the line. Upstream makes a new text of all before its end, and has no limit of time there. Each such part costs 100 steps, because parts within each other can double at each depth.
@@ -117,7 +117,7 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 
 ### How it is checked
 
-- The 95 tests of `tokenization.test.ts` run with the grammars of upstream. After each line upstream also takes the state apart and puts it together again with `diffStateStacks.ts`. That step is missing until this file is ported.
+- The 95 tests of `tokenization.test.ts` run with the grammars of upstream. After each line the state is taken apart and put together again with `StateDifference`, as upstream does with `diffStateStacks.ts`.
 - The scenario `textmateLines` makes grammars at random, up to three that include each other and two that are injected, and compares the scopes of a few lines, and whether a line ends as it began.
 - 51 real files in 26 languages, 112392 lines, have the same scopes as with vscode-textmate. They are not in this repository, so that this was done by hand.
 
@@ -148,4 +148,21 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 
 ### How it is checked
 
-The tests of `themes.test.ts` but for those that color whole files, and the scenario `textmateTheme`, which compares random themes, color maps and scopes, and the numbers for a token. One helper of upstream compares only the color maps of two themes, because it takes the rest of what it expects from the theme that it tests. The ported test compares all.
+The tests of `themes.test.ts`, 72 of which color a whole file with 14 themes, and the scenario `textmateTheme`, which compares random themes, color maps and scopes, and the numbers for a token. One helper of upstream compares only the color maps of two themes, because it takes the rest of what it expects from the theme that it tests. The ported test compares all.
+
+## The numbers of a token
+
+`TokenEncoder.encode` makes the numbers that an editor takes from the scopes of a line, and its fonts. In upstream this is `tokenizeLine2`.
+
+- **The theme and the language stand outside of the grammar.** A `TokenEncoder` has both, and the `Grammar`, the registry and the states know nothing of them. In upstream they are in all three, so that after another theme each line has to be gone over again from the first one on, and a grammar has only the language with which it was loaded first. Here the scopes of a line give the new colors at once, and several languages can share a grammar.
+- **What a scope looks like is worked out once** and kept in it, for the encoder that came last. Scopes are shared, see above, so that a token mostly costs only a look into its scope. With two encoders in turn it is worked out each time. What a name says is kept in the encoder, for 5000 names at most.
+- **What rules and selectors want around a scope is not looked for again in each one.** A scope knows how much of each list of names is there, and that is as much as in the one around it, or one more. So it does not matter how many scopes are within each other. Only a rule with a `>` has to look, at 1000 scopes at most. Upstream goes over all of them for each token, so that a rule such as `x b > a` counts there however far out the `x` is. Here it does not count when more than 1000 scopes are between.
+- **Fonts go no further than the line,** and no two of them have the same place. In upstream the last one can have the end of the line, and where a grammar goes back within a line the font does, too.
+- **`StateDifference` keeps the rules** of the states and no numbers for them, so that it cannot be sent to another isolate. States of two grammars have no difference and throw, where upstream gives one that cannot be used.
+- **Letters written from right to left** keep tokens apart that look the same, as in upstream. The test for them is that of `donaco`, copied because this package cannot use that one.
+
+### How it is checked
+
+The files of `themes.test.ts`, and the scenario `textmateColors`. It takes the grammars and lines of `textmateLines` with other names, and adds themes, languages, types of tokens and selectors for brackets.
+
+The 51 real files in 26 languages, with the grammars, the settings of the languages and all 19 themes of VS Code 1.151, have the same numbers as with upstream in each of their 112392 lines. They are not in this repository, so that this was done by hand.

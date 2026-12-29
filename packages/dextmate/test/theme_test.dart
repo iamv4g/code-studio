@@ -190,6 +190,21 @@ void main() {
     expect(theme.colorMap[style.foreground], '#000002');
   });
 
+  test('a rule with a > looks at 1000 scopes and no more', () {
+    final theme = _theme({
+      'x > a': {'foreground': '#000001'},
+      'x b > a': {'foreground': '#000002'},
+    });
+    String? colorOf(int others) {
+      final names = 'x ${'p ' * others}b a';
+      return theme.colorMap[theme.match(_scope(names)).foreground];
+    }
+
+    expect(colorOf(0), '#000002');
+    expect(colorOf(1000), '#000002');
+    expect(colorOf(1001), isNull);
+  });
+
   test('rules that are in no real order are sorted as in VS Code', () {
     // The third one is less exact than the first and the last, whose names are
     // longer, and as exact as the second one.

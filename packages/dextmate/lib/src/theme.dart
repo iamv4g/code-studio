@@ -143,6 +143,9 @@ class TokenTheme._(
 
   /// The rules, by the parts of their scopes.
   @visibleForTesting final ThemeNode root,
+
+  /// All that rules want around their scopes, as in [ThemeRule].
+  final List<List<String>> parentScopes,
 ) {
   /// The colors get the numbers that they have in [colorMap]. Then it throws an
   /// [ArgumentError] for one that is not there. Without it they are counted
@@ -190,7 +193,9 @@ class TokenTheme._(
         ),
       );
     }
-    return TokenTheme._(colors, defaults, root);
+    return TokenTheme._(colors, defaults, root, [
+      for (final rule in sorted) ?rule.parentScopes,
+    ]);
   }
 
   /// The colors in large letters, each at its number. There is none at 0.
@@ -272,16 +277,24 @@ class const NodeRule(
 
   static const _child = '>';
 
+  /// Whether something in it must be right within the next one.
+  bool get hasChild => parentScopes.contains(_child);
+
+  /// How far out it looks for the [parentScopes]. There can be any number of
+  /// scopes within each other, and each new one asks for those around it.
+  static const _mostScopes = 1000;
+
   /// Whether the [parentScopes] are there from [scope] outward.
   bool isWithin(Scope? scope) {
     var isNext = false;
+    var left = _mostScopes;
     for (final name in parentScopes) {
       if (name == _child && !isNext) {
         isNext = true;
         continue;
       }
       while (scope != null && !isKindOf(scope.name, name)) {
-        if (isNext) return false;
+        if (isNext || left-- == 0) return false;
         scope = scope.parent;
       }
       if (scope == null) return false;

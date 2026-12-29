@@ -1,6 +1,13 @@
 // Upstream: upstream_packages/vscode-textmate/src/tests/grammar.test.ts
 import 'package:dextmate/src/encoded_token_attributes.dart';
+import 'package:dextmate/src/grammar/grammar.dart';
+import 'package:dextmate/src/grammar/scope_attributes.dart';
+import 'package:dextmate/src/grammar/token_encoder.dart';
+import 'package:dextmate/src/raw_grammar.dart';
+import 'package:dextmate/src/theme.dart';
 import 'package:test/test.dart';
+
+import '../grammar_repository.dart';
 
 void _expectAttributes(
   EncodedTokenAttributes actual,
@@ -303,5 +310,79 @@ void main() {
       maxForeground,
       maxBackground,
     );
+  });
+
+  // Upstream skips "Shadowed rules are resolved correctly" here, see "Which rule a
+  // name means" in port/notes/coloring.md.
+
+  List<FontRange> fontsOf(
+    String line, {
+    required Map<String, Object?> setting,
+    required Map<String, Object?> grammar,
+  }) {
+    final raw = RawGrammar(grammar);
+    final encoder = TokenEncoder(
+      TokenTheme.parse(
+        RawTheme({
+          'settings': [setting],
+        }),
+      ),
+      const GrammarConfiguration(),
+    );
+    final result = Grammar(
+      raw,
+      GrammarRepository([raw]),
+    ).tokenizeLine(line, null);
+    return encoder.encode(result).fonts;
+  }
+
+  test('Fonts are correctly set', () {
+    final fonts = fontsOf(
+      'bar hello',
+      setting: {
+        'scope': 'bar.test',
+        'settings': {
+          'fontFamily': 'monospace',
+          'fontSize': 1.2,
+          'lineHeight': 3,
+        },
+      },
+      grammar: {
+        'scopeName': 'source.test',
+        'patterns': [
+          {'match': r'\bbar\b', 'name': 'bar.test'},
+        ],
+      },
+    );
+    expect(fonts, [
+      (start: 0, end: 3, font: const FontAttributes('monospace', 1.2, 3)),
+    ]);
+  });
+
+  test('Fonts are correctly set 2', () {
+    final fonts = fontsOf(
+      'function g() {}',
+      setting: {
+        'scope': 'entity.name.function.ts',
+        'settings': {
+          'fontFamily': 'Times New Roman',
+          'fontSize': 1.3,
+          'lineHeight': 3,
+        },
+      },
+      grammar: {
+        'scopeName': 'source.ts',
+        'patterns': [
+          {'match': 'g', 'name': 'entity.name.function.ts'},
+        ],
+      },
+    );
+    expect(fonts, [
+      (
+        start: 9,
+        end: 10,
+        font: const FontAttributes('Times New Roman', 1.3, 3),
+      ),
+    ]);
   });
 }
