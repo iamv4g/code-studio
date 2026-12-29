@@ -702,8 +702,9 @@ function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
 // picture before, and what it paints for one covers the corner of another selection that
 // begins there. The port only looks at what is selected, see port/notes/view.md.
 //
-// Where a selection begins at the end of a row nothing in it is selected, but VS Code fills
-// the angle there towards the next row. The port paints nothing, and so does the page.
+// Where the piece of a selection has no width, as in a row at whose end it begins, VS Code
+// still fills the angles towards the row beside it. The port paints nothing, and so does
+// the page.
 interface CornerRange { width: number; startStyle?: object; endStyle?: object }
 interface Corners { _enrichVisibleRangesWithStyle(viewport: unknown, lines: { ranges: CornerRange[] }[], previousFrame: unknown): void }
 const selections = SelectionsOverlay.prototype as unknown as Corners;
