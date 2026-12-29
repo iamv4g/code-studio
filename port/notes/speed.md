@@ -47,6 +47,8 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 - **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 23 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". A grammar stored with its programs would need none of it.
+- **A new grammar with its first line, on the web:** 1.25 times as long, 0.15 ms more, for the same reason. With 23 lines it is 0.89 times. See "The scopes of a line by a grammar".
+- **To load a grammar, for some languages:** up to 3.1 ms more. The first lines have their scopes sooner all the same, see there.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 - **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
@@ -1546,3 +1548,26 @@ Before, each key made the expression that finds the brackets of the language aga
 | A line of 78300 characters, for each, ns | 13.5 | 7.7 | 7.7 | 0.57 | 0.57 |
 | Making the scanner and one line, µs | 337 | 388 | 702 | 1.15 | 2.08 |
 | Making the scanner and all lines, µs | 763 | 637 | 1085 | 0.84 | 1.42 |
+
+### The scopes of a line by a grammar
+
+`textmate_lines`, a small grammar for a language like JavaScript and the same 23 lines of code, on 2026-12-29. Upstream is vscode-textmate with the wasm. It works out the numbers for the colors with the tokens, which the port does not do yet.
+
+| | Upstream, Node | Port, AOT | Port, web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| The tokens of a line, µs | 16.5 | 2.66 | 3.65 | 0.16 | 0.22 |
+| The names of all scopes of a line, µs | 17.0 | 5.46 | 7.47 | 0.32 | 0.44 |
+| A new grammar with its first line, µs | 596 | 405 | 745 | 0.68 | 1.25 |
+| A new grammar with all lines, µs | 1642 | 880 | 1467 | 0.54 | 0.89 |
+
+51 real files in 26 languages, 4.1 MB, with the grammars of VS Code 1.151, ahead of time. They are not in this repository. The sums are of the medians of 3 runs, in turns with upstream in Node. The ratios are of single files.
+
+| | Upstream, Node | Port, AOT | Ratio | Least | Most |
+|---|---:|---:|---:|---:|---:|
+| Loading the grammars, ms | 126 | 116 | 0.92 | 0.20 | 1.89 |
+| From nothing to the first 60 lines, ms | 1444 | 504 | 0.35 | 0.22 | 0.89 |
+| All lines, the first time, ms | 7026 | 1125 | 0.16 | 0.03 | 0.75 |
+| All lines again, ms | 3808 | 450 | 0.12 | 0.02 | 0.43 |
+
+- In 17 files the loading alone takes longer, by 3.1 ms at most: the grammar of the file is searched and then parsed as well, and Dart parses JSON slower than V8. The first 60 lines, which a user waits for, are sooner there in each file.
+- What an expression needs in a line was worked out with a new set for each character. With shared ones the first lines of CSS, SCSS and HTML came 10 to 15 ms sooner.

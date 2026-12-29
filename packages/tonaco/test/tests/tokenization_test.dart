@@ -4,10 +4,10 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:tonaco/src/grammar/grammar.dart';
 import 'package:tonaco/src/grammar/line_state.dart';
+import 'package:tonaco/src/plist.dart';
 import 'package:tonaco/src/raw_grammar.dart';
 
 import '../grammar_repository.dart';
-import '../read_plist.dart';
 import '../read_upstream.dart'
     if (dart.library.js_interop) '../read_upstream_web.dart';
 
@@ -141,7 +141,8 @@ void _suite(String directory, String file, List<String> names) {
       final contents = await readUpstream(paths.toList());
       for (final MapEntry(:key, :value) in contents.entries) {
         grammars[key.substring(path.length + 1)] = RawGrammar(
-          key.endsWith('.json') ? jsonDecode(value) as _Json : readPlist(value),
+          (key.endsWith('.json') ? jsonDecode(value) : readPropertyList(value))!
+              as _Json,
         );
       }
     });

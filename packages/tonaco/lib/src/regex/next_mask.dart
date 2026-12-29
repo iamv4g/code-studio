@@ -44,6 +44,15 @@ class NextMask._(final Uint32List _bits) {
     return result;
   }
 
+  /// That of one [codePoint]. All who ask for it get the same one, so that nobody
+  /// may add something to it.
+  factory ofOne(int codePoint) => _ofKind[NextKind.of(codePoint).value];
+
+  static final _ofKind = List.generate(
+    NextKind.count,
+    (kind) => NextMask.none()..add(NextKind(kind)),
+  );
+
   static const _words = 5;
 
   void add(NextKind kind) => _bits[kind.value >> 5] |= 1 << (kind.value & 31);
@@ -153,9 +162,7 @@ class NextFinder({
         var taken = _none;
         for (final codePoint in codePoints) {
           final next = _ofOne(
-            ignoreCase
-                ? ignoringCase(codePoint)
-                : NextMask.of(CharSet.single(codePoint)),
+            ignoreCase ? ignoringCase(codePoint) : NextMask.ofOne(codePoint),
           );
           taken |= next.taken;
           if (next.passed.isEmpty) return NextOf(taken, _none);
@@ -240,10 +247,22 @@ class NextFinder({
   }
 
   /// With what a text can begin that is equal to [codePoint] without the case.
-  static NextMask ignoringCase(int codePoint) {
+  /// Nobody may add something to it, see [NextMask.ofOne].
+  static NextMask ignoringCase(int codePoint) =>
+      codePoint < _ignoringCase.length
+      ? _ignoringCase[codePoint]
+      : _findIgnoringCase(codePoint);
+
+  /// Those of ASCII.
+  static final _ignoringCase = List.generate(
+    NextKind.other.value,
+    _findIgnoringCase,
+  );
+
+  static NextMask _findIgnoringCase(int codePoint) {
     final several = CaseFolding.foldToSeveral(codePoint);
     if (several != null) {
-      return ignoringCase(several.runes.first)..add(.other);
+      return _findIgnoringCase(several.runes.first)..add(.other);
     }
     final result = NextMask.of(CaseFolding.equalTo(codePoint));
     if (CaseFolding.startsSeveral.contains(CaseFolding.fold(codePoint))) {

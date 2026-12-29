@@ -741,3 +741,5 @@ packages/tonaco/lib/src/grammar/tokenize_string.dart	_stepsOfName: 2 => 3 #1	A c
 packages/tonaco/lib/src/grammar/tokenize_string.dart	_stepsOfEnd: 50 => 51 #1	A cost that is estimated. That there is one is tested.
 packages/tonaco/lib/src/grammar/tokenize_string.dart	_nameOf: 2 => 3 #1	A cost that is estimated. That there is one is tested.
 packages/tonaco/lib/src/regex/machine.dart	_matchAgain: 0 => 1 #1	A group with something in it and the same once more are at least two units, so that the end is never at 1.
+packages/tonaco/lib/src/plist.dart	_until: end < 0 => end <= 0 #1	The search begins behind the first character of the text, so that it never finds something at 0.
+packages/tonaco/lib/src/plist.dart	_until: 0 => 1 #1	The search begins behind the first character of the text, so that it never finds something at 0.

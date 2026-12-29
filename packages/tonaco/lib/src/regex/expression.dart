@@ -170,15 +170,12 @@ List<NextMask> _neededBy(Node node) {
     case SetNode(:final set):
       return [NextMask.of(set)];
     case TextNode(:final codePoints, ignoreCase: false):
-      return [
-        for (final codePoint in codePoints)
-          NextMask.none()..add(NextKind.of(codePoint)),
-      ];
+      return [for (final codePoint in codePoints) .ofOne(codePoint)];
     case TextNode(:final codePoints):
       return [
         for (final codePoint in codePoints)
           // One character of the text can stand for several of these.
-          NextFinder.ignoringCase(codePoint)..add(.other),
+          NextFinder.ignoringCase(codePoint) | _other,
       ];
     case SequenceNode(:final nodes):
       return [for (final node in nodes) ..._neededBy(node)];
@@ -192,12 +189,26 @@ List<NextMask> _neededBy(Node node) {
       for (final node in nodes) {
         final needed = _neededBy(node);
         if (needed.isEmpty) return const [];
-        any |= needed.reduce((a, b) => _weightOf(b) < _weightOf(a) ? b : a);
+        any |= _lightest(needed);
       }
       return [any];
     case _:
       return const [];
   }
+}
+
+final _other = NextMask.none()..add(.other);
+
+/// The first one of [masks] that a line has most seldom.
+NextMask _lightest(List<NextMask> masks) {
+  var result = masks.first;
+  var least = _weightOf(result);
+  for (final mask in masks) {
+    final weight = _weightOf(mask);
+    if (weight >= least) continue;
+    (result, least) = (mask, weight);
+  }
+  return result;
 }
 
 /// How likely a line has something of [mask].

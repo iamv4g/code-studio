@@ -103,6 +103,7 @@ const _tonacoScenarios = {
   'regexScanner',
   'regexSyntax',
   'textmateLines',
+  'textmatePlist',
 };
 
 /// A pair of files with inputs and their upstream results.
