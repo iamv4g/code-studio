@@ -715,3 +715,4 @@ packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #37	Only the target 0
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #40	Only the target 0 is affected, and the instruction there does nothing but fail.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #45	Only the target 0 is affected, and the instruction there does nothing but fail.
 packages/tonaco/lib/src/regex/machine.dart	matchAt: 0 => 1 #46	Only the target 0 is affected, and the instruction there does nothing but fail.
+packages/tonaco/lib/src/regex/oniguruma_reader.dart	_rawCodePoint: 0xf5 => 246 #1	With 0xf5 begins what is behind _kMaxInText, which _checked refuses.

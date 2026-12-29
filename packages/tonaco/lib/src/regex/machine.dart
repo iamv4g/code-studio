@@ -903,8 +903,8 @@ class Machine({
         return _decide(has, code, pc, pc + 3, at, top, end);
 
       case Op.checkCalls:
-        final frame = registers[SystemRegister.frame];
-        final depth = frame == _nowhere ? 0 : _frames[frame + 2];
+        // Only code that a call runs has this.
+        final depth = _frames[registers[SystemRegister.frame] + 2];
         return depth + code[pc + 1] <= _maxCalls
             ? _goOn(pc + 2, at, top, end)
             : _fail(top);
@@ -978,15 +978,14 @@ class Machine({
           stack[top++] = at;
           return _goOn(pc + 3, at, top, end);
         }
+        // The mark goes too. It is always set before it is read, so that nothing
+        // has to take back what it was.
         at = registers[register + 1];
-        top -= 2;
-        registers[register] = stack[top + 1];
-        return _goOn(code[pc + 2], at, top, end);
+        return _goOn(code[pc + 2], at, top - 2, end);
 
       case Op.absentFound:
         final register = code[pc + 1];
         top = _undo(registers[register], top) - 2;
-        registers[register] = stack[top + 1];
         at = registers[register + 1];
         stack[top++] = ~SystemRegister.limit;
         stack[top++] = registers[SystemRegister.limit];
