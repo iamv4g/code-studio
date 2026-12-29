@@ -71,10 +71,16 @@ abstract final class Unicode {
   /// The code points with the property [name], in which case, spaces, `-` and
   /// `_` do not matter. Null if there is no such property.
   static CharSet? property(String name) {
-    final key = name.toLowerCase().replaceAll(RegExp('[ _-]'), '');
+    final key = keyOf(name);
     final shortName = _kLongNames[key] ?? key;
     return _sets[shortName] ??= _make(shortName);
   }
+
+  /// [name] without what does not matter in it: the case of the letters of ASCII,
+  /// spaces, `-` and `_`.
+  static String keyOf(String name) => name
+      .replaceAll(RegExp('[ _-]'), '')
+      .replaceAllMapped(RegExp('[A-Z]'), (match) => match[0]!.toLowerCase());
 
   static CharSet? _make(String name) => switch (name) {
     'any' => CharSet.any,

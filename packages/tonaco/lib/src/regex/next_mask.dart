@@ -26,7 +26,10 @@ class NextMask._(final Uint32List _bits) {
   factory of(CharSet set) {
     final result = NextMask.none();
     for (final (first, last) in set.ranges) {
-      if (first < 128) result._addAscii(first, last < 128 ? last : 127);
+      // The kinds up to the one for all that are not in ASCII.
+      for (var kind = first; kind <= last && kind <= 128; kind++) {
+        result.add(NextKind(kind));
+      }
       if (last >= 128) {
         result.add(NextKind.other);
         break;
@@ -43,14 +46,6 @@ class NextMask._(final Uint32List _bits) {
   void addUnit(int unit) {
     final kind = unit < 128 ? unit : NextKind.other.value;
     _bits[kind >> 5] |= 1 << (kind & 31);
-  }
-
-  void _addAscii(int first, int last) {
-    for (var word = first >> 5; word <= last >> 5; word++) {
-      final from = first > word * 32 ? first & 31 : 0;
-      final to = last < word * 32 + 31 ? last & 31 : 31;
-      _bits[word] |= (0xffffffff >> (31 - to + from)) << from;
-    }
   }
 
   /// Equal for masks that have the same.
@@ -104,17 +99,21 @@ class const NextOf(
 
 /// Finds out with what nodes can begin.
 ///
-/// The answer may hold too much, never too little. With [_skipped] it is about
-/// the first character at or behind the place that is none of these: a text in
-/// which a word stands and then `(` is one for `\w+\(` and none for `\w+=`.
-class NextFinder([final NextMask? _skipped]) {
+/// The answer may hold too much, never too little.
+class NextFinder({
+  /// Whether an absent function can hide what stands next.
+  final bool _hasLimits = false,
+
+  /// With that, the answer is about the first character at or behind the place
+  /// that is none of these: `(` for `\w+\(` and the characters of words.
+  final NextMask? _skipped,
+}) {
   static final _all = NextMask.all();
   static final _none = NextMask.none();
   static final _anything = NextOf(_all, _all);
 
   final Map<Node, NextOf> _found = Map.identity();
-  final Map<int, NextOf> _known = {};
-  final Set<int> _open = {};
+  final Set<GroupNode> _open = {};
 
   /// What can stand where [node] begins, if [after] can stand behind it.
   NextMask before(Node node, NextMask after) {
@@ -122,13 +121,7 @@ class NextFinder([final NextMask? _skipped]) {
     return taken | (passed & after);
   }
 
-  NextOf of(Node node) {
-    if (_found[node] case final next?) return next;
-    final next = _find(node);
-    // Within a group that is being looked at, the answer is too wide.
-    if (_open.isEmpty) _found[node] = next;
-    return next;
-  }
+  NextOf of(Node node) => _found[node] ??= _find(node);
 
   NextOf _find(Node node) {
     switch (node) {
@@ -167,10 +160,14 @@ class NextFinder([final NextMask? _skipped]) {
       case RepeatNode(:final body, :final min):
         final next = of(body);
         return min == 0 ? NextOf(next.taken, _all) : next;
-      case GroupNode():
-        return _ofGroup(node);
+      case GroupNode(:final body):
+        // A group that begins with itself is not valid.
+        if (!_open.add(node)) return _anything;
+        final next = of(body);
+        _open.remove(node);
+        return next;
       case CallNode(:final target):
-        return _ofGroup(target);
+        return of(target);
       case AtomicNode(:final body):
         return of(body);
       case LookNode(isBehind: false, :final body, :final isNegative):
@@ -178,7 +175,10 @@ class NextFinder([final NextMask? _skipped]) {
           final next = of(body);
           return NextOf(_none, next.taken | next.passed);
         }
-        return NextOf(_none, _skipped == null ? _without(body) : _all);
+        return NextOf(
+          _none,
+          _hasLimits || _skipped != null ? _all : _without(body),
+        );
       case AssertionNode(:final assertion):
         return NextOf(_none, _ofAssertion(assertion));
       case ConditionNode(:final condition, :final then, :final otherwise):
@@ -197,15 +197,6 @@ class NextFinder([final NextMask? _skipped]) {
     final skipped = _skipped;
     if (skipped == null || !mask.meets(skipped)) return NextOf(mask, _none);
     return NextOf(mask.without(skipped), _all);
-  }
-
-  NextOf _ofGroup(GroupNode group) {
-    if (_known[group.index] case final next?) return next;
-    if (!_open.add(group.index)) return _anything;
-    final next = of(group.body);
-    _open.remove(group.index);
-    // Within a group that runs itself, the answer for others is too wide.
-    return _open.isEmpty || !group.isCalled ? _known[group.index] = next : next;
   }
 
   static final _lineEnd = NextMask.of(CharSet.single(0x0a))..add(.end);

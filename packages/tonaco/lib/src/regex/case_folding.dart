@@ -29,8 +29,7 @@ abstract final class CaseFolding {
     _several.forEach((from, to) => (groups[to] ??= []).add(from));
     return {
       for (final group in groups.values)
-        if (group.length > 1)
-          for (final codePoint in group) codePoint: group,
+        for (final codePoint in group) codePoint: group,
     };
   }();
 

@@ -395,6 +395,27 @@ void main() {
     ]);
   });
 
+  test('what an absent function hides', () {
+    expectMatches(const [
+      ('(?~|x)ab(?:(?!x)|q)', 'abx', [(0, 2)]),
+      (r'(?~|\n)[ab]+(?!\n|c)', 'ab\n', [(0, 2)]),
+      (r'(?~|\n)[ab]+(?!\n|c)', 'ab', [(0, 2)]),
+      (r'(?~|a)\B', 'a', [(0, 0)]),
+      (r'(?~|a)\b', 'a', [(1, 1)]),
+      ('(?~|a|(?!a)b?)', 'ba', [(0, 1)]),
+      (r'x(?~|a)\b', 'xa', null),
+    ]);
+  });
+
+  test('halves of characters', () {
+    expectMatches(const [
+      (r'\x{d83d}', '😀', null),
+      (r'[\x{d83d}]', '😀', null),
+      (r'a\x{d83d}', 'a😀', null),
+      (r'\x{d83d}\x{de00}', '😀', null),
+    ]);
+  });
+
   test('a match that begins elsewhere', () {
     expectMatches(const [
       (r'a\Kb|c', 'ab', [(1, 2)]),
@@ -405,5 +426,40 @@ void main() {
       (r'a\K', 'a', [(1, 1)]),
       (r'(a\Kb)', 'ab', [(1, 2), (0, 2)]),
     ]);
+  });
+
+  test('repeats within each other do not make a large program', () {
+    String nested(String repeat, {int depth = 100}) =>
+        '${'(?:' * depth}ab${')${repeat}c' * depth}';
+    for (final repeat in [
+      '+',
+      '*',
+      '?',
+      '{2}',
+      '{1,2}',
+      '{2,}',
+      '+?',
+      '{3}?',
+    ]) {
+      final size = programOf(nested(repeat)).code.length;
+      expect(size, lessThan(2500), reason: repeat);
+    }
+    final stacked = programOf('a${'{1,2}' * 900}');
+    expect(stacked.code.length, lessThan(12000));
+  });
+
+  test('calls within each other do not make a large program', () {
+    final groups = [
+      for (var i = 0; i < 12; i++) '(?<g$i>(?:\\g<g${i + 1}>){5})',
+      '(?<g12>x)',
+    ];
+    final program = programOf('${groups.join('|')}|(?:\\g<g0>){29}');
+    expect(program.code.length, lessThan(1500));
+  });
+
+  test('many alternatives', () {
+    final words = [for (var i = 0; i < 20000; i++) 'w$i'];
+    expect(match(words.join('|'), 'w19999'), 'w1');
+    expect(match('(?:${words.reversed.join('|')});', 'w19999;'), 'w19999;');
   });
 }

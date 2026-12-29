@@ -12,8 +12,9 @@ String _pick(Rng rng, List<String> list) => list[rng.below(list.length)];
 /// Nearly all of the expressions are valid. Left out is what
 /// `port/notes/coloring.md` names as different on purpose, and that in which the
 /// wasm is wrong: in a look-behind `\b`, `\R` and several repeats alone that can
-/// all be empty, an absent function within another one, and without the case `ß`
-/// beside another `s` and `ẞ` for `ß` in a reference.
+/// all be empty, an absent function within another one, a repeat right before
+/// `\R` or a condition, and without the case `ß` beside another `s` and `ẞ` for
+/// `ß` in a reference.
 class RegexScenario extends Scenario {
   const RegexScenario();
 
@@ -94,22 +95,25 @@ class RegexScenario extends Scenario {
         isSearchStart: options & 4 == 0,
       ),
     );
+    final text = search['text']! as String;
+    final isAscii = text.codeUnits.every((unit) => unit < 0x80);
     return switch (result) {
-      // The wasm gives up, too, and does not say so.
-      .failed || .gaveUp => null,
+      .failed => null,
+      .gaveUp => 'gave up',
       .matched => [
         for (var group = 0; group < program.groupCount; group++)
-          _placeOf(group, machine),
+          _placeOf(group, machine, isAscii: isAscii),
       ],
     };
   }
 }
 
-/// Where [group] matched. The wasm does not tell a group without a match from an
-/// empty one at the end of the text.
-List<int>? _placeOf(int group, Machine machine) {
+/// Where [group] matched. In a text that is not all in ASCII, the wasm does not
+/// tell a group without a match from an empty one at the end of the text.
+List<int>? _placeOf(int group, Machine machine, {required bool isAscii}) {
   final (start, end) = (machine.startOf(group), machine.endOf(group));
-  final isUnknown = group > 0 && start == machine.length && end == start;
+  final isUnknown =
+      !isAscii && group > 0 && start == machine.length && end == start;
   return start < 0 || isUnknown ? null : [start, end];
 }
 
@@ -147,7 +151,17 @@ class _Expression(final Rng rng) {
   ];
   static const _counts = [
     ...['*', '+', '?', '*?', '+?', '??', '*+', '++', '?+', '{2}', '{1,2}'],
-    ...['{0,2}?', '{2,}', '{,2}', '{2,1}', '{1,3}', '{2,}?'],
+    ...[
+      '{1}',
+      '{1}*',
+      '{1}?',
+      '{0,2}?',
+      '{2,}',
+      '{,2}',
+      '{2,1}',
+      '{1,3}',
+      '{2,}?',
+    ],
   ];
 
   String alternation(int depth) => [
@@ -275,7 +289,8 @@ class RegexSyntaxScenario extends Scenario {
     ...['[:alpha:]', '[:^digit:]', '[:foo:]', '[[:', 'ß', 'é', r'\xE3\x81\x82'],
     ...[r'\R', r'\K', r'\N', r'\O', r'\h', r'\G', r'\A', r'\o{101}', 'ss', ','],
     ...['1', ':', r'\Q', '(?W)', '(?P:', '[^', '[a-', '[]', r'\-'],
-    ...[r'\x80', r'\xff', '日'],
+    ...[r'\x80', r'\xff', '日', r'\400', r'\o{8}', '{1}', r'\x{41-42}', '[a-['],
+    ...[r'\x{41-42 }', r'\99999999999', r'\x{41-42-43}', '{0}'],
   ];
 
   @override

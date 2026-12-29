@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'case_folding.dart';
@@ -16,7 +17,7 @@ const _kMaxCopied = 60;
 
 class _Compiler(final RegexTree _tree) {
   final _code = <int>[Op.fail];
-  final _next = NextFinder();
+  late final _next = NextFinder(hasLimits: _hasLimits(_tree.root));
   late final _widths = WidthFinder(_tree.groups);
 
   /// The width where text has one code point for each of the pattern, as in a
@@ -79,6 +80,11 @@ class _Compiler(final RegexTree _tree) {
   }
 
   // -------------------------------------------------------------------- Parts
+
+  static bool _hasLimits(Node node) =>
+      node is AbsentNode ||
+      node is AbsentLimitNode ||
+      childrenOf(node).any(_hasLimits);
 
   int _register([int count = 1]) {
     final result = _registerCount;
@@ -170,6 +176,13 @@ class _Compiler(final RegexTree _tree) {
   }
 
   void _text(List<int> codePoints) {
+    if (codePoints.any((codePoint) => codePoint & 0xfffff800 == 0xd800)) {
+      // Half of a pair in the text is not one of these.
+      for (final codePoint in codePoints) {
+        _add(Op.set, [_set(CharSet.single(codePoint))]);
+      }
+      return;
+    }
     final units = String.fromCharCodes(codePoints).codeUnits;
     switch (units) {
       case []:
@@ -200,8 +213,8 @@ class _Compiler(final RegexTree _tree) {
   }
 
   void _oneOf(CharSet set) {
-    if (set.single case final c? when c < 0x10000) {
-      _add(Op.char, [c]);
+    if (set.single case final c?) {
+      _text([c]);
     } else if (set.isEmpty) {
       _add(Op.fail);
     } else {
@@ -263,19 +276,23 @@ class _Compiler(final RegexTree _tree) {
     if (targetOf.keys.any((chain) => chains[chain].rest > 0)) {
       ends.add(_add(Op.jump, [0]));
     }
-    final places = <int, int>{};
-    int placeOf(int chain) {
-      final (:node, :rest) = chains[chain];
-      return rest == 0
-          ? entries[node]
-          : places[chain] ??= () {
-              final other = placeOf(rest);
-              return _add(Op.fork, [entries[node], other]) - 1;
-            }();
+    final isUsed = List.filled(chains.length, false);
+    for (var chain in targetOf.keys) {
+      for (; !isUsed[chain]; chain = chains[chain].rest) {
+        isUsed[chain] = true;
+        if (chain == 0) break;
+      }
     }
-
+    // The rest of a chain is always before it.
+    final places = List.filled(chains.length, 0);
+    for (final (chain, (:node, :rest)) in chains.indexed.skip(1)) {
+      if (!isUsed[chain]) continue;
+      places[chain] = rest == 0
+          ? entries[node]
+          : _add(Op.fork, [entries[node], places[rest]]) - 1;
+    }
     targetOf.forEach((chain, target) {
-      if (chain != 0) _code[dispatch + 1 + target] = placeOf(chain);
+      if (chain != 0) _code[dispatch + 1 + target] = places[chain];
     });
     ends.forEach(_land);
   }
@@ -327,30 +344,19 @@ class _Compiler(final RegexTree _tree) {
     }
     // As long as it is being looked at, a call of it leads back.
     _copiedSizes[group.index] = null;
-    final size = _sizeOfCopy(group.body);
+    final size = _callsBack(group.body) ? null : _sizeOf(group.body);
     return _copiedSizes[group.index] = size != null && size <= _kMaxCopied
         ? size
         : null;
   }
 
-  /// As [_sizeOf], with the code of what is called.
-  int? _sizeOfCopy(Node node) {
-    var size = _sizeOf(node);
-    bool add(Node node) {
-      final group = switch (node) {
-        CallNode(:final target) => target,
-        GroupNode(isCalled: true) => node,
-        _ => null,
-      };
-      if (group == null) return childrenOf(node).every(add);
-      final more = _copiedSize(group);
-      if (more == null) return false;
-      size += more;
-      return true;
-    }
-
-    return add(node) ? size : null;
-  }
+  /// Whether [node] has a group whose calls are no copies. That may be one that
+  /// is being looked at.
+  bool _callsBack(Node node) => switch (node) {
+    CallNode(:final target) => !_isCopied(target),
+    GroupNode(isCalled: true) => !_isCopied(node),
+    _ => childrenOf(node).any(_callsBack),
+  };
 
   void _emitGroup(GroupNode group, NextMask after) {
     final start = SystemRegister.groups + group.index * 2;
@@ -415,8 +421,8 @@ class _Compiler(final RegexTree _tree) {
     if (max == null &&
         (min <= 1 || (size * min <= _kMaxCopied && !canBeEmpty))) {
       final again = inside | after;
-      // A round that matches nothing is the last one, the first one, too.
-      final isInLoop = min == 1 && canBeEmpty;
+      // The first round that has to be is one of the loop, which begins in it.
+      final isInLoop = min == 1;
       for (var i = isInLoop ? 1 : 0; i < min; i++) {
         _emit(body, again);
       }
@@ -526,8 +532,13 @@ class _Compiler(final RegexTree _tree) {
     _add(Op.runBack, [behind]);
   }
 
-  /// About how many instructions [node] has.
-  int _sizeOf(Node node) => switch (node) {
+  /// About how many instructions [node] has, with the copies of what it calls.
+  int _sizeOf(Node node) => math.min(_huge, _sizeWithin(node));
+
+  /// Repeats within each other can go beyond what a number holds.
+  static const _huge = 1 << 20;
+
+  int _sizeWithin(Node node) => switch (node) {
     RepeatNode(:final body, :final min, :final max)
         when singleSetOf(body) == null =>
       2 + _sizeOf(body) * _timesOf(min, max),
@@ -535,6 +546,7 @@ class _Compiler(final RegexTree _tree) {
       0,
       (sum, node) => sum + 3 + _sizeOf(node),
     ),
+    CallNode(:final target) => _copiedSize(target) ?? 1,
     _ => childrenOf(node).fold(1, (sum, node) => sum + _sizeOf(node)),
   };
 

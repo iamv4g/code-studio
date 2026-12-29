@@ -52,7 +52,7 @@ class Expression._(final String source, final RegexTree _tree) {
   late final NextMask behindBlanks = _behind(kBlankMask);
 
   NextMask _behind(NextMask skipped) =>
-      NextFinder(skipped).before(_tree.root, NextMask.all());
+      NextFinder(skipped: skipped).before(_tree.root, NextMask.all());
 
   /// Whether where a match is behind the start of the search can depend on where
   /// that start is.

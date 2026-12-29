@@ -35,12 +35,15 @@ void main() {
       CharSet([(5, 70), (127, 130)]),
       CharSet.range(0x80, kMaxCodePoint),
       CharSet.single(0x10000),
+      CharSet.single(0x80),
+      CharSet.range(0x7f, 0x80),
+      for (var i = 0; i < 128; i++) CharSet.single(i),
       CharSet.empty,
       CharSet.any,
     ]) {
       final mask = NextMask.of(set);
       final bytes = mask.toBytes();
-      expect(bytes, hasLength(NextKind.count));
+      expect(bytes, hasLength(130));
       for (var i = 0; i < 128; i++) {
         expect(mask.has(i), set.contains(i), reason: '$i in $set');
         expect(bytes[i], set.contains(i) ? 1 : 0);
@@ -109,6 +112,7 @@ void main() {
       '(?(a)b|c)': 'ac',
       '(?(a?)b|c)': 'abc',
       '(a)?(?(1)b|c)': 'abc',
+      r'(a)?(?(1)$|x?)': ';ax',
       '(?~|)a': 'a',
       r'\g<1>(a|b){0}': 'ab',
       r'(b\g<1>?)': 'b',
@@ -151,6 +155,22 @@ void main() {
       expect((next.taken | next.passed).isEmpty, isFalse, reason: pattern);
     }
     expect(_nextOf('(?~a)').length, 130);
+  });
+
+  test('a group that begins with itself, which is not valid', () {
+    final call = CallNode();
+    final group = GroupNode(
+      1,
+      AlternationNode([
+        const TextNode([0x61]),
+        SequenceNode([
+          call,
+          const TextNode([0x62]),
+        ]),
+      ]),
+    );
+    call.target = group;
+    expect(_textOf(NextFinder().of(group).taken).length, 130);
   });
 
   test('what one character decides', () {
