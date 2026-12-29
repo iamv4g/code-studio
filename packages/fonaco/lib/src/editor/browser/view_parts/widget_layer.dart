@@ -289,7 +289,7 @@ class LayerElement<T extends Object>(WidgetLayer<T> super.widget)
         },
         child: TickerMode(
           enabled: isShown,
-          // Otherwise a screen reader takes all of them for one.
+          // Otherwise a screen reader takes each text in it for a thing of its own.
           child: Semantics(
             container: true,
             child: widget.wrap(owner, child._content),
