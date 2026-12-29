@@ -1,5 +1,6 @@
 import 'package:test/test.dart';
 import 'package:tonaco/src/regex/machine.dart';
+import 'package:tonaco/src/regex/next_mask.dart';
 
 import 'find.dart';
 
@@ -320,6 +321,18 @@ void main() {
     expect(find(r'\n(?<=^|a)', 'x\nb'), [(1, 2)]);
     expect(find(r'\n^', 'x\n'), isNull);
     expect(find(r'\n^', 'x\nb'), [(1, 2)]);
+  });
+
+  test('the characters of a text, and not what is kept behind it', () {
+    final machine = Machine()..setText('aéb');
+    bool has(NextKind kind) => machine.characters.has(kind.value);
+    expect(
+      [for (final c in 'abc'.codeUnits) has(NextKind.of(c))],
+      [true, true, false],
+    );
+    expect(has(.other), isTrue);
+    machine.setText('ab');
+    expect((has(.other), has(.end)), (false, false));
   });
 
   test('what a limit hides', () {
