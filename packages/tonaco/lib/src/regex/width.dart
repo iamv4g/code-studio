@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'node.dart';
 
 /// How many code points a node matches, at least and at most.
@@ -17,8 +19,8 @@ class const Width(final int min, final int? max) {
 
   /// The width of either this or [other].
   Width operator |(Width other) =>
-      Width(min < other.min ? min : other.min, switch ((max, other.max)) {
-        (final a?, final b?) => a > b ? a : b,
+      Width(math.min(min, other.min), switch ((max, other.max)) {
+        (final a?, final b?) => math.max(a, b),
         _ => null,
       });
 
@@ -30,7 +32,7 @@ class const Width(final int min, final int? max) {
       });
 
   /// Repeats within each other can go beyond what a number holds.
-  static int _limit(int value) => value > 0x3fffffff ? 0x3fffffff : value;
+  static int _limit(int value) => math.min(value, 0x3fffffff);
 }
 
 /// Finds the width of nodes, that of each group only once.

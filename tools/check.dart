@@ -56,11 +56,21 @@ const _groups = <String, List<_Step>>{
       directory: 'packages/donaco',
       command: ['dart', 'test'],
     ),
+    (
+      name: 'tonaco on the VM',
+      directory: 'packages/tonaco',
+      command: ['dart', 'test'],
+    ),
   ],
   'web': [
     (
       name: 'donaco on Chrome',
       directory: 'packages/donaco',
+      command: ['dart', 'test', '--platform=chrome'],
+    ),
+    (
+      name: 'tonaco on Chrome',
+      directory: 'packages/tonaco',
       command: ['dart', 'test', '--platform=chrome'],
     ),
   ],

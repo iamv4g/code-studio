@@ -3,16 +3,17 @@
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A file of `fonaco` is tried only with its
-/// tests there, by `flutter test`, because no scenario and no test of `donaco`
-/// reaches it. A fault nothing notices is a survivor: add a test, or explain in
+/// at the same place under `test/`. A file of `tonaco` is tried only with the
+/// scenarios for that package. A file of `fonaco` is tried only with its tests
+/// there, by `flutter test`, because no scenario and no test of `donaco` reaches
+/// it. A fault nothing notices is a survivor: add a test, or explain in
 /// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
 ///     [--caught=DIRECTORY [--round=NAME]] [--earlier=DIRECTORY]
 ///     [--changed=GIT_REF | --only=FILE | FILE...] [--called]
 ///
-/// Without a file it tries every file of `donaco` and `fonaco`. With `--part` it
+/// Without a file it tries every file of the packages. With `--part` it
 /// tries only one of N pieces of the list of faults, which take about the same
 /// time by `tools/fault_times.tsv`, for CI, which tries the parts side by side. Run
 /// `dart run parity/bin/parity.dart --upstream-only` first, which stores the
@@ -89,6 +90,15 @@ const _heapLimit = 1024;
 const _flutterPackage = 'packages/fonaco/';
 
 bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
+
+/// The scenarios that run the file of [unit]. Null if any may.
+///
+/// The packages do not use each other, so that the many scenarios of `donaco`
+/// would only take time for a file of `tonaco`.
+Set<String>? _scenariosOf(Unit unit) =>
+    unit.dart.startsWith('packages/tonaco/') ? _tonacoScenarios : null;
+
+const _tonacoScenarios = {'regex', 'regexSyntax'};
 
 /// A pair of files with inputs and their upstream results.
 typedef _Stored = ({String cases, String results});
@@ -233,13 +243,18 @@ Future<void> main(List<String> allArguments) async {
       for (var i = 0; i < max(1, Platform.numberOfProcessors ~/ 2); i++)
         _Worker('${temp.path}/$i', quick, all),
     ];
-    // Once for all files: without a fault it is the same program for each.
-    final (
-      time: allInputsTime,
-      :reach,
-    ) = chosen.every((fault) => _needsFlutter(fault.$1))
-        ? (time: Duration.zero, reach: null)
-        : await _timeAllInputs(workers, findsReach: onlyCalling);
+    // Once for all files with the same scenarios: without a fault it is the same
+    // program for each.
+    final allInputs = <Set<String>?, _AllInputs>{};
+    for (final (unit, _) in chosen) {
+      final scenarios = _scenariosOf(unit);
+      if (_needsFlutter(unit) || allInputs.containsKey(scenarios)) continue;
+      allInputs[scenarios] = await _timeAllInputs(
+        workers,
+        findsReach: onlyCalling,
+        scenarios: scenarios,
+      );
+    }
     for (final unit in selected) {
       final mutants = [
         for (final (owner, mutant) in chosen)
@@ -250,8 +265,7 @@ Future<void> main(List<String> allArguments) async {
         mutants,
         workers,
         explained,
-        allInputsTime,
-        reach,
+        allInputs[_scenariosOf(unit)] ?? (time: Duration.zero, reach: null),
         onCaught: (fault) =>
             caughtHere?.writeAsStringSync('$fault\n', mode: .append),
         round: round,
@@ -397,15 +411,21 @@ List<Mutant> _faultsOf(
   return open;
 }
 
-/// Runs all stored inputs with the unchanged files and returns the time of the
-/// slowest worker, and with [findsReach] which scenarios call which function.
+/// How long all stored inputs take, and which scenarios call which function if
+/// that was asked for.
+typedef _AllInputs = ({Duration time, Reach? reach});
+
+/// Runs all stored inputs of [scenarios] with the unchanged files and returns the
+/// time of the slowest worker, and with [findsReach] which scenarios call which
+/// function.
 ///
 /// All workers do it at the same time, because the limit for a fault needs the
 /// time that a step takes while the others are busy. The one that finds the
 /// functions does it with marks, which make it a little slower.
-Future<({Duration time, Reach? reach})> _timeAllInputs(
+Future<_AllInputs> _timeAllInputs(
   List<_Worker> workers, {
   required bool findsReach,
+  required Set<String>? scenarios,
 }) async {
   Reach? reach;
   final outcomes = await Future.wait([
@@ -416,7 +436,7 @@ Future<({Duration time, Reach? reach})> _timeAllInputs(
           return null;
         })
       else
-        worker.tryAllInputs(),
+        worker.tryAllInputs(scenarios),
   ]);
   _checkUnchanged('The unchanged files fail', workers, outcomes);
   final time = _slowest(workers, _allInputs);
@@ -453,15 +473,14 @@ void _checkUnchanged(
 /// Tries [mutants] and returns those it has a result for, and how many of them
 /// nothing noticed or explains.
 ///
-/// All stored inputs take [allInputsTime] without a fault. It calls [onCaught]
-/// for each fault that something caught, at once.
+/// [allInputs] is from a run without a fault. It calls [onCaught] for each fault
+/// that something caught, at once.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
   List<_Worker> workers,
   Set<(String, String)> explained,
-  Duration allInputsTime,
-  Reach? reach, {
+  _AllInputs allInputs, {
   required void Function(CaughtFault fault) onCaught,
   required String round,
 }) async {
@@ -471,7 +490,12 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   // At the same time, as in [_timeAllInputs].
   final unchanged = await Future.wait([
     for (final worker in workers)
-      worker.tryFirstSteps(unit, source, limits: const {}),
+      worker.tryFirstSteps(
+        unit,
+        source,
+        limits: const {},
+        scenarios: _scenariosOf(unit),
+      ),
   ]);
   _checkUnchanged('${unit.dart}: the unchanged file fails', workers, unchanged);
 
@@ -483,7 +507,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   final limits = {
     for (final step in workers.first.durations.keys)
       step: limit(_slowest(workers, step)),
-    _allInputs: limit(allInputsTime),
+    _allInputs: limit(allInputs.time),
   };
 
   final outcomes = <Mutant, _Outcome>{};
@@ -503,7 +527,9 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
             unit,
             mutant.apply(source),
             limits: limits,
-            scenarios: reach?.scenariosFor(unit.dart, mutant.offset),
+            scenarios:
+                allInputs.reach?.scenariosFor(unit.dart, mutant.offset) ??
+                _scenariosOf(unit),
           );
           if (worker.caughtBy case final by?) {
             onCaught(
@@ -582,7 +608,10 @@ const _flutterMemoryLimit = 2 * 1024 * 1024;
 
 /// What tests read from `upstream/`. Without it the tests that need it fail, also
 /// before the first fault, which stops the run.
-const _fixtures = 'upstream/src/vs/editor/test/node/diffing/fixtures';
+const _fixtures = [
+  'upstream/src/vs/editor/test/node/diffing/fixtures',
+  'upstream_packages/oniguruma/test',
+];
 
 /// A copy of the packages in which one fault at a time is tried.
 class _Worker {
@@ -590,9 +619,11 @@ class _Worker {
     for (final directory in [
       'packages/donaco',
       'packages/fonaco',
+      'packages/tonaco',
       'parity/lib',
       'parity/bin',
-      if (Directory(_fixtures).existsSync()) _fixtures,
+      for (final fixtures in _fixtures)
+        if (Directory(fixtures).existsSync()) fixtures,
     ]) {
       for (final entity in Directory(directory).listSync(recursive: true)) {
         if (entity is File) {
@@ -652,9 +683,10 @@ class _Worker {
     durations.clear();
     final marker = FunctionMarker();
     final sources = <File, String>{};
-    for (final entity in Directory(
-      '$root/packages/donaco/lib',
-    ).listSync(recursive: true)) {
+    for (final entity in [
+      for (final package in ['donaco', 'tonaco'])
+        ...Directory('$root/packages/$package/lib').listSync(recursive: true),
+    ]) {
       if (entity is File && entity.path.endsWith('.dart')) {
         final source = sources[entity] = entity.readAsStringSync();
         final path = entity.path.substring(root.length + 1);
@@ -680,10 +712,10 @@ class _Worker {
   }
 
   /// Tries all stored inputs with the files as they are.
-  Future<_Outcome?> tryAllInputs() {
+  Future<_Outcome?> tryAllInputs(Set<String>? scenarios) {
     _limits = const {};
     durations.clear();
-    return _replay(_allInputs, all);
+    return _replay(_allInputs, all, scenarios: scenarios);
   }
 
   /// Tries the steps before all stored inputs.

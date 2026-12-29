@@ -16,25 +16,25 @@ typedef _Case = ({
 });
 
 /// The cases with another result here, and why.
-const _different = {
-  r'(z)()()(?<_9>a)\g<_9>': _plainGroups,
-  r'\g<_A>\g<_A>|\zEND(.a.)(?<_A>.b.)': _plainGroups,
+const _kDifferent = {
+  r'(z)()()(?<_9>a)\g<_9>': _kPlainGroups,
+  r'\g<_A>\g<_A>|\zEND(.a.)(?<_A>.b.)': _kPlainGroups,
   r'(?!abc).*\z':
       'In VS Code, what begins with `.*` is only tried at the start of a line.',
   r'a(?~(?~)).':
       'An absent function within another. Oniguruma says itself that its results '
       'are strange.',
-  r'\p{InBasicLatin}': _noBlocks,
-  r'\p{In_Enclosed_CJK_Letters_and_Months}': _noBlocks,
+  r'\p{InBasicLatin}': _kNoBlocks,
+  r'\p{In_Enclosed_CJK_Letters_and_Months}': _kNoBlocks,
 };
 
-const _plainGroups =
+const _kPlainGroups =
     'VS Code sets ONIG_OPTION_CAPTURE_GROUP, so that groups without a name count '
     'beside those with one.';
-const _noBlocks = 'No grammar of VS Code names a block of Unicode.';
+const _kNoBlocks = 'No grammar of VS Code names a block of Unicode.';
 
 /// How many cases have what no grammar of VS Code has.
-const _unsupported = {
+const _kUnsupported = {
   'levels of references are not supported': 4,
   'text segments are not supported': 55,
   'callouts are not supported': 7,
@@ -65,8 +65,8 @@ void main() {
         failures.add(pattern);
       }
     }
-    expect(failures, _different.keys.toSet());
-    expect(unsupported, _unsupported);
+    expect(failures, _kDifferent.keys.toSet());
+    expect(unsupported, _kUnsupported);
     // So that none is missed because it is written in another way.
     expect((cases.length, skipped), (1438, 6));
   });

@@ -139,14 +139,14 @@ bool _isReferredTo(Node node, int group) => switch (node) {
 };
 
 /// The most code points that a look-behind goes back, if there is a limit.
-const _maxLookBehind = 65535;
+const _kMaxLookBehind = 65535;
 
 void _checkLookBehinds(Node node, WidthFinder widths) {
   if (node case LookNode(isBehind: true, :final body, :final isNegative)) {
     final width = widths.of(body);
     if (!_canLookBehind(body, isNegative: isNegative) ||
-        width.min > _maxLookBehind ||
-        (width.max ?? 0) > _maxLookBehind) {
+        width.min > _kMaxLookBehind ||
+        (width.max ?? 0) > _kMaxLookBehind) {
       throw const FormatException('invalid pattern in look-behind');
     }
   }

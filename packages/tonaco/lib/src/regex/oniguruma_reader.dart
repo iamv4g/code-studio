@@ -21,12 +21,12 @@ RegexTree readOniguruma(String source) {
 }
 
 /// The most groups within each other.
-const _maxDepth = 1000;
-const _maxRepeat = 100000;
-const _maxGroups = 32767;
+const _kMaxDepth = 1000;
+const _kMaxRepeat = 100000;
+const _kMaxGroups = 32767;
 
 /// The last code point that Oniguruma takes.
-const _maxValid = 0x1fffff;
+const _kMaxValid = 0x1fffff;
 
 /// What `(?imxWDSP)` turns on and off.
 class const _Options({
@@ -54,14 +54,14 @@ int _c(String letter) => letter.codeUnitAt(0);
 final _notLineBreak = ~CharSet.single(0x0a);
 
 /// The sets with names of their own in a class such as `[[:alpha:]]`.
-const _posixNames = [
+const _kPosixNames = [
   ...['alnum', 'alpha', 'blank', 'cntrl', 'digit', 'graph', 'lower'],
   ...['print', 'punct', 'space', 'upper', 'xdigit', 'ascii', 'word'],
 ];
 
 /// How two repeats that follow each other become one, by the kind of the inner
 /// and then of the outer one. The kinds are `? * + ?? *? +?`.
-const _nested = [
+const _kNested = [
   ['inner', '*', '*', '??', '*?', 'both'],
   ['inner', 'inner', 'inner', '+ ??', '+ ??', 'inner'],
   ['*', '*', 'inner', 'both', '+ ??', 'inner'],
@@ -143,7 +143,7 @@ class _Reader(final String _text) {
   /// With [wrapsFirst], Oniguruma keeps a group at the start as one, which matters
   /// for what can be repeated.
   List<Node> _branches(_Options options, {bool wrapsFirst = false}) {
-    if (++_depth > _maxDepth) _fail('parse depth limit over');
+    if (++_depth > _kMaxDepth) _fail('parse depth limit over');
     final result = [_branch(options, wrapsFirst: wrapsFirst)];
     while (_skipIf('|')) {
       result.add(_branch(options));
@@ -313,7 +313,7 @@ class _Reader(final String _text) {
 
   int? _repeatCount() {
     final count = _decimal();
-    if (count != null && count > _maxRepeat) {
+    if (count != null && count > _kMaxRepeat) {
       _fail('too big number for repeat range');
     }
     return count;
@@ -351,7 +351,7 @@ class _Reader(final String _text) {
       final innerKind = _kind(inner.min, inner.max, isLazy: inner.isLazy);
       final kind = _kind(min, max, isLazy: isLazy);
       if (innerKind != null && kind != null) {
-        result = switch (_nested[innerKind][kind]) {
+        result = switch (_kNested[innerKind][kind]) {
           'inner' => inner,
           '*' => RepeatNode(inner.body, min: 0, max: null),
           '+' => RepeatNode(inner.body, min: 1, max: null),
@@ -474,7 +474,7 @@ class _Reader(final String _text) {
 
   Node _capture(_Options options, String? name) {
     final index = ++_groupCount;
-    if (index > _maxGroups) _fail('too many captures');
+    if (index > _kMaxGroups) _fail('too many captures');
     if (name != null) (_names[name] ??= []).add(index);
     _open.add(index);
     final body = _body(options);
@@ -801,7 +801,7 @@ class _Reader(final String _text) {
       'word' => options.asciiWord || options.asciiPosix,
       'digit' => options.asciiDigit || options.asciiPosix,
       'space' => options.asciiSpace || options.asciiPosix,
-      final lower => options.asciiPosix && _posixNames.contains(lower),
+      final lower => options.asciiPosix && _kPosixNames.contains(lower),
     };
     return _ascii(set, only: isAscii);
   }
@@ -875,7 +875,7 @@ class _Reader(final String _text) {
   /// Oniguruma takes what has four bytes in UTF-8, also behind the last code point
   /// of Unicode, and what is half of a character in a string.
   int _checked(int codePoint) =>
-      codePoint > _maxValid ? _fail('invalid code point value') : codePoint;
+      codePoint > _kMaxValid ? _fail('invalid code point value') : codePoint;
 
   int? _hexadecimal(int most) {
     int? result;
@@ -1026,7 +1026,7 @@ class _Reader(final String _text) {
 
   /// Reads a class after its bracket.
   ({CharSet set, bool isNegative, bool hasAllBytes}) _class(_Options options) {
-    if (++_depth > _maxDepth) _fail('parse depth limit over');
+    if (++_depth > _kMaxDepth) _fail('parse depth limit over');
     final isNegative = _skipIf('^');
     final content = _ClassContent(_fail);
     var isFirst = true;
@@ -1132,7 +1132,7 @@ class _Reader(final String _text) {
   CharSet? _posixBracket(_Options options) {
     final start = _at++;
     final isNegative = _skipIf('^');
-    for (final name in _posixNames) {
+    for (final name in _kPosixNames) {
       final end = _at + name.length;
       if (end > _source.length ||
           String.fromCharCodes(_source, _at, end) != name) {
@@ -1200,7 +1200,7 @@ class _ClassContent(final Never Function(String) _fail) {
       _addRange(first, codePoint);
       return;
     }
-    if (codePoint > _maxValid) _fail('invalid code point value');
+    if (codePoint > _kMaxValid) _fail('invalid code point value');
     _flush();
     _state = .value;
     _last = codePoint;

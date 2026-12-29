@@ -12,7 +12,7 @@ import 'width.dart';
 Program compile(RegexTree tree) => _Compiler(tree).compile();
 
 /// The most instructions that repeats write out instead of counting.
-const _maxCopied = 60;
+const _kMaxCopied = 60;
 
 class _Compiler(final RegexTree _tree) {
   final _code = <int>[Op.fail];
@@ -328,7 +328,7 @@ class _Compiler(final RegexTree _tree) {
     // As long as it is being looked at, a call of it leads back.
     _copiedSizes[group.index] = null;
     final size = _sizeOfCopy(group.body);
-    return _copiedSizes[group.index] = size != null && size <= _maxCopied
+    return _copiedSizes[group.index] = size != null && size <= _kMaxCopied
         ? size
         : null;
   }
@@ -413,7 +413,7 @@ class _Compiler(final RegexTree _tree) {
     final size = _sizeOf(body);
     final canBeEmpty = _widths.of(body).min == 0;
     if (max == null &&
-        (min <= 1 || (size * min <= _maxCopied && !canBeEmpty))) {
+        (min <= 1 || (size * min <= _kMaxCopied && !canBeEmpty))) {
       final again = inside | after;
       // A round that matches nothing is the last one, the first one, too.
       final isInLoop = min == 1 && canBeEmpty;
@@ -430,7 +430,7 @@ class _Compiler(final RegexTree _tree) {
       if (head != null) _land(head.after);
       exits.forEach(_land);
     } else if (max == 1 ||
-        (max != null && size * max <= _maxCopied && !canBeEmpty)) {
+        (max != null && size * max <= _kMaxCopied && !canBeEmpty)) {
       final again = inside | after;
       for (var i = 0; i < min; i++) {
         _emit(body, again);
@@ -540,7 +540,7 @@ class _Compiler(final RegexTree _tree) {
 
   static int _timesOf(int min, int? max) {
     final count = max ?? min + 1;
-    return count > _maxCopied ? _maxCopied : count;
+    return count > _kMaxCopied ? _kMaxCopied : count;
   }
 
   // -------------------------------------------------- Atomic and looks around

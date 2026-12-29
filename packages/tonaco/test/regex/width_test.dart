@@ -44,14 +44,16 @@ void main() {
 
   test('without the case, letters can stand for several others', () {
     expect(_widthOf('(?i)ss'), (1, 6));
+    expect(_widthOf('(?i)abc'), (1, 9));
+    final tree = readOniguruma('(?i)s');
+    expect(WidthFinder(tree.groups).of(tree.root).max, 3);
     expect(_widthOf('(?i)abcd'), (2, 12));
     expect(_widthOf('(?i)abcd', foldsSeveral: false), (4, 4));
   });
 
   test('repeats within each other stay below the largest number', () {
     final (min, max) = _widthOf('(?:(?:(?:a{99999}b){99999}c){99999}d){99999}');
-    expect(min, greaterThan(1000000));
-    expect(max, min);
+    expect((min, max), (0x3fffffff, 0x3fffffff));
   });
 
   test('is fixed', () {

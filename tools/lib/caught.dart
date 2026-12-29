@@ -213,6 +213,7 @@ const _environment = [
   'pubspec.lock',
   'packages/donaco/pubspec.yaml',
   'packages/fonaco/pubspec.yaml',
+  'packages/tonaco/pubspec.yaml',
   // The version of the fixtures that tests read from `upstream/`.
   'port/upstream.json',
   'tools/mutate.dart',

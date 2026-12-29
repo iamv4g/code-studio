@@ -31,11 +31,12 @@ enum MatchResult {
 /// expression runs without an end.
 class Machine {
   /// The steps that are left. Each choice that is taken back is one, and each
-  /// character that a repeat runs over.
-  int stepsLeft = kDefaultSteps;
+  /// character on the way from there. So no loop is without steps: a round that
+  /// matches nothing is the last one.
+  int stepsLeft = defaultSteps;
 
   /// Enough for all that a line in valid use takes.
-  static const kDefaultSteps = 50000000;
+  static const defaultSteps = 50000000;
 
   /// The text and [_afterText].
   Uint16List _text = Uint16List(256)..[0] = _afterText;
@@ -208,6 +209,8 @@ class Machine {
     var end = length;
     var at = position;
     var pc = 1;
+    // Where the way that is tried now began.
+    var from = position;
 
     while (true) {
       // No instruction here adds more than this.
@@ -294,23 +297,23 @@ class Machine {
 
         case Op.run:
           final set = sets[code[pc + 1]];
-          final from = at;
           at = _countRun(set, at, end, code[pc + 2], code[pc + 3]);
-          steps -= at - from;
           final least = _least;
           if (least >= 0) {
             final behind = code[pc + 4];
+            steps -= at - least;
+            var has = true;
             while (true) {
               final unit = text[at];
               final kind = unit < 128 ? unit : (at < length ? 128 : 129);
               if (masks[behind + kind] != 0) break;
               if (at <= least) {
-                at = -1;
+                has = false;
                 break;
               }
               at = _before(text, at, least);
             }
-            if (at >= 0) {
+            if (has) {
               if (at > least) {
                 stack[top++] = ~SystemRegister.unused;
                 stack[top++] = least;
@@ -325,7 +328,6 @@ class Machine {
         case Op.runBack:
           final behind = code[pc + 1];
           final least = stack[top - 1];
-          final from = at;
           var found = false;
           while (at > least) {
             at = _before(text, at, least);
@@ -337,6 +339,7 @@ class Machine {
             }
           }
           steps -= from - at;
+          from = at;
           if (at > least) {
             stack[top++] = pc;
             stack[top++] = at;
@@ -350,9 +353,7 @@ class Machine {
 
         case Op.runPossessive:
           final set = sets[code[pc + 1]];
-          final from = at;
           at = _countRun(set, at, end, code[pc + 2], code[pc + 3]);
-          steps -= at - from;
           if (_least >= 0) {
             pc += 4;
             continue;
@@ -376,18 +377,19 @@ class Machine {
 
         case Op.cut:
           final register = code[pc + 1];
-          final from = registers[register];
-          registers[register] = stack[from - 1];
-          top = code[pc + 2] != 0 ? _keepGroups(from, top) : from - 2;
+          final start = registers[register];
+          registers[register] = stack[start - 1];
+          top = code[pc + 2] != 0 ? _keepGroups(start, top) : start - 2;
           pc += 3;
           continue;
 
         case Op.cutAndReturn:
           final register = code[pc + 1];
-          final from = registers[register];
-          registers[register] = stack[from - 1];
+          final start = registers[register];
+          registers[register] = stack[start - 1];
+          steps -= at - registers[register + 1];
           at = registers[register + 1];
-          top = _keepGroups(from, top);
+          top = _keepGroups(start, top);
           pc += 2;
           continue;
 
@@ -501,10 +503,10 @@ class Machine {
 
         case Op.textPrevious:
           final count = code[pc + 3];
-          final from = at - count;
+          final start = at - count;
           // From the end, where most of them differ already.
-          var i = from >= 0 ? count - 1 : count;
-          while (i >= 0 && i < count && text[from + i] == code[pc + 4 + i]) {
+          var i = start >= 0 ? count - 1 : count;
+          while (i >= 0 && i < count && text[start + i] == code[pc + 4 + i]) {
             i--;
           }
           if ((i < 0) == (code[pc + 1] != 0)) {
@@ -515,7 +517,7 @@ class Machine {
           if (pc != 0) continue;
 
         case Op.accept:
-          stepsLeft = steps;
+          stepsLeft = at > from ? steps - (at - from) : steps;
           registers[SystemRegister.groups + 1] = at;
           // A `\K` in a look-ahead can be behind the end.
           if (registers[SystemRegister.groups] > at) {
@@ -535,7 +537,8 @@ class Machine {
           stack = _stack;
           steps = stepsLeft;
           top = _top;
-          if (pc != 0) {
+          // Calls can double each time and neither match nor fail.
+          if (pc != 0 && steps >= 0) {
             at = _at;
             end = _end;
             continue;
@@ -543,7 +546,8 @@ class Machine {
       }
 
       // Go back to the last choice.
-      if (--steps < 0) {
+      steps -= at > from ? at - from + 1 : 1;
+      if (steps < 0) {
         stepsLeft = 0;
         return .gaveUp;
       }
@@ -556,7 +560,7 @@ class Machine {
         final entry = stack[top];
         if (entry >= 0) {
           pc = entry;
-          at = stack[top + 1];
+          from = at = stack[top + 1];
           end = registers[SystemRegister.limit];
           break;
         }
@@ -617,7 +621,6 @@ class Machine {
         final masks = program.masks;
         final behind = code[isMore ? pc + 2 : pc + 3];
         final more = isMore ? pc : pc + 4;
-        final from = at;
         var needed = isMore ? 1 : code[pc + 2];
         while (true) {
           final unit = text[at];
@@ -636,10 +639,12 @@ class Machine {
           } else {
             needed--;
           }
-          if (width == 0) return _fail(top);
+          if (width == 0) {
+            stepsLeft -= at - _at;
+            return _fail(top);
+          }
           at += width;
         }
-        stepsLeft -= at - from;
         return _goOn(more + 3, at, top, end);
 
       case Op.closeGroup:
@@ -837,7 +842,7 @@ class Machine {
         stack[top++] = frame;
         registers[SystemRegister.frame] = frame;
         registers[SystemRegister.frameEnd] = frameEnd;
-        stepsLeft -= count;
+        stepsLeft -= count + 1;
         return _goOn(code[pc + 1], at, top, end);
 
       case Op.ret:

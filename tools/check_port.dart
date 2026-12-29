@@ -15,9 +15,17 @@ import 'package:code_studio_tools/repository.dart';
 void main() {
   final problems = <String>[];
 
-  for (final file in dartFiles('packages/donaco/lib')) {
-    for (final uri in findForbiddenImports(file.readAsStringSync())) {
-      problems.add('${file.path}: donaco may not use $uri');
+  for (final package in ['donaco', 'tonaco']) {
+    for (final file in dartFiles('packages/$package/lib')) {
+      final source = file.readAsStringSync();
+      for (final uri in findForbiddenImports(source, package: package)) {
+        problems.add('${file.path}: $package may not use $uri');
+      }
+    }
+  }
+  for (final file in dartFiles('packages/tonaco/lib/src/regex')) {
+    for (final uri in findImportsFromOutside(file.readAsStringSync())) {
+      problems.add('${file.path}: the regular expressions may not use $uri');
     }
   }
 

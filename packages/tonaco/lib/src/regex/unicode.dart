@@ -2,13 +2,13 @@ import 'char_set.dart';
 import 'unicode_data.dart';
 
 /// The general categories, in the order of the letters in [kCategoryRuns].
-const _categories = [
+const _kCategories = [
   ...['lu', 'll', 'lt', 'lm', 'lo', 'mn', 'mc', 'me', 'nd', 'nl', 'no'],
   ...['pc', 'pd', 'ps', 'pe', 'pi', 'pf', 'po', 'sm', 'sc', 'sk', 'so'],
   ...['zs', 'zl', 'zp', 'cc', 'cf', 'cs', 'co', 'cn'],
 ];
 
-const _longNames = {
+const _kLongNames = {
   'uppercaseletter': 'lu',
   'lowercaseletter': 'll',
   'titlecaseletter': 'lt',
@@ -72,7 +72,7 @@ abstract final class Unicode {
   /// `_` do not matter. Null if there is no such property.
   static CharSet? property(String name) {
     final key = name.toLowerCase().replaceAll(RegExp('[ _-]'), '');
-    final shortName = _longNames[key] ?? key;
+    final shortName = _kLongNames[key] ?? key;
     return _sets[shortName] ??= _make(shortName);
   }
 
@@ -100,23 +100,23 @@ abstract final class Unicode {
     'print' => property('graph')! | _category('zs'),
     'lc' => _category('lu') | _category('ll') | _category('lt'),
     'l' || 'm' || 'n' || 'p' || 's' || 'z' || 'c' => _categoriesOf(name),
-    _ when _categories.contains(name) => _category(name),
+    _ when _kCategories.contains(name) => _category(name),
     _ => _fromSdk(name),
   };
 
   static final List<List<(int, int)>> _byCategory = _readCategories();
 
   static CharSet _category(String name) =>
-      CharSet(_byCategory[_categories.indexOf(name)]);
+      CharSet(_byCategory[_kCategories.indexOf(name)]);
 
   /// All categories that begin with [letter].
   static CharSet _categoriesOf(String letter) => CharSet([
-    for (final (index, name) in _categories.indexed)
+    for (final (index, name) in _kCategories.indexed)
       if (name.startsWith(letter)) ..._byCategory[index],
   ]);
 
   static List<List<(int, int)>> _readCategories() {
-    final result = List.generate(_categories.length, (_) => <(int, int)>[]);
+    final result = List.generate(_kCategories.length, (_) => <(int, int)>[]);
     var next = 0;
     for (var i = 0; i < kCategoryRuns.length;) {
       final letter = kCategoryRuns.codeUnitAt(i++);
