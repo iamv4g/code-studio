@@ -652,6 +652,39 @@ void main() {
     expect(match('(?P)[[:cntrl:]]', '\x85'), isNull);
   });
 
+  test('characters by their bytes', () {
+    for (final (bytes, text) in const [
+      (r'\x7f', '\x7f'),
+      (r'\xc2\x80', '\x80'),
+      (r'\xdf\xbf', '\u07ff'),
+      (r'\xe0\xa0\x80', '\u0800'),
+      (r'\xef\xbf\xbd', '\ufffd'),
+      (r'\xf0\x90\x80\x80', '\u{10000}'),
+      (r'\xf3\xa0\x84\x80', '\u{e0100}'),
+      (r'\xf4\x8f\xbf\xbf', '\u{10ffff}'),
+      (r'\177', '\x7f'),
+      (r'\303\251', 'é'),
+    ]) {
+      expect(match(bytes, text), text, reason: bytes);
+      expect(match('[$bytes]', text), text, reason: '[$bytes]');
+    }
+    expect(match(r'[\7]', '\x07'), '\x07');
+    expect(match(r'\xg', '\x00g'), '\x00g');
+    for (final pattern in const [
+      ...[r'\xc0', r'[\xc0]', r'\xc1\x80', r'\xf5\x80\x80\x80', r'\xc2\xc0'],
+      ...[r'\x80', r'\xbf', r'\xc2', r'\xc2a', r'\xe2\x80'],
+    ]) {
+      expect(
+        () => readOniguruma(pattern),
+        throwsFormatException,
+        reason: pattern,
+      );
+    }
+    for (final pattern in const [r'[\x80]', r'[\xbf]', r'[\xfe]', r'\xff']) {
+      expect(match(pattern, '\x80\xbf\xfeÿ'), isNull, reason: pattern);
+    }
+  });
+
   test('numbers of groups', () {
     expect(match(r'(a)\k<00000000000000000000001>', 'aa'), 'aa');
     expect(match('${'()' * 9}\\10', '\x08'), '\x08');
