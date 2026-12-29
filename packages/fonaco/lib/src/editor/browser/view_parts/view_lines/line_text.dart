@@ -104,9 +104,6 @@ class FontWidths() {
   /// Whether these letters are as wide as that.
   final Map<(int letter, _FontStyle), bool> _areCells = {};
 
-  /// The letters as images, with the same life: they do not depend on the theme.
-  GlyphAtlas? _atlas;
-
   @visibleForTesting
   int get letterCount => _areCells.length;
 }
@@ -135,13 +132,14 @@ class LineTypesetter({
   final Map<String, PartStyle> _styles = {};
   final Map<({PartStyle style, bool isMark}), TextStyle> _textStyles = {};
 
-  late final ({double ascent, double descent}) _metrics = () {
+  late final ({double ascent, double descent, double baseline}) _metrics = () {
     final paragraph = _layout(const [_Run('0', PartStyle())], .ltr);
     final LineMetrics(:ascent, :descent) = paragraph
         .computeLineMetrics()
         .single;
+    final baseline = paragraph.alphabeticBaseline;
     paragraph.dispose();
-    return (ascent: ascent, descent: descent);
+    return (ascent: ascent, descent: descent, baseline: baseline);
   }();
 
   /// How far the engine draws a text to the right of where it is put: half of the
@@ -154,26 +152,24 @@ class LineTypesetter({
   /// How far below the top of a line of this height its characters stand: a
   /// whole number of the pixels of the screen, so that all lines are as sharp.
   double baselineIn(double lineHeight) {
-    final (:ascent, :descent) = _metrics;
+    final (:ascent, :descent, baseline: _) = _metrics;
     final baseline = (lineHeight + ascent - descent) / 2;
-    return ((baseline * font.pixelRatio).roundToDouble() +
-            (GlyphAtlas.snaps ? 1 / 64 : 0)) /
-        font.pixelRatio;
+    return (baseline * font.pixelRatio).roundToDouble() / font.pixelRatio;
   }
 
   /// What draws plain text, or null if the font joins letters or has space between
-  /// them, so that only the engine knows how it looks.
-  late final GlyphAtlas? atlas =
+  /// them, so that only the engine knows how it looks. Who asks releases it.
+  GlyphAtlas? acquireAtlas() =>
       GlyphAtlas.isEnabled &&
           !_hasSpace &&
           font.isMonospace &&
           _joinsNothing.hasMatch(font.fontFeatureSettings)
-      ? widths._atlas ??= GlyphAtlas(
-          pixelRatio: font.pixelRatio,
+      ? .acquire(
+          font,
           cell: _cell,
           ascent: _metrics.ascent,
           descent: _metrics.descent,
-          fontSize: font.fontSize.toDouble(),
+          reported: _metrics.baseline,
           layout: (text, look) => _layout([
             _Run(
               text,
@@ -827,8 +823,9 @@ class LineText._(
       }
       final place = origin.translate(_start + piece.left, 0);
       if (atlas != null) {
-        if (piece.gridWith(this) case final grid?) {
-          atlas.add(grid, place);
+        if (piece.gridWith(this) case final grid? when atlas.add(grid, place)) {
+          // Most likely not needed again.
+          piece.dispose();
           continue;
         }
       }
@@ -1063,7 +1060,7 @@ class _Piece(final int start) {
     final paragraph = paragraphWith(line);
     canvas.drawParagraph(
       paragraph,
-      Offset(-indentWith(line), -GlyphAtlas.baselineOf(paragraph)),
+      Offset(-indentWith(line), -paragraph.alphabeticBaseline),
     );
     final gaps = [
       for (final item in items)
@@ -1083,7 +1080,7 @@ class _Piece(final int start) {
           text,
           Offset(
             boxes[i].left + indent - indentWith(line) - typesetter._indent,
-            -GlyphAtlas.baselineOf(text),
+            -text.alphabeticBaseline,
           ),
         );
         text.dispose();
@@ -1127,7 +1124,7 @@ class _OverflowButton(
   /// It is higher than the text and may reach into the lines around it. The text
   /// counts with whole pixels, as in a browser, so that the border is sharp.
   void paint(Canvas canvas, Offset origin) {
-    final (:ascent, :descent) = _typesetter._metrics;
+    final (:ascent, :descent, baseline: _) = _typesetter._metrics;
     final box = Rect.fromLTRB(
       origin.dx,
       origin.dy - ascent.roundToDouble() - _margin,
@@ -1156,7 +1153,7 @@ class _OverflowButton(
       _paragraph,
       origin.translate(
         _margin - _typesetter._indent,
-        -GlyphAtlas.baselineOf(_paragraph),
+        -_paragraph.alphabeticBaseline,
       ),
     );
   }
@@ -1181,8 +1178,7 @@ class LineLabel._(
         _paragraph,
         origin.translate(
           -_typesetter._indent,
-          _typesetter.baselineIn(lineHeight) -
-              GlyphAtlas.baselineOf(_paragraph),
+          _typesetter.baselineIn(lineHeight) - _paragraph.alphabeticBaseline,
         ),
       );
 

@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show Matrix4;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 
@@ -18,8 +18,39 @@ Tiếng Việt: Ấ Ậ Ẵ Ề Ộ Ữ đường dẫn của tệp không hợp
 e\u0301 and a\u0302\u0301 beside plain text; 中文字符 and שלום
 \ttab\tand a bit more != === => <= ~^''';
 
+Future<Uint8List> _paint(
+  TestEditor editor,
+  double ratio, {
+  bool isPlaced = false,
+}) async {
+  final recorder = PictureRecorder();
+  GlyphAtlas.place = isPlaced ? (offset: .zero, scale: ratio) : null;
+  editor.view.textLayer.paint(Canvas(recorder), const Size(900, 240));
+  GlyphAtlas.place = null;
+  final picture = recorder.endRecording();
+  // The engine scales a picture as it does a window.
+  final scene =
+      (SceneBuilder()
+            ..pushTransform(Matrix4.diagonal3Values(ratio, ratio, 1).storage)
+            ..addPicture(.zero, picture))
+          .build();
+  final image = await scene.toImage(
+    (900 * ratio).round(),
+    (240 * ratio).round(),
+  );
+  return (await image.toByteData())!.buffer.asUint8List();
+}
+
 void main() {
-  setUpAll(() => (FontLoader('JetBrains Mono')..addFont(Future.value(ByteData.sublistView(base64Decode(kFont.replaceAll('\n', '')))))).load());
+  setUpAll(
+    () =>
+        (FontLoader('JetBrains Mono')..addFont(
+              Future.value(
+                ByteData.sublistView(base64Decode(kFont.replaceAll('\n', ''))),
+              ),
+            ))
+            .load(),
+  );
   tearDown(() => GlyphAtlas.isEnabled = false);
 
   for (final ratio in [1.0, 1.25, 1.5, 2.0]) {
@@ -28,7 +59,7 @@ void main() {
         tester,
       ) async {
         await tester.runAsync(() async {
-          Future<List<int>> picture({required bool isEnabled}) async {
+          Future<Uint8List> picture({required bool isEnabled}) async {
             GlyphAtlas.isEnabled = isEnabled;
             final editor = TestEditor(_text, pixelRatio: ratio, width: 900);
             editor.viewModel.viewLayout.setScrollPosition(
@@ -36,24 +67,29 @@ void main() {
               scrollLeft: scroll,
             );
             editor.view.render();
-            final recorder = PictureRecorder();
-            final canvas = Canvas(recorder);
-            editor.view.textLayer.paint(canvas, const Size(900, 240));
-            final picture = recorder.endRecording();
-            // The engine scales a picture as it does a window.
-            final scene = (SceneBuilder()
-                  ..pushTransform(Matrix4.diagonal3Values(ratio, ratio, 1).storage)
-                  ..addPicture(.zero, picture))
-                .build();
-            final image = await scene.toImage((900 * ratio).round(), (240 * ratio).round());
-            final data = (await image.toByteData())!;
+            var result = await _paint(editor, ratio, isPlaced: isEnabled);
+            if (isEnabled) {
+              final atlas = GlyphAtlas.all.single;
+              expect(atlas.sheetCount, 0, reason: 'nothing for one picture');
+              await _paint(editor, ratio, isPlaced: true);
+              await atlas.fill();
+              expect(atlas.isTrusted, isTrue);
+              GlyphAtlas.pieceCount = GlyphAtlas.paragraphCount = 0;
+              result = await _paint(editor, ratio, isPlaced: true);
+              // ignore: avoid_print
+              print(
+                '${GlyphAtlas.pieceCount} from the atlas, ${GlyphAtlas.paragraphCount} not, '
+                '${atlas.slotCount} in ${atlas.sheetCount}, ${atlas.byteCount}',
+              );
+              expect(GlyphAtlas.pieceCount, greaterThan(1));
+            }
             editor.dispose();
-            return data.buffer.asUint8List();
+            expect(GlyphAtlas.all, isEmpty);
+            return result;
           }
 
           final before = await picture(isEnabled: false);
           final after = await picture(isEnabled: true);
-          expect(GlyphAtlas.last!.slotCount, greaterThan(50));
           var count = 0, most = 0, lit = 0;
           for (var i = 0; i < before.length; i++) {
             final difference = (before[i] - after[i]).abs();

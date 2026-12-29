@@ -6,6 +6,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../view/rendering_context.dart';
+import 'glyph_atlas.dart';
 import 'line_text.dart';
 import 'token_styles.dart';
 import 'view_line.dart';
@@ -26,6 +27,23 @@ class ViewLines(
   late _LineOptions _options = _LineOptions(_context);
   LineTypesetter? _typesetter;
   FontWidths _fontWidths = FontWidths();
+
+  /// What plain text can be drawn from, for as long as the font stays.
+  GlyphAtlas? _atlas;
+  bool _hasAskedForAtlas = false;
+  GlyphAtlas? get _currentAtlas {
+    if (!_hasAskedForAtlas) {
+      _hasAskedForAtlas = true;
+      _atlas = typesetter.acquireAtlas();
+    }
+    return _atlas;
+  }
+
+  void _releaseAtlas() {
+    _atlas?.release();
+    _atlas = null;
+    _hasAskedForAtlas = false;
+  }
 
   /// The lines of the last [prepare], and where they are.
   ViewportData? _viewport;
@@ -56,6 +74,7 @@ class ViewLines(
   void dispose() {
     _context.removeEventHandler(this);
     _lines.clear();
+    _releaseAtlas();
     super.dispose();
   }
 
@@ -80,6 +99,7 @@ class ViewLines(
         if (event.hasChanged(.fontInfo)) {
           _typesetter = null;
           _fontWidths = FontWidths();
+          _releaseAtlas();
         }
         _options = _LineOptions(_context);
         _invalidateAll();
@@ -151,6 +171,7 @@ class ViewLines(
   void onFontsChanged() {
     _typesetter = null;
     _fontWidths = FontWidths();
+    _releaseAtlas();
     _forgetWidth();
     _invalidateAll();
     forceShouldRender();
@@ -252,8 +273,10 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
-    final all = typesetter.atlas;
-    final atlas = all != null && all.fits ? (all..begin(canvas)) : null;
+    final atlas = switch (GlyphAtlas.place == null ? null : _currentAtlas) {
+      final it? when it.begin(canvas) => it,
+      _ => null,
+    };
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];
@@ -262,18 +285,17 @@ class ViewLines(
       }
       final left = line.leftIn(boxWidth) - scrollLeft;
       final height = _layout.getLineHeightForLineNumber(lineNumber);
+      final baseline =
+          (top + offset).toDouble() + typesetter.baselineIn(height.toDouble());
       line.paint(
         canvas,
-        Offset(
-          left,
-          (top + offset).toDouble() + typesetter.baselineIn(height.toDouble()),
-        ),
+        Offset(left, atlas?.settle(baseline) ?? baseline),
         from: -left,
         to: size.width - left,
         atlas: atlas,
       );
     }
-    atlas?.flush(canvas);
+    atlas?.end(canvas);
   }
 
   /// What draws the characters. Another one after a change of how they look.
