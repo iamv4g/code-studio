@@ -80,6 +80,9 @@ class _Reader(final String _text) {
 
   int _groupCount = 0;
   final Map<int, GroupNode> _groups = {};
+
+  /// The groups whose end has not been read.
+  final Set<int> _open = {};
   final Map<String, List<int>> _names = {};
   final List<(CallNode, _Reference)> _calls = [];
   int _highestBackreference = 0;
@@ -470,7 +473,10 @@ class _Reader(final String _text) {
     final index = ++_groupCount;
     if (index > _maxGroups) _fail('too many captures');
     if (name != null) (_names[name] ??= []).add(index);
-    return _groups[index] = GroupNode(index, _body(options));
+    _open.add(index);
+    final body = _body(options);
+    _open.remove(index);
+    return _groups[index] = GroupNode(index, body);
   }
 
   Node _absent(_Options options) {
@@ -530,7 +536,7 @@ class _Reader(final String _text) {
   }
 
   GroupCheckNode _groupCheck(_Reference reference) =>
-      GroupCheckNode(_referenced(reference));
+      GroupCheckNode(_withoutOpen(_referenced(reference)));
 
   Node _optionGroup(_Options options) {
     if (_next == _c(')')) _fail('undefined group option');
@@ -652,6 +658,13 @@ class _Reader(final String _text) {
     return [number];
   }
 
+  /// Within a group Oniguruma does not know the group, also when it has matched
+  /// before, as the second time in `(a|b\1)+`.
+  List<int> _withoutOpen(List<int> groups) => [
+    for (final group in groups)
+      if (!_open.contains(group)) group,
+  ];
+
   // ------------------------------------------------------------------ Escapes
 
   Node _escape(_Options options) {
@@ -716,6 +729,10 @@ class _Reader(final String _text) {
       _at++;
       return result;
     }
+    final start = _at;
+    // Oniguruma takes these two bytes, which are in no text.
+    if (_rawByte() case 0xfe || 0xff) return SetNode(CharSet.empty);
+    _at = start;
     return TextNode(_escapedText(), ignoreCase: options.ignoreCase);
   }
 
@@ -740,7 +757,7 @@ class _Reader(final String _text) {
 
   BackreferenceNode _backreference(List<int> groups, _Options options) =>
       BackreferenceNode(
-        groups,
+        _withoutOpen(groups),
         ignoreCase: options.ignoreCase,
         isWithin: groups.any((group) => _groups[group] == null),
       );
@@ -824,6 +841,10 @@ class _Reader(final String _text) {
     _at++;
     return _hexadecimal(2) ?? 0;
   }
+
+  /// Whether no character begins with [byte] in UTF-8.
+  static bool _isStrayByte(int byte) =>
+      byte >= 0x80 && (byte < 0xc0 || byte >= 0xfe);
 
   /// Joins [first] with the bytes that follow it to a code point in UTF-8.
   int _rawCodePoint(int first) {
@@ -980,10 +1001,14 @@ class _Reader(final String _text) {
   // ------------------------------------------------------------------ Classes
 
   Node _classNode(_Options options) {
-    final (:set, :isNegative) = _class(options);
-    if (!options.ignoreCase) return SetNode(isNegative ? ~set : set);
-    final closed = CaseFolding.close(set);
-    if (isNegative) return SetNode(~closed);
+    final (:set, :isNegative, :hasAllBytes) = _class(options);
+    final closed = options.ignoreCase ? CaseFolding.close(set) : set;
+    if (isNegative) {
+      // `[^\x80-\xff]` matches ASCII only, but `[^é\x80-\xff]` all others, too.
+      final onlyAscii = hasAllBytes && !closed.hasAnyOf(0x80, kMaxCodePoint);
+      return SetNode(_ascii(~closed, only: onlyAscii));
+    }
+    if (!options.ignoreCase) return SetNode(closed);
     final several = [
       for (final text in CaseFolding.several(closed))
         TextNode(text.runes.toList(), ignoreCase: true),
@@ -993,7 +1018,7 @@ class _Reader(final String _text) {
   }
 
   /// Reads a class after its bracket.
-  ({CharSet set, bool isNegative}) _class(_Options options) {
+  ({CharSet set, bool isNegative, bool hasAllBytes}) _class(_Options options) {
     if (++_depth > _maxDepth) _fail('parse depth limit over');
     final isNegative = _skipIf('^');
     final content = _ClassContent(_fail);
@@ -1005,7 +1030,11 @@ class _Reader(final String _text) {
         case 0x5d when !isFirst || !_hasClassEnd(): // ]
           if (isFirst) _fail('empty char-class');
           _depth--;
-          return (set: content.close(), isNegative: isNegative);
+          return (
+            set: content.close(),
+            isNegative: isNegative,
+            hasAllBytes: content.hasAllBytes,
+          );
         case 0x2d: // -
           final endsPart =
               _next == _c(']') || (_next == _c('&') && _peek(1) == _c('&'));
@@ -1018,7 +1047,7 @@ class _Reader(final String _text) {
               content.add(c);
             }
           } else {
-            final (:set, :isNegative) = _class(options);
+            final (:set, :isNegative, hasAllBytes: _) = _class(options);
             content.addClass(isNegative ? ~set : set);
           }
         case 0x26 when _skipIf('&'): // &
@@ -1042,7 +1071,9 @@ class _Reader(final String _text) {
       _at++;
       content.addSet(_property(c, options));
     } else if (_rawByte() case final byte?) {
-      content.add(_rawCodePoint(byte));
+      _isStrayByte(byte)
+          ? content.add(byte, isStrayByte: true)
+          : content.add(_rawCodePoint(byte));
     } else if (_codePoints() case final items?) {
       if (content.isInRange && items.first.$1 != items.first.$2) {
         _fail('invalid code point value');
@@ -1140,21 +1171,36 @@ class _ClassContent(final Never Function(String) _fail) {
   /// set.
   int? _last;
 
-  void add(int codePoint) {
+  /// Whether [_last] is a byte that is no character.
+  bool _isLastStray = false;
+
+  /// Whether it has a range such as `\x80-\xff`, with every byte that begins a
+  /// character of several.
+  bool hasAllBytes = false;
+
+  /// Adds a code point, or with [isStrayByte] a byte that begins no character:
+  /// `[\x80-\xff]` is valid and matches nothing, `[\x00-\xff]` all of ASCII.
+  void add(int codePoint, {bool isStrayByte = false}) {
     if (_state == .range) {
       final first = _last!;
       if (first > codePoint) _fail('empty range in char class');
+      _state = .complete;
+      if (isStrayByte && (first < 0x80 || _isLastStray)) {
+        if (first < 0x80) _ranges.add((first, 0x7f));
+        if (first < 0xc0 && codePoint >= 0xfe) hasAllBytes = true;
+        return;
+      }
       _ranges.add((
         first,
         codePoint > kMaxCodePoint ? kMaxCodePoint : codePoint,
       ));
-      _state = .complete;
       return;
     }
     if (codePoint > kMaxCodePoint) _fail('invalid code point value');
     _flush();
     _state = .value;
     _last = codePoint;
+    _isLastStray = isStrayByte;
   }
 
   /// Adds what stands for a set of its own, such as `\w`.
@@ -1164,6 +1210,7 @@ class _ClassContent(final Never Function(String) _fail) {
     _sets |= set;
     _state = .value;
     _last = null;
+    _isLastStray = false;
   }
 
   /// Adds a class within this one.
@@ -1190,6 +1237,7 @@ class _ClassContent(final Never Function(String) _fail) {
   void intersect() {
     _before = close();
     _ranges.clear();
+    hasAllBytes = false;
     _sets = CharSet.empty;
     _state = .start;
   }
@@ -1204,8 +1252,7 @@ class _ClassContent(final Never Function(String) _fail) {
   }
 
   void _flush() {
-    if (_state == .value) {
-      if (_last case final last?) _ranges.add((last, last));
-    }
+    if (_state != .value || _isLastStray) return;
+    if (_last case final last?) _ranges.add((last, last));
   }
 }

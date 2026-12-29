@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'case_folding.dart';
 import 'char_set.dart';
 import 'node.dart';
-import 'unicode_data.dart';
 
 /// What can stand at a position: one of the 128 characters of ASCII, any other
 /// one, or the end of the text.
@@ -197,15 +196,11 @@ class NextFinder {
       return _ignoringCase(several.runes.first)..add(.other);
     }
     final result = NextMask.of(CaseFolding.equalTo(codePoint));
-    if (_startsSeveral.contains(CaseFolding.fold(codePoint))) {
+    if (CaseFolding.startsSeveral.contains(CaseFolding.fold(codePoint))) {
       result.add(.other);
     }
     return result;
   }
-
-  static final Set<int> _startsSeveral = {
-    for (final text in kMultipleFolds.values) text.runes.first,
-  };
 }
 
 /// The set of what must stand next so that [node] matches, if that alone

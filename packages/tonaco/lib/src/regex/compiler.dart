@@ -383,10 +383,8 @@ class _Compiler(final RegexTree _tree) {
     return result;
   }();
 
-  /// Whether [group] is referred to while it runs, or runs itself.
-  bool _usesItself(GroupNode group) =>
-      (group.isCalled || _referenced.contains(group.index)) &&
-      _usesGroup(group.body, group.index);
+  /// Whether [group] may be referred to while it runs, or run within itself.
+  bool _usesItself(GroupNode group) => _usesGroup(group.body, group.index);
 
   bool _usesGroup(Node node, int group) => switch (node) {
     BackreferenceNode(:final groups) ||
@@ -417,17 +415,19 @@ class _Compiler(final RegexTree _tree) {
     if (max == null &&
         (min <= 1 || (size * min <= _maxCopied && !canBeEmpty))) {
       final again = inside | after;
-      for (var i = 0; i < min; i++) {
+      // A round that matches nothing is the last one, the first one, too.
+      final isInLoop = min == 1 && canBeEmpty;
+      for (var i = isInLoop ? 1 : 0; i < min; i++) {
         _emit(body, again);
       }
-      final head = _fork(inside, after, isLazy: isLazy);
+      final head = isInLoop ? null : _fork(inside, after, isLazy: isLazy);
       final start = _code.length;
       final exits = _loopBody(body, again, canBeEmpty: canBeEmpty);
       // The test for the next round stands at the end, which saves a jump.
       final tail = _fork(inside, after, isLazy: isLazy);
       _code[tail.inside] = start;
       _land(tail.after);
-      _land(head.after);
+      if (head != null) _land(head.after);
       exits.forEach(_land);
     } else if (max == 1 ||
         (max != null && size * max <= _maxCopied && !canBeEmpty)) {

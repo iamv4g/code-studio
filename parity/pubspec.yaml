@@ -6,5 +6,6 @@ environment:
 resolution: workspace
 dependencies:
   donaco: any
+  tonaco: any
 dev_dependencies:
   test: ^1.32.0

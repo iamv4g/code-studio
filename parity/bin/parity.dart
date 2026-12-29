@@ -75,8 +75,9 @@ Future<void> main(List<String> arguments) async {
       '--bundle',
       '--platform=node',
       '--format=esm',
-      // It finds its wasm beside itself.
+      // Each finds its wasm beside itself.
       '--external:@vscode/diff',
+      '--external:vscode-oniguruma',
       '--alias:sinon=./parity/upstream/sinonStandIn.ts',
       '--log-level=warning',
       '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'

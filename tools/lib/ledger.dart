@@ -313,7 +313,7 @@ Iterable<String> _ownTestsOf(String path, Set<String> existing) {
 }
 
 /// The packages whose files the ledger knows.
-const kPackages = ['packages/donaco/', 'packages/fonaco/'];
+const kPackages = ['packages/donaco/', 'packages/fonaco/', 'packages/tonaco/'];
 
 /// A row of `other_tests.tsv`: a test file that no row of `units.tsv` names and
 /// that does not stand where [ownUnits] looks for it.

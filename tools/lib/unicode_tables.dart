@@ -1,6 +1,8 @@
 /// Turns the tables of Unicode in the sources of Oniguruma into Dart.
 library;
 
+import 'dart:math';
+
 /// The general categories, in the order of `GeneralCategory` in `tonaco`.
 const kCategories = [
   ...['Lu', 'Ll', 'Lt', 'Lm', 'Lo', 'Mn', 'Mc', 'Me', 'Nd', 'Nl', 'No'],
@@ -10,7 +12,7 @@ const kCategories = [
 
 const _names = {'Nd': 'Digit', 'Cc': 'Cntrl'};
 
-typedef _Range = (int first, int last);
+typedef CodeRange = (int first, int last);
 
 String writeUnicodeTables({required String properties, required String folds}) {
   final byCategory = {
@@ -49,35 +51,32 @@ const kUnicodeVersion = $version;
 
 /// The general category of each code point, in their order: a letter for the
 /// category, then how many follow each other if it is more than one.
-const kCategoryRuns =
-${_lines('$categories')};
+const kCategoryRuns =${_lines('$categories')};
 
 /// Alphabetic code points that are neither letters nor letter numbers: how many
 /// are left out, then how many follow each other.
-const kOtherAlphabetic =
-${_lines(others('Alpha', ['Lu', 'Ll', 'Lt', 'Lm', 'Lo', 'Nl']))};
+const kOtherAlphabetic =${_lines(others('Alpha', ['Lu', 'Ll', 'Lt', 'Lm', 'Lo', 'Nl']))};
 
 /// Lowercase code points of another category than Ll, in the same form.
-const kOtherLowercase =
-${_lines(others('Lower', ['Ll']))};
+const kOtherLowercase =${_lines(others('Lower', ['Ll']))};
 
 /// Uppercase code points of another category than Lu, in the same form.
-const kOtherUppercase =
-${_lines(others('Upper', ['Lu']))};
+const kOtherUppercase =${_lines(others('Upper', ['Lu']))};
 
 /// Code points that are equal to one other when the case does not matter: the
 /// first, how many there are, how far apart, and how far away the other is.
-const kSimpleFolds = <int>[
-${_numbers(_joined(simple))}];
+const kSimpleFolds =${_lines(_joined(simple).map((fold) => fold.join(' ')).join(','))};
 
-/// Code points that are equal to several others when the case does not matter.
-const kMultipleFolds = <int, String>{
-${[for (final MapEntry(:key, :value) in multiple.entries) "  ${_hex(key)}: '${value.map((c) => '\\u${c.toRadixString(16).padLeft(4, '0')}').join()}',\n"].join()}};
+/// Code points that are equal to several others when the case does not matter:
+/// itself and the others.
+const kMultipleFolds =${_lines([
+    for (final MapEntry(:key, :value) in multiple.entries) [key, ...value].join(' '),
+  ].join(','))};
 ''';
 }
 
 /// The ranges of the array for [name] in `unicode_property_data.c`.
-List<_Range> readRanges(String source, String name) {
+List<CodeRange> readRanges(String source, String name) {
   final start = source.indexOf('\nCR_$name[] = {');
   if (start < 0) throw FormatException('No property $name');
   final numbers = [
@@ -136,9 +135,9 @@ final _number = RegExp('0x[0-9a-fA-F]+');
 }
 
 /// Joins what is one or two apart and goes as far.
-List<int> _joined(Map<int, int> folds) {
+List<List<int>> _joined(Map<int, int> folds) {
   final keys = folds.keys.toList()..sort();
-  final result = <int>[];
+  final result = <List<int>>[];
   for (var i = 0; i < keys.length;) {
     final delta = folds[keys[i]]! - keys[i];
     var step = 1;
@@ -152,19 +151,19 @@ List<int> _joined(Map<int, int> folds) {
       }
     }
     if (end == i + 1) step = 1;
-    result.addAll([keys[i], end - i, step, delta]);
+    result.add([keys[i], end - i, step, delta]);
     i = end;
   }
   return result;
 }
 
 /// Those of [ranges] that are not in [except].
-List<_Range> _subtract(List<_Range> ranges, List<_Range> except) {
+List<CodeRange> _subtract(List<CodeRange> ranges, List<CodeRange> except) {
   final known = <int>{
     for (final (first, last) in except)
       for (var c = first; c <= last; c++) c,
   };
-  final result = <_Range>[];
+  final result = <CodeRange>[];
   for (final (first, last) in ranges) {
     for (var c = first; c <= last; c++) {
       if (known.contains(c)) continue;
@@ -178,7 +177,7 @@ List<_Range> _subtract(List<_Range> ranges, List<_Range> except) {
   return result;
 }
 
-String _gaps(List<_Range> ranges) {
+String _gaps(List<CodeRange> ranges) {
   final numbers = <int>[];
   var next = 0;
   for (final (first, last) in ranges) {
@@ -188,22 +187,12 @@ String _gaps(List<_Range> ranges) {
   return numbers.join(' ');
 }
 
+/// The literal of [text], as the formatter leaves it.
 String _lines(String text) {
   const width = 74;
+  if (text.length < 40) return " '$text'";
   return [
     for (var i = 0; i < text.length; i += width)
-      "    '${text.substring(i, i + width < text.length ? i + width : text.length)}'",
-  ].join('\n');
+      "\n    '${text.substring(i, min(i + width, text.length))}'",
+  ].join();
 }
-
-String _numbers(List<int> values) {
-  final lines = StringBuffer();
-  for (var i = 0; i < values.length; i += 4) {
-    lines.writeln(
-      '  ${_hex(values[i])}, ${values.sublist(i + 1, i + 4).join(', ')}, //',
-    );
-  }
-  return '$lines';
-}
-
-String _hex(int value) => '0x${value.toRadixString(16)}';

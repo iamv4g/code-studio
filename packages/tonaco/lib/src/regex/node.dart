@@ -74,7 +74,7 @@ class const BackreferenceNode(
   final List<int> groups, {
   final bool ignoreCase = false,
 
-  /// Whether it stands within one of [groups].
+  /// Whether it stands before the end of a group that it names.
   final bool isWithin = false,
 }) extends Node;
 

@@ -1,0 +1,307 @@
+import 'package:tonaco/src/regex/compiler.dart';
+import 'package:tonaco/src/regex/machine.dart';
+import 'package:tonaco/src/regex/oniguruma_reader.dart';
+import 'package:tonaco/src/regex/program.dart';
+
+import '../scenario.dart';
+
+String _pick(Rng rng, List<String> list) => list[rng.below(list.length)];
+
+/// Compares what expressions match with the wasm of `vscode-oniguruma`.
+///
+/// Nearly all of the expressions are valid. Left out is what
+/// `port/notes/coloring.md` names as different on purpose, and that in which the
+/// wasm is wrong: in a look-behind `\b`, `\R` and several repeats alone that can
+/// all be empty, an absent function within another one, and without the case `ß`
+/// beside another `s` and `ẞ` for `ß` in a reference.
+class RegexScenario extends Scenario {
+  const RegexScenario();
+
+  @override
+  String get name => 'regex';
+
+  @override
+  Object? generate(Rng rng) {
+    var pattern = _Expression(rng).alternation(1 + rng.below(4));
+    final ignoresCase = pattern.contains('(?i');
+    if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
+    final letters = [
+      ..._letters,
+      if (!ignoresCase || !_reference.hasMatch(pattern)) 'ẞ',
+    ];
+    return {
+      'pattern': pattern,
+      'searches': [for (var i = 0; i < 3; i++) _search(rng, letters)],
+    };
+  }
+
+  static final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
+  static final _reference = RegExp(r'\\d');
+
+  static Map<String, Object?> _search(Rng rng, List<String> all) {
+    // Often of few letters, so that more of them match.
+    final letters = rng.below(2) == 0 ? const ['a', 'b', 'c'] : all;
+    final parts = [for (var i = rng.below(12); i > 0; i--) _pick(rng, letters)];
+    final start = rng.below(3) == 0
+        ? parts.take(rng.below(parts.length + 1)).join().length
+        : 0;
+    return {
+      'text': parts.join(),
+      'start': start,
+      'options': rng.below(4) == 0 ? rng.below(8) : 0,
+    };
+  }
+
+  static const _letters = [
+    ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
+    ...['S', 'K', 'k', '\u212a', '_', '1', '-', 'A', 'B'],
+  ];
+
+  @override
+  Object? run(Object? input) {
+    final {
+      'pattern': pattern as String,
+      'searches': searches as List<Object?>,
+    } = input! as Map<String, Object?>;
+    final Program program;
+    try {
+      program = compile(readOniguruma(pattern));
+    } on FormatException {
+      return 'not valid';
+    }
+    final machine = Machine();
+    return [
+      for (final search in searches.cast<Map<String, Object?>>())
+        _find(program, machine, search),
+    ];
+  }
+
+  static Object? _find(
+    Program program,
+    Machine machine,
+    Map<String, Object?> search,
+  ) {
+    final options = search['options']! as int;
+    machine
+      ..setText(search['text']! as String)
+      ..stepsLeft = 10000000;
+    final result = machine.search(
+      program,
+      search['start']! as int,
+      SearchOptions(
+        isTextStart: options & 1 == 0,
+        isTextEnd: options & 2 == 0,
+        isSearchStart: options & 4 == 0,
+      ),
+    );
+    return switch (result) {
+      // The wasm gives up, too, and does not say so.
+      .failed || .gaveUp => null,
+      .matched => [
+        for (var group = 0; group < program.groupCount; group++)
+          _placeOf(group, machine),
+      ],
+    };
+  }
+}
+
+/// Where [group] matched. The wasm does not tell a group without a match from an
+/// empty one at the end of the text.
+List<int>? _placeOf(int group, Machine machine) {
+  final (start, end) = (machine.startOf(group), machine.endOf(group));
+  final isUnknown = group > 0 && start == machine.length && end == start;
+  return start < 0 || isUnknown ? null : [start, end];
+}
+
+/// Makes an expression.
+class _Expression(final Rng rng) {
+  int _groups = 0;
+
+  /// The groups that have ended. Only those can be referred to if the expression
+  /// has calls: in a group that runs once more within itself, the wasm mixes the
+  /// new start with the old end.
+  final List<int> _closed = [];
+  late final bool _hasCalls = rng.below(2) == 0;
+
+  static const _texts = [
+    ...['a', 'b', 'c', 'ab', 'ba', 'abc', 'x', r'\n', ' ', 'é', '日', '😀'],
+    ...['ß', 's', 'ss', 'K', 'k', '_', '1', '-'],
+  ];
+  static const _sets = [
+    ...['.', r'\w', r'\W', r'\s', r'\S', r'\d', '[ab]', '[^a]', r'[^ab\n]'],
+    ...['[a-c]', '[[:alpha:]]', r'[^\s]', r'\h', r'\O', r'\N', '[éa]', '[^é]'],
+    ...[
+      r'[a\x80-\xff]',
+      r'[^b\x80-\xff]',
+      '[日-月]',
+      r'\p{L}',
+      r'\p{Lu}',
+      r'[\w&&[^a]]',
+      '[😀a]',
+      '[ß]',
+    ],
+  ];
+  static const _assertions = [
+    ...['^', r'$', r'\b', r'\B', r'\A', r'\z', r'\Z', r'\G', r'\K'],
+    ...['(?=a)', '(?!a)', '(?<=a)', '(?<!a)', '(?<=^|b)', r'(?=$|b)'],
+  ];
+  static const _counts = [
+    ...['*', '+', '?', '*?', '+?', '??', '*+', '++', '?+', '{2}', '{1,2}'],
+    ...['{0,2}?', '{2,}', '{,2}', '{2,1}', '{1,3}', '{2,}?'],
+  ];
+
+  String alternation(int depth) => [
+    sequence(depth),
+    for (var i = rng.below(3); i > 0; i--)
+      rng.below(12) == 0 ? '' : sequence(depth),
+  ].join('|');
+
+  String sequence(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _node(depth)].join();
+
+  String _node(int depth) {
+    final kind = rng.below(20);
+    if (depth <= 0 || kind < 5) return _pick(rng, _texts);
+    final inner = depth - 1;
+    switch (kind) {
+      case < 8:
+        return _pick(rng, const [..._sets, r'b\R']);
+      case < 10:
+        return _pick(rng, _assertions);
+      case < 13:
+        return _repeat(_node(inner));
+      case < 15:
+        return sequence(inner);
+      case 15:
+        final group = ++_groups;
+        final name = rng.below(4) == 0 ? '?<n$group>' : '';
+        final body = alternation(inner);
+        _closed.add(group);
+        return '($name$body)';
+      case 16:
+        return '(?:${alternation(inner)})';
+      case 17:
+        return switch (rng.below(4)) {
+          0 => '(?=${alternation(inner)})',
+          1 => '(?!${alternation(inner)})',
+          2 => '(?<=${_behind(inner)})',
+          _ => '(?<!${_behind(inner)})',
+        };
+      case 18:
+        return _special(inner);
+      default:
+        if (_groups == 0) return _pick(rng, _texts);
+        final group = 1 + rng.below(_groups);
+        if (_hasCalls && rng.below(2) == 0) return '\\g<$group>';
+        if (!_hasCalls) return '\\$group';
+        if (_closed.isEmpty) return _pick(rng, _texts);
+        return '\\${_closed[rng.below(_closed.length)]}';
+    }
+  }
+
+  String _special(int depth) => switch (rng.below(8)) {
+    0 || 1 => '(?>${alternation(depth)})',
+    2 => '(?i:${alternation(depth)})',
+    3 when _groups > 0 =>
+      'a(?(${1 + rng.below(_groups)})${sequence(depth)}|${sequence(depth)})',
+    4 => 'a(?(${alternation(depth)})${sequence(depth)}|${sequence(depth)})',
+    5 => '(?~${_pick(rng, _texts)}${_pick(rng, const ['', '', 'a*', '|b'])})',
+    6 => '(?i)${sequence(depth)}',
+    _ => '(?m:${alternation(depth)})',
+  };
+
+  /// What can stand in a look-behind, and what the wasm matches right there.
+  String _behind(int depth) =>
+      [for (var i = 1 + rng.below(3); i > 0; i--) _sequenceBehind(depth)]
+          .join('|');
+
+  String _sequenceBehind(int depth) {
+    final nodes = [
+      for (var i = 1 + rng.below(3); i > 0; i--) _nodeBehind(depth),
+    ];
+    final areRepeats = nodes.every((node) => _isRepeat.hasMatch(node));
+    if (nodes.length > 1 && areRepeats) nodes.add(_pick(rng, _texts));
+    return nodes.join();
+  }
+
+  static final _isRepeat = RegExp(r'[*+?}]$');
+
+  String _nodeBehind(int depth) => switch (rng.below(8)) {
+    < 3 => _pick(rng, _texts),
+    3 || 4 => _pick(rng, _sets),
+    5 => _pick(rng, const ['^', r'$', r'\G', '(?<=a)']),
+    6 => '${_pick(rng, _sets)}${_pick(rng, _counts)}',
+    _ => '(?>${_pick(rng, _texts)}|${_pick(rng, _texts)})',
+  };
+
+  /// An assertion alone cannot be repeated.
+  String _repeat(String node) {
+    final body = switch (node) {
+      // With that at the start, a scanner of one expression looks only where the
+      // search begins.
+      r'\O' => '[^\u0001]',
+      _ when _isOne(node) => node,
+      _ when _assertion.hasMatch(node) => '(?:a$node)',
+      _ => '(?:$node)',
+    };
+    return '$body${_pick(rng, _counts)}';
+  }
+
+  static final _assertion = RegExp(r'^(?:[\^$]|\\[bBAzZGK]|\(\?<?[=!])');
+
+  /// Whether a count behind [node] is one for all of it.
+  static bool _isOne(String node) =>
+      node.runes.length == 1 || _sets.contains(node);
+}
+
+/// Compares which expressions are valid.
+///
+/// Left out is what Oniguruma knows and `port/notes/coloring.md` names as not
+/// supported, because no grammar has it.
+class RegexSyntaxScenario extends Scenario {
+  const RegexSyntaxScenario();
+
+  @override
+  String get name => 'regexSyntax';
+
+  static const _parts = [
+    ...['a', 'b', '(', ')', '[', ']', '-', '^', r'$', '|', '*', '+', '?', '{'],
+    ...['}', '{2}', '{,3}', '{1,2}', '{3,1}', r'\', r'\w', r'\d', r'\1', r'\2'],
+    ...[r'\b', r'\x41', r'\x{41}', r'\x{41 42-43}', r'\u0041', r'\101', r'\0'],
+    ...[r'\8', r'\cA', r'\M-a', r'\p{L}', r'\p{^Lu}', r'\P{^x}', '(?:', '(?='],
+    ...['(?!', '(?<=', '(?<!', '(?>', '(?<n>', r'\k<n>', r'\g<n>', r'\g<1>'],
+    ...[r'\g<0>', r'\k<-1>', '(?i)', '(?i:', '(?-i)', '(?x)', '(?mx:', ' '],
+    ...['#', '\n', '(?#c)', '(?(1)', '(?(<n>)', '(?(', '(?~', '(?~|', '&&'],
+    ...['[:alpha:]', '[:^digit:]', '[:foo:]', '[[:', 'ß', 'é', r'\xE3\x81\x82'],
+    ...[r'\R', r'\K', r'\N', r'\O', r'\h', r'\G', r'\A', r'\o{101}', 'ss', ','],
+    ...['1', ':', r'\Q', '(?W)', '(?P:', '[^', '[a-', '[]', r'\-'],
+    ...[r'\x80', r'\xff', '日'],
+  ];
+
+  @override
+  Object? generate(Rng rng) {
+    final expression = StringBuffer();
+    var open = 0;
+    for (var i = 1 + rng.below(9); i > 0; i--) {
+      final part = _pick(rng, _parts);
+      expression.write(part);
+      if (part.startsWith('(')) open++;
+      if (part == ')') open--;
+    }
+    if (open > 0 && rng.below(4) > 0) expression.write(')' * open);
+    // Oniguruma takes a look-behind that calls what limits the text, but only
+    // where that runs itself.
+    final result = '$expression';
+    return result.contains(r'\g') ? result.replaceAll('(?~|', '(?~') : result;
+  }
+
+  @override
+  Object? run(Object? input) {
+    try {
+      readOniguruma(input! as String);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+}
