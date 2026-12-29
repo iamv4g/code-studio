@@ -104,6 +104,7 @@ const _dextmateScenarios = {
   'regexSyntax',
   'textmateLines',
   'textmatePlist',
+  'textmateTheme',
 };
 
 /// A pair of files with inputs and their upstream results.

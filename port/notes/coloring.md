@@ -1,6 +1,6 @@
 # Coloring by TextMate grammars
 
-`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, and the loading of grammars.
+`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, the loading of grammars, and the themes.
 
 ## The regular expressions
 
@@ -133,3 +133,19 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 - **A grammar has the scope that it was asked for with,** whatever its own `scopeName` says. Upstream refuses the grammar of a file with another one, and leaves an included one out without a word. Where there is no grammar at all, `load` gives null, and upstream throws.
 - **After an error a grammar can be read again.** Upstream keeps the error.
 - **Only the grammars injected into that of the file are read.** Those for the included ones have no use, and upstream reads them too.
+
+## Themes
+
+`TokenTheme` says how a scope looks, from the rules of a theme. Those are the `settings` of a theme for TextMate, which VS Code calls `tokenColors`.
+
+- **A theme stays the JSON it was read from,** as a grammar does. A value of a wrong type counts as missing. Upstream throws for a setting that is null, and for a list of scopes with something that is not a text.
+- **What a rule does not say is null** for the fonts, and `FontStyle.notSet` or the number 0 for the rest. Upstream has an empty text and 0 for fonts, and mixes them with null.
+- **A scope inherits in two ways,** which are easy to confuse. Within the theme `a.b` has what is said of `a`, and that is worked out when the theme is read. What is still open then comes from the scope around it in the line.
+- **The font of the whole text counts for each scope that has none,** also within one that has. A color does not: it goes on inward. And of two settings without a scope the later one takes the font of the other away, even if it has none itself. Both are so in upstream.
+- **Which of two rules is more exact is no real order** when some have a `>`: a rule can be equal to two others that are not equal to each other. The result then depends on the way of sorting, and so on the engine that runs upstream: Node 26.5 and VS Code 1.151.1 sort 8 to 15 rules in two ways. The port puts one rule after the other into its place by halves, as VS Code does with up to 11. In 40000 themes with 2 to 10 rules for one scope, many of them with a `>`, it gives what the code of upstream gives when it runs within VS Code. Node gives something else in 5 of them.
+- **A number that is too large for its place in the 32 bits** loses its upper bits. In upstream it runs over into the next place, so that the color 512 changes the one behind the text. There is room for 511 colors in front and 255 behind.
+- **A color map can have its colors in small letters.** Upstream does not find those. One in capitals wins, as it does there.
+
+### How it is checked
+
+The tests of `themes.test.ts` but for those that color whole files, and the scenario `textmateTheme`, which compares random themes, color maps and scopes, and the numbers for a token. One helper of upstream compares only the color maps of two themes, because it takes the rest of what it expects from the theme that it tests. The ported test compares all.

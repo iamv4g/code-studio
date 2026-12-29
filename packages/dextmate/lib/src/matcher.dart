@@ -1,3 +1,5 @@
+import 'utils.dart';
+
 /// To which scopes something belongs, as `L:text.html - (comment, string)` says.
 ///
 /// Names behind each other have to be within each other, `-` stands before what
@@ -103,16 +105,10 @@ class _Parser(String text) {
 bool _areWithin(List<String> scopes, List<String> names) {
   var next = 0;
   for (final name in names) {
-    while (next < scopes.length && !_isKindOf(scopes[next], name)) {
+    while (next < scopes.length && !isKindOf(scopes[next], name)) {
       next++;
     }
     if (next++ == scopes.length) return false;
   }
   return true;
 }
-
-/// Whether [scope] is [name] or a more exact one, as `string.quoted` is of
-/// `string`.
-bool _isKindOf(String scope, String name) =>
-    scope.startsWith(name) &&
-    (scope.length == name.length || scope.codeUnitAt(name.length) == 0x2e);

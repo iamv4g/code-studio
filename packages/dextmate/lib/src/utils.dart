@@ -37,3 +37,23 @@ final _signs = RegExp(r'[\\|([{}\]).?*+^$]');
 /// An expression that matches [text] and nothing else.
 String escapeRegExpCharacters(String text) =>
     text.replaceAllMapped(_signs, (sign) => '\\${sign[0]}');
+
+/// Whether [scope] is [name] or a more exact one, as `string.quoted` is of
+/// `string`.
+bool isKindOf(String scope, String name) =>
+    scope.startsWith(name) &&
+    (scope.length == name.length || scope.codeUnitAt(name.length) == 0x2e);
+
+/// Compares lists of names, the shorter one first. None at all comes before an
+/// empty one.
+int compareNames(List<String>? a, List<String>? b) {
+  if (a == null || b == null) {
+    return (a == null ? 0 : 1) - (b == null ? 0 : 1);
+  }
+  if (a.length != b.length) return a.length - b.length;
+  for (var i = 0; i < a.length; i++) {
+    final result = a[i].compareTo(b[i]);
+    if (result != 0) return result;
+  }
+  return 0;
+}

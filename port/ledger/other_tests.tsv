@@ -1,4 +1,6 @@
 test	dart	reason
+packages/dextmate/test/regex/oniguruma_test.dart	packages/dextmate/lib/src/regex/machine.dart	Runs the tests of Oniguruma, which are written in C.
+packages/dextmate/test/regex/program_listing_test.dart	packages/dextmate/lib/src/regex/compiler.dart	Reads the programs that the compiler makes, whose length no match shows.
 packages/donaco/test/base/test/common/utils_test.dart		Tests the helpers of the tests, utils.dart beside it, which are no part of the package.
 packages/donaco/test/editor/test/browser/config/editor_layout_provider_test.dart	packages/donaco/lib/src/editor/common/config/editor_layout_info.dart	Upstream has the layout in editorOptions.ts, and this test beside the browser.
 packages/donaco/test/editor/test/browser/controller/edit_context/edit_context_places_test.dart	packages/donaco/lib/src/editor/browser/controller/edit_context/edit_context.dart	Types at random and looks at each letter, on each system. The test at the same place has the single cases.
@@ -7,5 +9,3 @@ packages/donaco/test/upstream_version_test.dart		Tests a constant of donaco.dart
 packages/fonaco/example/test/example_test.dart		Tests the example, which is no part of the package.
 packages/fonaco/test/comparison/view_comparison_test.dart		Answers the inputs of parity/bin/view.dart, which compares the whole view.
 packages/fonaco/test/support/test_font_test.dart		Tests the font that the other tests use.
-packages/dextmate/test/regex/oniguruma_test.dart	packages/dextmate/lib/src/regex/machine.dart	Runs the tests of Oniguruma, which are written in C.
-packages/dextmate/test/regex/program_listing_test.dart	packages/dextmate/lib/src/regex/compiler.dart	Reads the programs that the compiler makes, whose length no match shows.
