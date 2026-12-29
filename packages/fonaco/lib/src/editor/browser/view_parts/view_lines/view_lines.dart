@@ -303,7 +303,7 @@ class ViewLines(
         atlas: atlas,
       );
     }
-    atlas?.end(canvas);
+    atlas?.end();
   }
 
   /// Makes some of the paragraphs that the atlas has spared until now. All at once

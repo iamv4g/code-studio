@@ -833,6 +833,7 @@ class LineText._(
           continue;
         }
       }
+      atlas?.drawAdded();
       piece.paint(canvas, place, this);
     }
     if (_overflow case final overflow?) {
@@ -841,6 +842,7 @@ class LineText._(
       }
       final left = _direction == .rtl ? 0.0 : _textWidth;
       if (left < to) {
+        atlas?.drawAdded();
         overflow.paint(canvas, origin.translate(left, 0));
       }
     }

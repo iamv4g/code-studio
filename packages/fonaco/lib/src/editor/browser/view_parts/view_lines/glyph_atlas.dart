@@ -144,6 +144,8 @@ class GlyphAtlas._(
   /// Which need the [_high] room although they are ASCII, and which do not even have
   /// enough of that.
   final Set<_Key> _tall = {};
+
+  /// What stays a paragraph, also because its look depends on more than its key.
   final Set<_Key> _tooLarge = {};
   _Room _roomOf(_Key key) =>
       key.charCode < 0x7F && !key.style.isItalic && !_tall.contains(key)
@@ -189,6 +191,8 @@ class GlyphAtlas._(
     _dy = transform[13] / transform[5] + place.offset.dy / _ratio;
     _paintCount++;
     _wanted.clear();
+    _canvas = canvas;
+    _forgetRows();
     // Until then nothing is looked for either.
     return _sheets.isNotEmpty || !fillsAlone || _age.elapsed >= fillDelay;
   }
@@ -216,6 +220,25 @@ class GlyphAtlas._(
   double _rowOf(double y, double reported) =>
       (_dy + y - reported + reported.roundToDouble()) * _ratio + 0.5;
 
+  late Canvas _canvas;
+
+  /// The row of the baseline of what was added last, and how far down the characters
+  /// that wait to be drawn reach: those of that line, and those of the lines above it.
+  int _row = _kNowhere;
+  int _bottom = _kNowhere;
+  int _bottomAbove = _kNowhere;
+  static const _kNowhere = -1000000000;
+
+  void _forgetRows() => _row = _bottom = _bottomAbove = _kNowhere;
+
+  /// Draws what was added until now, so that what is drawn next covers it as it does
+  /// without an atlas.
+  void drawAdded() {
+    if (_row != _kNowhere) {
+      _drawAdded();
+    }
+  }
+
   /// Adds the characters of [glyphs], the first at [origin] on the baseline. Returns
   /// false if they have to be drawn as a paragraph.
   bool add(GridGlyphs glyphs, Offset origin) {
@@ -230,6 +253,16 @@ class GlyphAtlas._(
       return false;
     }
     pieceCount++;
+    if (row != _row) {
+      _bottomAbove = math.max(_bottomAbove, _bottom);
+      _bottom = _kNowhere;
+    }
+    // Such as an accent above a capital letter that reaches into the line above
+    if (row + glyphs._inkTop < _bottomAbove) {
+      _drawAdded();
+    }
+    _row = row;
+    _bottom = math.max(_bottom, row + glyphs._inkBottom);
     final GridGlyphs(_slots: slots, _places: places, _passes: passes) = glyphs;
     final scale = 1 / _ratio;
     for (var i = 0; i < places.length; i++) {
@@ -254,18 +287,23 @@ class GlyphAtlas._(
   static const _kTie = 1e-3;
 
   /// Draws what was added, and gets what was missing.
-  void end(Canvas canvas) {
+  void end() {
+    drawAdded();
+    if (_wanted.isNotEmpty && _paintCount > 1 && !isDraft) {
+      _fillLater();
+    }
+  }
+
+  void _drawAdded() {
+    _forgetRows();
     for (var pass = 0, isLast = false; !isLast; pass++) {
       isLast = true;
       for (final sheet in _sheets) {
-        if (sheet.drawTo(canvas, pass, isSoft: isDraft || isLikely)) {
+        if (sheet.drawTo(_canvas, pass, isSoft: isDraft || isLikely)) {
           sheet.lastPaint = _paintCount;
         }
         isLast = isLast && sheet.passCount <= pass + 1;
       }
-    }
-    if (_wanted.isNotEmpty && _paintCount > 1 && !isDraft) {
-      _fillLater();
     }
   }
 
@@ -357,6 +395,10 @@ class GlyphAtlas._(
     // picture needs too, without an end.
     _sheets.add(sheet..lastPaint = _paintCount);
     for (final (i, key) in sheet.keys.indexed) {
+      if (sheet.uncertain.contains(i)) {
+        _tooLarge.add(key);
+        continue;
+      }
       final ink = sheet.ink[i];
       if (ink == null) {
         (room == _low ? _tall : _tooLarge).add(key);
@@ -373,8 +415,7 @@ class GlyphAtlas._(
         bottom: top + room.height,
         baseline: room.baseline,
         reported: sheet.baselines[i],
-        inkFrom: ink.from,
-        inkTo: ink.to,
+        ink: ink,
       );
     }
     _generation++;
@@ -426,11 +467,17 @@ class GlyphAtlas._(
   );
   static int _byteCountOf((int, int) size) => size.$1 * size.$2 * 4;
 
-  Future<_Sheet> _makeSheet(List<_Key> keys, _Room room) async {
-    sheetsMade++;
+  /// Draws [keys] into the slots of a sheet, all of them [dx] and [dy] pixels beside
+  /// their places. [baselines] gets where the engine says that the baseline of each is.
+  Future<(Image, ByteData)> _drawSlots(
+    List<_Key> keys,
+    _Room room, {
+    double dx = 0,
+    double dy = 0,
+    List<double>? baselines,
+  }) async {
     final recorder = PictureRecorder();
     final canvas = Canvas(recorder);
-    final baselines = <double>[];
     final paragraphs = <(int, GlyphStyle), Paragraph>{};
     for (final (i, (:charCode, :quarter, :style)) in keys.indexed) {
       final paragraph = paragraphs[(charCode, style)] ??= _layout(
@@ -438,7 +485,7 @@ class GlyphAtlas._(
         style,
       );
       final baseline = paragraph.alphabeticBaseline;
-      baselines.add(baseline);
+      baselines?.add(baseline);
       final left = (i % _columns * room.width).toDouble();
       final top = (i ~/ _columns * room.height).toDouble();
       canvas
@@ -452,8 +499,8 @@ class GlyphAtlas._(
         ..drawParagraph(
           paragraph,
           Offset(
-            (left + _left + quarter / 4) / _ratio,
-            (top + room.baseline) / _ratio - baseline.roundToDouble(),
+            (left + _left + quarter / 4 + dx) / _ratio,
+            (top + room.baseline + dy) / _ratio - baseline.roundToDouble(),
           ),
         )
         ..restore();
@@ -463,17 +510,7 @@ class GlyphAtlas._(
     try {
       // Not `toImageSync`, which does not tell when there is no image.
       final image = await picture.toImage(width, height);
-      final pixels = (await image.toByteData())!;
-      return _Sheet(
-        keys,
-        baselines,
-        image,
-        room: room,
-        byteCount: _byteCountOf((width, height)),
-        ink: [
-          for (var i = 0; i < keys.length; i++) _inkOf(pixels, width, i, room),
-        ],
-      );
+      return (image, (await image.toByteData())!);
     } finally {
       picture.dispose();
       for (final paragraph in paragraphs.values) {
@@ -482,15 +519,83 @@ class GlyphAtlas._(
     }
   }
 
+  Future<_Sheet> _makeSheet(List<_Key> keys, _Room room) async {
+    sheetsMade++;
+    final baselines = <double>[];
+    final (image, pixels) = await _drawSlots(keys, room, baselines: baselines);
+    final (width, height) = _sizeOf(keys.length, room);
+    return _Sheet(
+      keys,
+      baselines,
+      image,
+      room: room,
+      byteCount: _byteCountOf((width, height)),
+      ink: [
+        for (var i = 0; i < keys.length; i++) _inkOf(pixels, width, i, room),
+      ],
+      uncertain: await _findUncertain(keys, room, pixels),
+    );
+  }
+
+  /// Which of [keys] do not look the same at all places that share a slot.
+  ///
+  /// A font can draw a letter such as ế as two glyphs, `Menlo` does. The engine
+  /// rounds the place of each by itself, so that the mark moves by a pixel against its
+  /// letter somewhere between two whole ones.
+  Future<Set<int>> _findUncertain(
+    List<_Key> keys,
+    _Room room,
+    ByteData pixels,
+  ) async {
+    final result = <int>{};
+    final asked = [
+      for (final (i, key) in keys.indexed)
+        if (key.charCode >= 0x80) i,
+    ];
+    if (asked.isEmpty) {
+      return result;
+    }
+    final (:width, :height, baseline: _) = room;
+    int start(int i, int rowLength) =>
+        (i ~/ _columns * height * rowLength + i % _columns * width) * 4;
+    final rowLength = _sizeOf(keys.length, room).$1;
+    final ofAsked = _sizeOf(asked.length, room).$1;
+    // Both ends of what goes to the same quarter and the same row
+    for (final side in const [-1, 1]) {
+      final (image, others) = await _drawSlots(
+        [for (final i in asked) keys[i]],
+        room,
+        dx: side * 0.12,
+        dy: side * 0.49,
+      );
+      image.dispose();
+      for (final (j, i) in asked.indexed) {
+        final (from, other) = (start(i, rowLength), start(j, ofAsked));
+        for (var y = 0; y < height && !result.contains(i); y++) {
+          for (var x = 0; x < width * 4; x++) {
+            final difference =
+                pixels.getUint8(from + y * rowLength * 4 + x) -
+                others.getUint8(other + y * ofAsked * 4 + x);
+            if (difference.abs() > 2) {
+              result.add(i);
+              break;
+            }
+          }
+        }
+      }
+    }
+    return result;
+  }
+
   /// Where the character of slot [index] begins and ends, or null if it may reach out
   /// of it.
   static _Ink? _inkOf(ByteData pixels, int rowLength, int index, _Room room) {
-    final (:width, :height, baseline: _) = room;
+    final (:width, :height, :baseline) = room;
     final first =
         (index ~/ _columns * height * rowLength + index % _columns * width) *
             4 +
         3;
-    var from = width, to = 0;
+    var from = width, to = 0, inkTop = height, inkBottom = 0;
     for (var y = 0; y < height; y++) {
       for (var x = 0; x < width; x++) {
         if (pixels.getUint8(first + (y * rowLength + x) * 4) != 0) {
@@ -499,10 +604,19 @@ class GlyphAtlas._(
           }
           from = math.min(from, x);
           to = math.max(to, x + 1);
+          inkTop = math.min(inkTop, y);
+          inkBottom = y + 1;
         }
       }
     }
-    return from == 0 || to == width ? null : (from: from, to: to);
+    return from == 0 || to == width
+        ? null
+        : (
+            from: from,
+            to: to,
+            top: inkTop - baseline,
+            bottom: inkBottom - baseline,
+          );
   }
 
   /// Whether the first characters of [sheet] look as those of the engine beside a whole
@@ -624,8 +738,7 @@ class const _Slot(
 
   /// Where the engine says that its baseline is.
   required final double reported,
-  required final int inkFrom,
-  required final int inkTo,
+  required final _Ink ink,
 });
 
 /// The characters of one style. While a text moves sideways each one is looked up for
@@ -652,7 +765,7 @@ class _Slots {
 }
 
 /// The columns of pixels of a slot in which a character has something.
-typedef _Ink = ({int from, int to});
+typedef _Ink = ({int from, int to, int top, int bottom});
 
 /// One of the images, with what is drawn from it next.
 class _Sheet(
@@ -666,6 +779,9 @@ class _Sheet(
 
   /// Null for those that do not have enough room
   required final List<_Ink?> ink,
+
+  /// Those whose look depends on more than their key
+  required final Set<int> uncertain,
 }) {
   /// The later ones are drawn above the earlier ones.
   final int order = GlyphAtlas.sheetsMade;
@@ -763,6 +879,10 @@ class GridGlyphs._(
   /// Where the engine would say that the baseline of them as a paragraph is.
   double _baseline = 0;
 
+  /// How far up and down from the baseline they reach
+  int _inkTop = 0;
+  int _inkBottom = 0;
+
   GlyphAtlas? _atlas;
   List<_Slots?> _slotsOfStyles = const [];
   int _generation = -1;
@@ -793,6 +913,7 @@ class GridGlyphs._(
     final advance = atlas._cell * atlas._ratio;
     final left = atlas._left;
     var baseline = 0.0;
+    _inkTop = _inkBottom = 0;
     var isComplete = true;
     _Slot? last;
     var lastPlace = 0;
@@ -826,8 +947,14 @@ class GridGlyphs._(
       if (slot.reported > baseline) {
         baseline = slot.reported;
       }
+      if (slot.ink.top < _inkTop) {
+        _inkTop = slot.ink.top;
+      }
+      if (slot.ink.bottom > _inkBottom) {
+        _inkBottom = slot.ink.bottom;
+      }
       final place = whole - left;
-      if (last == null || lastPlace + last.inkTo <= place + slot.inkFrom) {
+      if (last == null || lastPlace + last.ink.to <= place + slot.ink.from) {
         pass = 0;
       } else if (last.sheet.order > slot.sheet.order) {
         pass++;

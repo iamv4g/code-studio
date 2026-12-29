@@ -11,10 +11,16 @@ import '../../../../support/test_font.dart';
 
 const _size = Size(600, 400);
 
+/// Characters that the font draws as one glyph each
+final _characters = [
+  for (var i = 0x100; i < 0x1C0; i++) i,
+  for (var i = 0x400; i < 0x460; i++) i,
+];
+
 /// A page, and then others with other characters.
 final _text = [
   for (var i = 0; i < 2000; i++)
-    'line $i ${String.fromCharCodes([for (var j = 0; j < 40; j++) 0x100 + (i * 7 + j) % 0x130])}',
+    'line $i ${String.fromCharCodes([for (var j = 0; j < 40; j++) _characters[(i * 7 + j) % _characters.length]])}',
 ].join('\n');
 
 TestEditor _editor({double fontSize = 14, double pixelRatio = 1}) => TestEditor(
@@ -195,7 +201,7 @@ void main() {
         isDrawn =
             atlas.begin(canvas) && atlas.add(glyphs, const Offset(3, 20.2));
         if (atlas.isTrusted != false) {
-          atlas.end(canvas);
+          atlas.end();
         }
         GlyphAtlas.place = null;
         await atlas.fill();

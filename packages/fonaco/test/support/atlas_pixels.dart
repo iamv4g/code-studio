@@ -23,7 +23,7 @@ typedef AtlasPixels = ({
   int most,
 });
 
-const _text = '''
+const kAtlasText = '''
 final value = compute(input[134], (it) => { it + 134 }); // comment
 Tiếng Việt: Ấ Ậ Ẵ Ề Ộ Ữ đường dẫn của tệp không hợp lệ
 plain text beside fi fl ffi WWW MMM @@@ {{}} [[]] //// \\\\ |||
@@ -46,6 +46,10 @@ const _colors = [
 Future<AtlasPixels> compareAtlasPixels({
   required String fontFamily,
   double fontSize = 14,
+
+  /// 0 for that of the font
+  double lineHeight = 0,
+  String text = kAtlasText,
   double ratio = 1,
   Offset scroll = .zero,
 
@@ -57,7 +61,7 @@ Future<AtlasPixels> compareAtlasPixels({
   Future<Uint8List> picture({required bool isEnabled}) async {
     GlyphAtlas.isEnabled = isEnabled;
     final editor = TestEditor(
-      _text,
+      text,
       pixelRatio: ratio,
       width: width,
       height: height,
@@ -65,7 +69,7 @@ Future<AtlasPixels> compareAtlasPixels({
       options: EditorOptions(
         fontFamily: fontFamily,
         fontSize: fontSize,
-        lineHeight: 0,
+        lineHeight: lineHeight,
         lineNumbers: .off,
       ),
       styleOfDecoration: (name) => switch (name.split('-')) {
@@ -79,7 +83,7 @@ Future<AtlasPixels> compareAtlasPixels({
     );
     var n = 0;
     editor.model.deltaDecorations(const [], [
-      for (final (i, line) in _text.split('\n').indexed)
+      for (final (i, line) in text.split('\n').indexed)
         for (var column = 1; column <= line.length; column += 3 + n % 5)
           ModelDeltaDecoration(
             range: Range(i + 1, column, i + 1, column + 3 + n % 5),
