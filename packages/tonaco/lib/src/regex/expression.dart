@@ -43,7 +43,7 @@ class Expression._(final String source, final RegexTree _tree) {
   late final Program program = compile(_tree);
 
   /// With what a match can begin.
-  late final NextMask first = NextFinder().before(_tree.root, NextMask.all());
+  late final NextMask first = _behind(null);
 
   /// What can stand behind the word that a match begins in, if it does.
   late final NextMask behindWord = _behind(kWordMask);
@@ -51,8 +51,12 @@ class Expression._(final String source, final RegexTree _tree) {
   /// What can stand behind the blanks that a match begins with, if it does.
   late final NextMask behindBlanks = _behind(kBlankMask);
 
-  NextMask _behind(NextMask skipped) =>
-      NextFinder(skipped: skipped).before(_tree.root, NextMask.all());
+  late final bool _hasLimits = hasLimits(_tree.root);
+
+  NextMask _behind(NextMask? skipped) => NextFinder(
+    hasLimits: _hasLimits,
+    skipped: skipped,
+  ).before(_tree.root, NextMask.all());
 
   /// Whether where a match is behind the start of the search can depend on where
   /// that start is.
@@ -79,8 +83,10 @@ class Expression._(final String source, final RegexTree _tree) {
   }
 }
 
-bool _canBegin(Node node, Place place, bool isStart, Set<int> open) {
-  bool canBegin(Node node) => _canBegin(node, place, isStart, open);
+/// What is [known] of groups is not worked out again. A group within itself can
+/// begin.
+bool _canBegin(Node node, Place place, bool isStart, Map<int, bool> known) {
+  bool canBegin(Node node) => _canBegin(node, place, isStart, known);
   return switch (node) {
     // What stands behind something that takes a character is elsewhere.
     SequenceNode(:final nodes) => () {
@@ -94,9 +100,12 @@ bool _canBegin(Node node, Place place, bool isStart, Set<int> open) {
     RepeatNode(:final body, :final min) => min == 0 || canBegin(body),
     AtomicNode(:final body) => canBegin(body),
     GroupNode(:final index, :final body) ||
-    CallNode(
-      target: GroupNode(:final index, :final body),
-    ) => !open.add(index) || (canBegin(body), open.remove(index)).$1,
+    CallNode(target: GroupNode(:final index, :final body)) =>
+      known[index] ??
+          () {
+            known[index] = true;
+            return known[index] = canBegin(body);
+          }(),
     LookNode(isBehind: false, isNegative: false, :final body) => canBegin(body),
     LookNode(isBehind: true, :final body, :final isNegative) => switch ((
       singleSetOf(body),

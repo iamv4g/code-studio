@@ -191,6 +191,7 @@ const scenarios = <Scenario>[
   RangeScenario(),
   RectScenario(),
   RegexScenario(),
+  RegexScannerScenario(),
   RegexSyntaxScenario(),
   RgbaScenario(),
   ScrollableScenario(),

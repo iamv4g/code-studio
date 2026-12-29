@@ -1,7 +1,9 @@
 import 'package:tonaco/src/regex/compiler.dart';
+import 'package:tonaco/src/regex/expression.dart';
 import 'package:tonaco/src/regex/machine.dart';
 import 'package:tonaco/src/regex/oniguruma_reader.dart';
 import 'package:tonaco/src/regex/program.dart';
+import 'package:tonaco/src/regex/scanner.dart';
 
 import '../scenario.dart';
 
@@ -23,21 +25,12 @@ class RegexScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
-    var pattern = _Expression(rng).alternation(1 + rng.below(4));
-    final ignoresCase = pattern.contains('(?i');
-    if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
-    final letters = [
-      ..._letters,
-      if (!ignoresCase || !_reference.hasMatch(pattern)) 'ẞ',
-    ];
+    final (:pattern, :letters) = _expressionOf(rng);
     return {
       'pattern': pattern,
       'searches': [for (var i = 0; i < 3; i++) _search(rng, letters)],
     };
   }
-
-  static final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
-  static final _reference = RegExp(r'\\d');
 
   static Map<String, Object?> _search(Rng rng, List<String> all) {
     // Often of few letters, so that more of them match.
@@ -52,11 +45,6 @@ class RegexScenario extends Scenario {
       'options': rng.below(4) == 0 ? rng.below(8) : 0,
     };
   }
-
-  static const _letters = [
-    ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
-    ...['S', 'K', 'k', '\u212a', '_', '1', '-', 'A', 'B'],
-  ];
 
   @override
   Object? run(Object? input) {
@@ -89,11 +77,7 @@ class RegexScenario extends Scenario {
     final result = machine.search(
       program,
       search['start']! as int,
-      SearchOptions(
-        isTextStart: options & 1 == 0,
-        isTextEnd: options & 2 == 0,
-        isSearchStart: options & 4 == 0,
-      ),
+      _optionsOf(options),
     );
     final text = search['text']! as String;
     final isAscii = text.codeUnits.every((unit) => unit < 0x80);
@@ -102,7 +86,12 @@ class RegexScenario extends Scenario {
       .gaveUp => 'gave up',
       .matched => [
         for (var group = 0; group < program.groupCount; group++)
-          _placeOf(group, machine, isAscii: isAscii),
+          _placeOf(
+            group,
+            (machine.startOf(group), machine.endOf(group)),
+            machine.length,
+            isAscii: isAscii,
+          ),
       ],
     };
   }
@@ -110,11 +99,44 @@ class RegexScenario extends Scenario {
 
 /// Where [group] matched. In a text that is not all in ASCII, the wasm does not
 /// tell a group without a match from an empty one at the end of the text.
-List<int>? _placeOf(int group, Machine machine, {required bool isAscii}) {
-  final (start, end) = (machine.startOf(group), machine.endOf(group));
-  final isUnknown =
-      !isAscii && group > 0 && start == machine.length && end == start;
+List<int>? _placeOf(
+  int group,
+  (int, int) place,
+  int length, {
+  required bool isAscii,
+}) {
+  final (start, end) = place;
+  final isUnknown = !isAscii && group > 0 && start == length && end == start;
   return start < 0 || isUnknown ? null : [start, end];
+}
+
+/// What the wasm calls the `FindOption`s.
+SearchOptions _optionsOf(int options) => SearchOptions(
+  isTextStart: options & 1 == 0,
+  isTextEnd: options & 2 == 0,
+  isSearchStart: options & 4 == 0,
+);
+
+final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
+final _reference = RegExp(r'\\d');
+
+const _letters = [
+  ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
+  ...['S', 'K', 'k', '\u212a', '_', '1', '-', 'A', 'B'],
+];
+
+/// An expression, and of what a text for it can be.
+({String pattern, List<String> letters}) _expressionOf(Rng rng) {
+  var pattern = _Expression(rng).alternation(1 + rng.below(4));
+  final ignoresCase = pattern.contains('(?i');
+  if (ignoresCase) pattern = pattern.replaceAll(_severalS, 'ss');
+  return (
+    pattern: pattern,
+    letters: [
+      ..._letters,
+      if (!ignoresCase || !_reference.hasMatch(pattern)) 'ẞ',
+    ],
+  );
 }
 
 /// Makes an expression.
@@ -266,6 +288,85 @@ class _Expression(final Rng rng) {
   /// Whether a count behind [node] is one for all of it.
   static bool _isOne(String node) =>
       node.runes.length == 1 || _sets.contains(node);
+}
+
+/// Compares which of several expressions a scanner finds first in a line, in
+/// searches one after the other as a grammar does them.
+///
+/// The expressions are those of [RegexScenario].
+class RegexScannerScenario extends Scenario {
+  const RegexScannerScenario();
+
+  @override
+  String get name => 'regexScanner';
+
+  @override
+  Object? generate(Rng rng) {
+    final patterns = <String>[];
+    var letters = const <String>[];
+    for (var i = 1 + rng.below(6); i > 0; i--) {
+      final (:pattern, letters: all) = _expressionOf(rng);
+      patterns.add(pattern);
+      if (letters.isEmpty || all.length < letters.length) letters = all;
+    }
+    // The wasm looks in another way for matches in a long line.
+    final length = rng.below(20) == 0 ? 1000 + rng.below(100) : rng.below(24);
+    final parts = [for (var i = length; i > 0; i--) _pick(rng, letters)];
+    final text = parts.join();
+    final searches = <Map<String, Object?>>[];
+    var at = 0;
+    for (var i = 1 + rng.below(8); i > 0; i--) {
+      searches.add({
+        'start': parts.take(at).join().length,
+        'options': rng.below(6) == 0 ? rng.below(8) : 0,
+      });
+      // Now and then the same place again, and seldom one before it.
+      at = switch (rng.below(10)) {
+        0 => rng.below(length + 1),
+        _ => (at + rng.below(4)).clamp(0, length),
+      };
+    }
+    return {'patterns': patterns, 'text': text, 'searches': searches};
+  }
+
+  @override
+  Object? run(Object? input) {
+    final {
+      'patterns': patterns as List<Object?>,
+      'text': text as String,
+      'searches': searches as List<Object?>,
+    } = input! as Map<String, Object?>;
+    final Scanner scanner;
+    try {
+      scanner = Scanner([
+        for (final pattern in patterns.cast<String>()) Expression(pattern),
+      ]);
+    } on FormatException {
+      return 'not valid';
+    }
+    final line = ScannedLine()..start(text);
+    final isAscii = text.codeUnits.every((unit) => unit < 0x80);
+    return [
+      for (final search in searches.cast<Map<String, Object?>>())
+        switch (scanner.find(
+          line,
+          search['start']! as int,
+          _optionsOf(search['options']! as int),
+        )) {
+          null => line.isGivenUp ? 'gave up' : null,
+          final match => [
+            match.index,
+            for (var group = 0; group < match.groupCount; group++)
+              _placeOf(
+                group,
+                (match.startOf(group), match.endOf(group)),
+                text.length,
+                isAscii: isAscii,
+              ),
+          ],
+        },
+    ];
+  }
 }
 
 /// Compares which expressions are valid.

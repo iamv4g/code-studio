@@ -24,6 +24,16 @@ class Scanners {
 		return result;
 	}
 
+	/** A text for several searches. */
+	line(text: string): any {
+		return this.module.createOnigString(text);
+	}
+
+	/** For several expressions, which all have to be valid. */
+	createAll(patterns: string[]): any {
+		return this.module.createOnigScanner(patterns);
+	}
+
 	/** Undefined if the expression is not valid. */
 	create(pattern: string): any {
 		const error = this.memory._getLastOnigError();
@@ -51,17 +61,44 @@ async function create(pattern: string): Promise<any> {
 
 interface Search { text: string; start: number; options: number }
 
+function placesOf(match: any, text: string): ([number, number] | null)[] {
+	// A group without a match has the largest number, or the end of the text for
+	// both if that is not in ASCII.
+	const isAscii = /^[\x00-\x7f]*$/.test(text);
+	return match.captureIndices.map((group: { start: number; end: number; length: number }, index: number) =>
+		group.start > text.length || !isAscii && index > 0 && group.start === text.length && group.end === text.length ? null : [group.start, group.end]);
+}
+
+export async function regexScanner(input: { patterns: string[]; text: string; searches: { start: number; options: number }[] }): Promise<unknown> {
+	// With several, the error of one can be gone behind the next.
+	for (const pattern of input.patterns) {
+		const scanner = await create(pattern);
+		if (!scanner) { return 'not valid'; }
+		scanner.dispose();
+	}
+	try {
+		const scanner = scanners.createAll(input.patterns);
+		const line = scanners.line(input.text);
+		const result = input.searches.map(({ start, options }) => {
+			const match = scanner.findNextMatchSync(line, start, options);
+			return match && [match.index, ...placesOf(match, input.text)];
+		});
+		line.dispose();
+		scanner.dispose();
+		return result;
+	} catch (error) {
+		scanners = await Scanners.load();
+		return `${error}`;
+	}
+}
+
 export async function regex(input: { pattern: string; searches: Search[] }): Promise<unknown> {
 	const scanner = await create(input.pattern);
 	if (!scanner) { return 'not valid'; }
 	try {
 		const result = input.searches.map(({ text, start, options }) => {
 			const match = scanner.findNextMatchSync(text, start, options);
-			// A group without a match has the largest number, or the end of the text
-			// for both if that is not in ASCII.
-			const isAscii = /^[\x00-\x7f]*$/.test(text);
-			return match && match.captureIndices.map((group: { start: number; end: number; length: number }, index: number) =>
-				group.start > text.length || !isAscii && index > 0 && group.start === text.length && group.end === text.length ? null : [group.start, group.end]);
+			return match && placesOf(match, text);
 		});
 		scanner.dispose();
 		return result;

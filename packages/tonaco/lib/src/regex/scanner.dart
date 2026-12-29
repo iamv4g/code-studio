@@ -83,6 +83,7 @@ class Scanner(final List<Expression> _expressions) {
     SearchOptions options = const SearchOptions(),
   ]) {
     final length = line._machine.length;
+    if (start < 0) start = 0;
     if (start > length || line.isGivenUp) return null;
     final atStart = _search(line, start, start, start, options);
     if (atStart != null || start == length) return atStart;

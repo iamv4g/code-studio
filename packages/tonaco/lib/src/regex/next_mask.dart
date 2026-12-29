@@ -305,3 +305,9 @@ CharSet? singleSetOf(Node node) {
       return null;
   }
 }
+
+/// Whether an absent function in [node] can hide what stands next.
+bool hasLimits(Node node) =>
+    node is AbsentNode ||
+    node is AbsentLimitNode ||
+    childrenOf(node).any(hasLimits);
