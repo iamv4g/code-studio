@@ -145,6 +145,8 @@ Future<AtlasPixels> compareAtlasPixels({
   }
 
   trusted = null;
+  final delay = GlyphAtlas.fillDelay;
+  GlyphAtlas.fillDelay = .zero;
   try {
     final before = await picture(isEnabled: false);
     final after = await picture(isEnabled: true);
@@ -178,6 +180,7 @@ Future<AtlasPixels> compareAtlasPixels({
       most: most,
     );
   } finally {
+    GlyphAtlas.fillDelay = delay;
     GlyphAtlas.isEnabled = false;
   }
 }

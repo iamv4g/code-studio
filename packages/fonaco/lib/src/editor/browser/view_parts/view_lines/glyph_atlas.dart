@@ -136,7 +136,7 @@ class GlyphAtlas._(
   static const _columns = 16;
 
   final List<_Sheet> _sheets = [];
-  final Map<GlyphStyle, Map<int, _Slot>> _slots = {};
+  final Map<GlyphStyle, _Slots> _slots = {};
 
   /// What was missing in the last picture.
   final Set<_Key> _wanted = {};
@@ -153,8 +153,7 @@ class GlyphAtlas._(
 
   static int _codeOf(int charCode, int quarter) => charCode * 4 + quarter;
   bool _has(_Key key) =>
-      _slots[key.style]?.containsKey(_codeOf(key.charCode, key.quarter)) ??
-      false;
+      _slots[key.style]?[_codeOf(key.charCode, key.quarter)] != null;
 
   double _dx = 0;
   double _dy = 0;
@@ -170,7 +169,8 @@ class GlyphAtlas._(
     _dy = transform[13] / transform[5] + place.offset.dy / _ratio;
     _paintCount++;
     _wanted.clear();
-    return true;
+    // Until then nothing is looked for either.
+    return _sheets.isNotEmpty || !fillsAlone || _age.elapsed >= fillDelay;
   }
 
   /// Where to draw a line whose characters stand at [y]. If that is nearly between two
@@ -211,23 +211,21 @@ class GlyphAtlas._(
     }
     pieceCount++;
     final GridGlyphs(_slots: slots, _places: places, _passes: passes) = glyphs;
-    for (var i = 0; i < slots.length; i++) {
-      final (:sheet, :index, ink: _) = slots[i];
+    final scale = 1 / _ratio;
+    for (var i = 0; i < places.length; i++) {
+      final _Slot(:sheet, :left, :top, :right, :bottom, :baseline) = slots[i]!;
       final batch = sheet.batchOf(passes[i]);
       final to = batch.reserve();
-      final (:width, :baseline, :height) = sheet.room;
-      final left = (index % _columns * width).toDouble();
-      final upper = (index ~/ _columns * height).toDouble();
       batch.rects
         ..[to] = left
-        ..[to + 1] = upper
-        ..[to + 2] = left + width
-        ..[to + 3] = upper + height;
+        ..[to + 1] = top
+        ..[to + 2] = right
+        ..[to + 3] = bottom;
       batch.transforms
-        ..[to] = 1 / _ratio
+        ..[to] = scale
         ..[to + 1] = 0
-        ..[to + 2] = places[i] / _ratio - _dx
-        ..[to + 3] = (row - baseline) / _ratio - _dy;
+        ..[to + 2] = places[i] * scale - _dx
+        ..[to + 3] = (row - baseline) * scale - _dy;
     }
     return true;
   }
@@ -246,7 +244,7 @@ class GlyphAtlas._(
         isLast = isLast && sheet.passCount <= pass + 1;
       }
     }
-    if (_wanted.isNotEmpty && _paintCount > 1 && _age.elapsed >= fillDelay) {
+    if (_wanted.isNotEmpty && _paintCount > 1) {
       _fillLater();
     }
   }
@@ -345,10 +343,18 @@ class GlyphAtlas._(
         continue;
       }
       final (:charCode, :quarter, :style) = key;
-      (_slots[style] ??= {})[_codeOf(charCode, quarter)] = (
-        sheet: sheet,
-        index: i,
-        ink: ink,
+      final left = (i % _columns * room.width).toDouble();
+      final top = (i ~/ _columns * room.height).toDouble();
+      (_slots[style] ??= _Slots())[_codeOf(charCode, quarter)] = _Slot(
+        sheet,
+        left: left,
+        top: top,
+        right: left + room.width,
+        bottom: top + room.height,
+        baseline: room.baseline,
+        reported: sheet.baselines[i],
+        inkFrom: ink.from,
+        inkTo: ink.to,
       );
     }
     _generation++;
@@ -386,11 +392,12 @@ class GlyphAtlas._(
     _generation++;
     for (final sheet in [...sheets]) {
       for (final (:charCode, :quarter, :style) in sheet.keys) {
-        _slots[style]?.remove(_codeOf(charCode, quarter));
+        _slots[style]?[_codeOf(charCode, quarter)] = null;
       }
       sheet.dispose();
       _sheets.remove(sheet);
     }
+    _slots.removeWhere((_, slots) => slots.isEmpty);
   }
 
   static (int width, int height) _sizeOf(int count, _Room room) => (
@@ -585,7 +592,44 @@ typedef _Key = ({int charCode, int quarter, GlyphStyle style});
 
 /// The size of the slots of a sheet, and where the baseline is in them.
 typedef _Room = ({int width, int height, int baseline});
-typedef _Slot = ({_Sheet sheet, int index, _Ink ink});
+
+/// Where a character is in its image.
+class const _Slot(
+  final _Sheet sheet, {
+  required final double left,
+  required final double top,
+  required final double right,
+  required final double bottom,
+  required final int baseline,
+
+  /// Where the engine says that its baseline is.
+  required final double reported,
+  required final int inkFrom,
+  required final int inkTo,
+});
+
+/// The characters of one style. While a text moves sideways each one is looked up for
+/// each picture, so that the usual ones have a table.
+class _Slots {
+  final List<_Slot?> _usual = List.filled(4 * 0x80, null);
+  final Map<int, _Slot> _others = {};
+  int _count = 0;
+  bool get isEmpty => _count == 0;
+
+  _Slot? operator [](int code) =>
+      code < 4 * 0x80 ? _usual[code] : _others[code];
+
+  void operator []=(int code, _Slot? slot) {
+    _count += (slot == null ? 0 : 1) - (this[code] == null ? 0 : 1);
+    if (code < 4 * 0x80) {
+      _usual[code] = slot;
+    } else if (slot == null) {
+      _others.remove(code);
+    } else {
+      _others[code] = slot;
+    }
+  }
+}
 
 /// The columns of pixels of a slot in which a character has something.
 typedef _Ink = ({int from, int to});
@@ -659,19 +703,48 @@ class _Batch {
 }
 
 /// Characters of one advance beside each other, with their places in the atlas.
-class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
-  Int32List _places = Int32List(0);
+class GridGlyphs._(
+  final List<GlyphStyle> _styles,
+
+  /// Of each character that is no space: its code, its column and its style.
+  final Int32List _charCodes,
+  final Int32List _columns,
+  final Int32List _styleOf,
+) {
+  factory GridGlyphs(List<(String text, GlyphStyle style)> runs) {
+    final charCodes = <int>[], columns = <int>[], styleOf = <int>[];
+    var column = 0;
+    for (final (i, (text, _)) in runs.indexed) {
+      for (var j = 0; j < text.length; j++, column++) {
+        final charCode = text.codeUnitAt(j);
+        if (charCode != 0x20 && charCode != 0xA0) {
+          charCodes.add(charCode);
+          columns.add(column);
+          styleOf.add(i);
+        }
+      }
+    }
+    return GridGlyphs._(
+      [for (final (_, style) in runs) style],
+      .fromList(charCodes),
+      .fromList(columns),
+      .fromList(styleOf),
+    );
+  }
+
+  late final Int32List _places = Int32List(_charCodes.length);
 
   /// Usually 0. The images are drawn one after another, so that a character of a later
   /// one covers its neighbor. Where they touch and it is the first one in the text, the
   /// neighbor is drawn in the next pass.
-  Int32List _passes = Int32List(0);
-  List<_Slot> _slots = const [];
+  late final Int32List _passes = Int32List(_charCodes.length);
+  late final List<_Slot?> _slots = List.filled(_charCodes.length, null);
 
   /// Where the engine would say that the baseline of them as a paragraph is.
   double _baseline = 0;
 
   GlyphAtlas? _atlas;
+  List<_Slots?> _slotsOfStyles = const [];
   int _generation = -1;
   double _start = -1;
   bool _isReady = false;
@@ -682,78 +755,68 @@ class GridGlyphs(final List<(String text, GlyphStyle style)> _runs) {
   /// Finds the characters of a text that begins at [start], in pixels. Returns
   /// whether all are there. The missing ones are asked for.
   bool _prepare(GlyphAtlas atlas, double start) {
-    if (_atlas == atlas && _start == start) {
-      if (_isTooLarge) {
-        return false;
-      }
-      if (_isReady && _generation == atlas._generation) {
-        return true;
-      }
+    if (_atlas != atlas || _generation != atlas._generation) {
+      _isTooLarge = _isTooLarge && _atlas == atlas;
+      _atlas = atlas;
+      _generation = atlas._generation;
+      _isReady = false;
+      _slotsOfStyles = [for (final style in _styles) atlas._slots[style]];
     }
-    _atlas = atlas;
-    _generation = atlas._generation;
-    _start = start;
-    _isReady = _isTooLarge = false;
-    var count = 0;
-    for (final (text, _) in _runs) {
-      for (var i = 0; i < text.length; i++) {
-        if (!_isSpace(text.codeUnitAt(i))) {
-          count++;
-        }
-      }
-    }
-    final places = Int32List(count);
-    final slots = <_Slot>[];
-    final GlyphAtlas(:_left, _slots: all, :_wanted) = atlas;
-    final advance = atlas._cell * atlas._ratio;
-    var baseline = 0.0;
-    var column = 0;
-    for (final (text, style) in _runs) {
-      final ofStyle = all[style];
-      for (var i = 0; i < text.length; i++, column++) {
-        final charCode = text.codeUnitAt(i);
-        if (_isSpace(charCode)) {
-          continue;
-        }
-        // As the engine finds the quarter of a pixel. Where that is nearly the next one,
-        // the errors of its smaller numbers can say the other. Then the letter stands a
-        // quarter of a pixel beside, which nobody sees.
-        final x = start + column * advance + 0.125 + 1e-6;
-        final whole = x.floor();
-        final quarter = ((x - whole) * 4).floor();
-        if (ofStyle?[GlyphAtlas._codeOf(charCode, quarter)] case final slot?) {
-          baseline = math.max(baseline, slot.sheet.baselines[slot.index]);
-          if (slots.length < count) {
-            places[slots.length] = whole - _left;
-            slots.add(slot);
-          }
-        } else {
-          final key = (charCode: charCode, quarter: quarter, style: style);
-          if (atlas._tooLarge.contains(key)) {
-            _isTooLarge = true;
-            return false;
-          }
-          _wanted.add(key);
-        }
-      }
-    }
-    if (slots.length < count) {
+    if (_isTooLarge) {
       return false;
     }
-    final passes = Int32List(count);
-    for (var i = 1; i < count; i++) {
-      final last = slots[i - 1], slot = slots[i];
-      if (places[i - 1] + last.ink.to > places[i] + slot.ink.from) {
-        final isLater = last.sheet.order > slot.sheet.order;
-        passes[i] = passes[i - 1] + (isLater ? 1 : 0);
-      }
+    if (_isReady && _start == start) {
+      return true;
     }
-    _places = places;
-    _passes = passes;
-    _slots = slots;
+    _start = start;
+    _isReady = false;
+    final advance = atlas._cell * atlas._ratio;
+    final left = atlas._left;
+    var baseline = 0.0;
+    var isComplete = true;
+    _Slot? last;
+    var lastPlace = 0;
+    var pass = 0;
+    for (var i = 0; i < _charCodes.length; i++) {
+      // As the engine finds the quarter of a pixel. Where that is nearly the next one,
+      // the errors of its smaller numbers can say the other. Then the letter stands a
+      // quarter of a pixel beside, which nobody sees.
+      final x = start + _columns[i] * advance + 0.125 + 1e-6;
+      final whole = x.floor();
+      final quarter = ((x - whole) * 4).toInt();
+      final slot =
+          _slotsOfStyles[_styleOf[i]]?[GlyphAtlas._codeOf(
+            _charCodes[i],
+            quarter,
+          )];
+      if (slot == null) {
+        final key = (
+          charCode: _charCodes[i],
+          quarter: quarter,
+          style: _styles[_styleOf[i]],
+        );
+        if (atlas._tooLarge.contains(key)) {
+          _isTooLarge = true;
+          return false;
+        }
+        atlas._wanted.add(key);
+        isComplete = false;
+        continue;
+      }
+      if (slot.reported > baseline) {
+        baseline = slot.reported;
+      }
+      final place = whole - left;
+      if (last == null || lastPlace + last.inkTo <= place + slot.inkFrom) {
+        pass = 0;
+      } else if (last.sheet.order > slot.sheet.order) {
+        pass++;
+      }
+      _slots[i] = last = slot;
+      _places[i] = lastPlace = place;
+      _passes[i] = pass;
+    }
     _baseline = baseline;
-    return _isReady = true;
+    return _isReady = isComplete;
   }
-
-  static bool _isSpace(int charCode) => charCode == 0x20 || charCode == 0xA0;
 }

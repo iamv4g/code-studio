@@ -43,15 +43,17 @@ Future<void> _fill() async {
 
 void main() {
   setUpAll(loadTestFont);
-  final limit = GlyphAtlas.maxByteCount;
+  final limit = GlyphAtlas.maxByteCount, delay = GlyphAtlas.fillDelay;
   setUp(() {
     GlyphAtlas.isEnabled = true;
+    GlyphAtlas.fillDelay = .zero;
     GlyphAtlas.pieceCount = GlyphAtlas.paragraphCount = 0;
     GlyphAtlas.sheetsMade = 0;
   });
   tearDown(() {
     GlyphAtlas.isEnabled = false;
     GlyphAtlas.maxByteCount = limit;
+    GlyphAtlas.fillDelay = delay;
     expect(GlyphAtlas.all, isEmpty, reason: 'all is released');
   });
 
@@ -118,8 +120,11 @@ void main() {
     }
     expect(GlyphAtlas.sheetsMade, isPositive);
     GlyphAtlas.sheetsMade = 0;
+    GlyphAtlas.fillDelay = delay;
     for (var size = 15.0; size < 40; size++) {
       editor.editor.updateOptions(EditorOptions(fontSize: size));
+      // Also when something is typed at a step.
+      _paint(editor);
       _paint(editor);
       // It would begin by itself.
       await Future<void>.delayed(const Duration(milliseconds: 5));
