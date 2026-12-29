@@ -13,12 +13,20 @@ import 'windows.dart';
 /// How the Dart tests cover the upstream tests.
 class PortedTests {
   PortedTests({
+    required this.upstream,
+    required this.declared,
     required this.complete,
     required this.split,
     required this.ofVsCode,
     required this.ofPackages,
     required this.problems,
   });
+
+  /// The upstream test files in the ledger.
+  final Set<String> upstream;
+
+  /// Those of them that a Dart test file names.
+  final Set<String> declared;
 
   /// Dart test files that miss nothing of the upstream file they name.
   final Set<String> complete;
@@ -79,6 +87,8 @@ PortedTests readPortedTests() {
     total: sum(total, ofVsCode: ofVsCode),
   );
   return PortedTests(
+    upstream: upstreamTests.keys.toSet(),
+    declared: matched.keys.toSet(),
     complete: complete,
     split: split,
     ofVsCode: count(ofVsCode: true),

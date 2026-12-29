@@ -11,6 +11,16 @@ class ScannedLine {
   String _text = '';
   int _number = _lastNumber;
   int _stepsLeft = 0;
+
+  /// The expressions that needed too many steps in this line.
+  final Set<Expression> _givenUp = Set.identity();
+
+  /// A run of characters of a word or of blanks, as far as it is known: where it
+  /// goes from and to, and what stands behind it. Each search in it needs this,
+  /// so that none looks for its end once more.
+  int _runStart = 0;
+  int _runEnd = 0;
+  int _behindRun = 0;
   NextMask? _present;
 
   /// Different for each line of each [ScannedLine].
@@ -24,6 +34,8 @@ class ScannedLine {
     _number = ++_lastNumber;
     _present = null;
     _stepsLeft = steps;
+    _givenUp.clear();
+    _runStart = _runEnd = 0;
     _machine.setText(text);
   }
 
@@ -45,8 +57,33 @@ class ScannedLine {
     _machine.stepsLeft = steps;
     final result = _machine.matchAt(expression.program, at, start, options);
     _stepsLeft -= steps - _machine.stepsLeft;
-    if (result == .gaveUp) expression.giveUpIn(_number);
+    if (result == .gaveUp) _givenUp.add(expression);
     return result;
+  }
+
+  /// Whether it is worth to try [expression] at a place of this line.
+  bool _canHave(Expression expression) =>
+      expression.isPossibleIn(_number, _characters) &&
+      (_givenUp.isEmpty || !_givenUp.contains(expression));
+
+  /// Finds the end of the run of [kind] that has the place [at].
+  void _findRun(int at, int kind) {
+    final text = _machine.units;
+    var end = at;
+    int unit;
+    do {
+      end++;
+      unit = text[end];
+    } while (end != _runStart && unit < 128 && _runs[unit] == kind);
+    _stepsLeft -= end - at;
+    if (end == _runStart && unit < 128 && _runs[unit] == kind) {
+      // What is known of it goes on from here.
+      _runStart = at;
+      return;
+    }
+    _runStart = at;
+    _runEnd = end;
+    _behindRun = unit < 128 ? unit : (end < _machine.length ? 128 : 129);
   }
 
   NextMask get _characters => _present ??= _machine.characters;
@@ -72,7 +109,7 @@ class ScanMatch(
 /// Finds which of several expressions matches first in a line.
 ///
 /// Of those that match at the same place it is the first one. It goes over the
-/// line once, and tables say which expressions can match at a place: by the
+/// line from the left, and tables say which expressions can match at a place: by the
 /// character there, by what is before it, and in a word or in blanks by what
 /// stands behind them. They are filled when a line needs them.
 class Scanner(final List<Expression> _expressions) {
@@ -140,8 +177,6 @@ class Scanner(final List<Expression> _expressions) {
     final runs = _runs;
     final firstTable = first == start ? Place.values.length : 0;
 
-    var runEnd = -1;
-    var behindRun = 0;
     var before = first > 0 ? text[first - 1] : 0x0a;
     for (var at = first; at <= last; at++) {
       // Behind the text is a unit that is not in ASCII.
@@ -175,26 +210,20 @@ class Scanner(final List<Expression> _expressions) {
       if (run == _Run.none) {
         candidates = table.at(kind);
       } else {
-        if (at >= runEnd) {
-          runEnd = at + 1;
-          int unit;
-          while ((unit = text[runEnd]) < 128 && runs[unit] == run) {
-            runEnd++;
-          }
-          behindRun = unit < 128 ? unit : (runEnd < length ? 128 : 129);
-        }
-        candidates = table.before(kind, behindRun);
+        if (at >= line._runEnd || at < line._runStart) line._findRun(at, run);
+        candidates = table.before(kind, line._behindRun);
       }
 
       for (var i = 0; i < candidates.length; i++) {
         final index = candidates[i];
         final expression = _expressions[index];
-        if (!expression.isPossibleIn(line._number, line._characters)) continue;
+        if (!line._canHave(expression)) continue;
         switch (line._matchAt(expression, at, start, options)) {
           case .failed:
             continue;
           case .matched:
             _triedAt = at;
+            line._stepsLeft -= at - first;
             return ScanMatch(index, machine.places(expression.program));
           case .gaveUp:
             if (line.isGivenUp) return null;
@@ -206,13 +235,15 @@ class Scanner(final List<Expression> _expressions) {
   }
 
   static final _isWord = kWordMask.toBytes();
-  static final _runs = Uint8List.fromList([
-    for (var kind = 0; kind < NextKind.count; kind++)
-      kWordMask.has(kind)
-          ? _Run.word
-          : (kBlankMask.has(kind) ? _Run.blanks : _Run.none),
-  ]);
 }
+
+/// The kind of run that each character of ASCII belongs to.
+final _runs = Uint8List.fromList([
+  for (var kind = 0; kind < NextKind.count; kind++)
+    kWordMask.has(kind)
+        ? _Run.word
+        : (kBlankMask.has(kind) ? _Run.blanks : _Run.none),
+]);
 
 /// Of what a run of characters is, behind which a scanner looks.
 abstract final class _Run {

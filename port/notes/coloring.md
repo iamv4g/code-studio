@@ -13,7 +13,7 @@
 
 - **`Machine.stepsLeft` counts the work of a search**: each choice that is taken back, and each character on the way from there. When none are left, the result is `MatchResult.gaveUp`. Whoever searches sets it, 50 million by default, which take 0.2 to 1.4 seconds compiled ahead of time on an Apple M1 Pro. A search that needs more than 128 MB for its choices gives up, too.
 - **It does not give up where VS Code colors.** In 51 files in 26 languages one match took 6456 steps at most, and all matches of one line together 26584.
-- **An expression has 10 million steps at one place, and a line 50 million** for all of its expressions, which `ScannedLine.start` takes as `steps`. An expression that needs more at one place is left out in the rest of the line, and the others go on. When the line has none left, the scanners find nothing more in it. On an Apple M1 Pro twelve expressions, each of which would take hours, end after 0.7 seconds.
+- **An expression has 10 million steps at one place, and a line 50 million** for all of its expressions, which `ScannedLine.start` takes as `steps`. A place that is only passed counts as one. An expression that needs more at one place is left out in the rest of the line, and the others go on. When the line has none left, the scanners find nothing more in it. On an Apple M1 Pro twelve expressions, each of which would take hours, end after 0.7 seconds.
 - **VS Code has two limits.** Oniguruma goes back at most 10 million times in a match. Then nothing matches, on a line of 1000 bytes and more only this expression, and the line goes on without it. Beside it `vscode-textmate` looks at the clock between two matches and leaves the rest of the line without tokens after 500 ms. The steps of a line take the place of the clock.
 - The number of steps does not depend on the machine, so that the same line has the same tokens everywhere.
 
@@ -54,7 +54,7 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 
 ### How a scanner finds a match
 
-- **It goes over the line once** and tries at each place the expressions that can match there, in their order. The wasm does the same on a line of less than 1000 bytes; on a longer one each expression searches by itself and remembers its match.
+- **It goes over the line from the left** and tries at each place the expressions that can match there, in their order. The wasm does the same on a line of less than 1000 bytes; on a longer one each expression searches by itself and remembers its match.
 - **Tables say which can match.** They are by what is before the place (the start of a line, a letter of a word, anything else) and by the character there. In a word or in blanks also what stands behind them counts: at `foo` before `=`, `\w+\(` is not tried. A table is filled when a line needs it.
 - **What a line does not have is asked once for the line.** An expression names up to three sets of characters of which each match has one, the rarest it knows. Without one of them in the line it is never tried.
 - **The first match behind the start is kept.** Searches in a line go from left to right, and most begin before the match that the last one found. Only what `\G` within a look behind or an absent function finds depends on the start.
@@ -71,5 +71,5 @@ What is said of Oniguruma here was seen in the wasm of `vscode-oniguruma` 1.7.0.
 ### How it is checked
 
 - `oniguruma_test.dart` runs `test_utf8.c` of Oniguruma, 1438 cases. It is in C, so that `check_tests.dart` does not know its names: the cases with another result, and those that are not supported, are in the test with their reasons, and it counts all of them. Six more have bytes that no string can have.
-- The scenarios `regex`, `regexScanner` and `regexSyntax` compare expressions at random with the wasm: the matches of one, which of several is found in searches one after the other in a line, and which are valid. The wasm crashes for some expressions; a new one is then loaded, and the input does not count.
+- The scenarios `regex`, `regexScanner` and `regexSyntax` compare expressions at random with the wasm: the matches of one, which of several is found in searches one after the other in a line, and which are valid. The wasm crashes for some expressions, which the scenarios do not make; a new one is loaded after that. When an expression takes the wasm too many steps, so that it finds nothing at all, `regexScanner` takes what the others find alone.
 - The expected results in `compiler_test.dart`, `oniguruma_rules_test.dart` and `oniguruma_reader_test.dart` were taken from the wasm.

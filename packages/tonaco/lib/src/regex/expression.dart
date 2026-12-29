@@ -81,13 +81,6 @@ class Expression._(final String source, final RegexTree _tree) {
     _line = line;
     return _isPossible = _needed.every(present.meets);
   }
-
-  /// Takes the expression out of the search in a [line], in which it needs too
-  /// many steps.
-  void giveUpIn(int line) {
-    _line = line;
-    _isPossible = false;
-  }
 }
 
 /// What is [known] of groups is not worked out again. A group within itself can

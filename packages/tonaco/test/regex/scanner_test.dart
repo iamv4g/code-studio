@@ -163,9 +163,9 @@ void main() {
     });
 
     test('where it was tried counts, not where it starts', () {
-      final scanner = _scannerOf([r'a\Kb', 'c']);
+      final scanner = _scannerOf([r'ab\Kc', 'c']);
       final line = ScannedLine()..start('xabc');
-      expect(_find(scanner, line, 0), [0, (2, 3)]);
+      expect(_find(scanner, line, 0), [0, (3, 4)]);
       expect(_find(scanner, line, 2), [1, (3, 4)]);
     });
 
@@ -195,6 +195,14 @@ void main() {
       expect(_find(scanner, line, 0), [0, (1, 2)]);
     });
 
+    test('for whether the text begins there', () {
+      final scanner = _scannerOf([r'(?<=\Aa)b', 'c']);
+      final line = ScannedLine()..start('abc');
+      const inside = SearchOptions(isTextStart: false);
+      expect(_find(scanner, line, 0, inside), [1, (2, 3)]);
+      expect(_find(scanner, line, 0), [0, (1, 2)]);
+    });
+
     test('but not when it depends on the start', () {
       final scanner = _scannerOf([r'(?<=\Ga)b', 'c']);
       final line = ScannedLine()..start('aabc');
@@ -211,9 +219,38 @@ void main() {
   });
 
   test('a pair is not divided, but where the search begins', () {
-    final scanner = _scannerOf([r'[^a😀]|\B(?<=.)(?!😀)']);
-    expect(_find(scanner, 'a😀b', 1), [0, (3, 4)]);
-    expect(_find(_scannerOf([r'(?=.b)']), 'a😀b', 0), [0, (1, 1)]);
+    expect(_find(_scannerOf(['[^a]']), 'a😀b', 0), [0, (1, 3)]);
+    expect(_find(_scannerOf(['[^a]']), 'a😀b', 2), [0, (2, 3)]);
+    expect(_find(_scannerOf(['b|(?=.b)']), 'a😀b', 0), [0, (1, 1)]);
+    expect(_find(_scannerOf(['[^X]']), 'X\udfffX', 0), [0, (1, 2)]);
+  });
+
+  group('what stands behind a run', () {
+    test('of blanks', () {
+      expect(_find(_scannerOf([' a']), 'x  a', 0), [0, (2, 4)]);
+      expect(_find(_scannerOf([r'\s+a', r'\s+b']), 'x \t b', 0), [1, (1, 5)]);
+    });
+
+    test('of several words', () {
+      final scanner = _scannerOf([r'\w+\(', r'\w+=']);
+      expect(_find(scanner, 'foo bar(', 0), [0, (4, 8)]);
+      expect(_find(scanner, 'foo bar=', 0), [1, (4, 8)]);
+      final line = ScannedLine()..start('foo(bar=');
+      expect(_find(scanner, line, 5), [1, (5, 8)]);
+      expect(_find(scanner, line, 1), [0, (1, 4)]);
+      expect(_find(scanner, line, 4), [1, (4, 8)]);
+    });
+
+    test('at the end of the line, or a character that is not in ASCII', () {
+      final scanner = _scannerOf([r'\w+é', r'\w+$']);
+      expect(_find(scanner, 'fooé', 0), [0, (0, 4)]);
+      expect(_find(scanner, 'foo', 0), [1, (0, 3)]);
+    });
+
+    test('with a look at what the run has', () {
+      expect(_find(_scannerOf([r'(?!\()\w+\(']), 'foo(', 0), [0, (0, 4)]);
+      expect(_find(_scannerOf([r'(?!o)\w+\(']), 'oofo(', 0), [0, (2, 5)]);
+    });
   });
 
   test('what an absent function hides does not count', () {
@@ -236,6 +273,18 @@ void main() {
       expect(_find(scanner, line, 1), [0, (2, 4)]);
     });
 
+    test('it stays out, also with another line between', () {
+      final scanner = _scannerOf([_hard('b'), 'x']);
+      final line = ScannedLine()..start(text);
+      final other = ScannedLine();
+      for (var at = head.length; at < head.length + 8; at++) {
+        expect(_find(scanner, line, at), [1, (68, 69)]);
+        other.start('b ab');
+        expect(_find(scanner, other, 1), [0, (2, 4)]);
+      }
+      expect(line.isGivenUp, isFalse);
+    });
+
     test('a line has so many', () {
       final scanner = _scannerOf([
         for (final letter in 'bcdefgh'.split('')) _hard(letter),
@@ -248,6 +297,32 @@ void main() {
       line.start(text);
       expect(line.isGivenUp, isFalse);
       expect(_find(scanner, line, 68), [7, (68, 69)]);
+    });
+
+    test('a long word or many blanks take few for each match', () {
+      for (final (pattern, letter) in [('[a-z]', 'a'), (r'\s', ' ')]) {
+        final scanner = _scannerOf([pattern]);
+        final line = ScannedLine()..start(letter * 1000, steps: 5000);
+        for (var at = 0; at < 1000; at++) {
+          expect(_find(scanner, line, at), [0, (at, at + 1)]);
+        }
+        line.start(letter * 1000, steps: 5000);
+        for (var at = 999; at >= 0; at--) {
+          expect(_find(scanner, line, at), [0, (at, at + 1)]);
+        }
+      }
+    });
+
+    test('the way to a match counts', () {
+      final scanner = _scannerOf([r'(?<=\Gq)b|b']);
+      final line = ScannedLine()..start('${'- ' * 50}b', steps: 700);
+      final found = [
+        for (var at = 0; at < 10; at++) _find(scanner, line, at)?[1],
+      ];
+      // Each search passes about 100 places and finds the ends of 50 runs.
+      expect(found.take(3), everyElement((100, 101)));
+      expect(found.last, isNull);
+      expect(line.isGivenUp, isTrue);
     });
 
     test('the caller says how many', () {

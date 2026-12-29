@@ -27,8 +27,10 @@ void main() {
   };
   final tests = <String, Object>{};
   final dependencies = <String, Object>{};
-  final files = root.listSync(recursive: true).whereType<File>().toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final files = [
+    for (final directory in [root, ..._packageSources()])
+      ...directory.listSync(recursive: true).whereType<File>(),
+  ]..sort((a, b) => a.path.compareTo(b.path));
   void addTests(String path, File file) {
     final names = readTestNames(file.readAsStringSync());
     tests[path] = {
@@ -38,7 +40,7 @@ void main() {
     };
   }
 
-  // Of `src/vs/base`, `src/vs/platform` and the packages only the tests of files in the
+  // Of `src/vs/base` and `src/vs/platform` only the tests of files in the
   // ledger count. Upstream keeps some of them elsewhere; those count when a
   // ported test names them.
   for (final path in {
@@ -46,7 +48,7 @@ void main() {
     for (final test in dartFiles('packages'))
       ?upstreamTestOf(test.readAsStringSync()),
   }) {
-    if (path.startsWith('src/vs/editor/')) continue;
+    if (path.startsWith('src/vs/editor/') || !isOfVsCode(path)) continue;
     final file = File(upstreamFileOf(path));
     // The listing has the real spelling, also where the file system ignores
     // case.
@@ -56,7 +58,9 @@ void main() {
     }
   }
   for (final file in files) {
-    final path = file.path.substring('upstream/'.length);
+    final path = isOfVsCode(file.path)
+        ? file.path.substring('upstream/'.length)
+        : file.path;
     if (path.endsWith('.test.ts')) {
       addTests(path, file);
     } else if (isTrackedSource(path)) {
@@ -83,3 +87,12 @@ void main() {
   );
   stdout.writeln('${units.length} units, ${tests.length} upstream test files.');
 }
+
+/// The folders with the sources of the packages that VS Code uses. That of
+/// Oniguruma is in C and has nothing for the ledger.
+Iterable<Directory> _packageSources() => [
+  for (final package in Directory(kUpstreamPackages).listSync())
+    if (Directory('${package.path}/src') case final sources
+        when sources.existsSync())
+      sources,
+];

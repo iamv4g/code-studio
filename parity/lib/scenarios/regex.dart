@@ -295,11 +295,16 @@ class _Expression(final Rng rng) {
 ///
 /// The expressions are those of [RegexScenario]. Left out are `\K` in a long line,
 /// where the wasm goes by the start of the match and not by where it was tried,
+/// repeats of a group or in a look-behind there, for which one of the two can
+/// need more steps than it has,
 /// and repeats of an absent function, which take so many steps that one of the
 /// two gives up.
 class RegexScannerScenario extends Scenario {
   const RegexScannerScenario();
 
+  static final _notInLongLines = RegExp(
+    r'\\K|\)[*+{]|\(\?<[=!].*(?:[*+]|,\})',
+  );
   static final _repeatedAbsent = RegExp(r'\(\?~.*\)[*+{]');
 
   @override
@@ -313,7 +318,7 @@ class RegexScannerScenario extends Scenario {
     var letters = const <String>[];
     for (var i = 1 + rng.below(6); i > 0; i--) {
       var (:pattern, letters: all) = _expressionOf(rng);
-      while (isLong && pattern.contains(r'\K') ||
+      while (isLong && _notInLongLines.hasMatch(pattern) ||
           _repeatedAbsent.hasMatch(pattern)) {
         (:pattern, letters: all) = _expressionOf(rng);
       }

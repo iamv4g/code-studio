@@ -103,10 +103,40 @@ void main() {
       'src/vs/platform/undoRedo/test/common/undoRedoService.test.ts',
     );
     expect(siblingTestOf('src/vs/editor/common/core/range.ts'), isNull);
-    expect(
-      siblingTestOf('upstream_packages/vscode-textmate/src/index.ts'),
-      'upstream_packages/vscode-textmate/src/test/index.test.ts',
-    );
+  });
+
+  test('which files of a package have a row', () {
+    const package = 'upstream_packages/a/';
+    expect(isTrackedSource('${package}src/index.ts'), isTrue);
+    expect(isTrackedSource('${package}src/index.d.ts'), isFalse);
+    expect(isTrackedSource('${package}src/test/index.test.ts'), isFalse);
+    expect(isTrackedSource('${package}src/tests/helper.ts'), isFalse);
+    expect(isTrackedSource('${package}main.ts'), isFalse);
+    expect(isTrackedSource('src/vs/base/common/a.ts'), isFalse);
+    expect(isTrackedSource('src/vs/editor/common/a.ts'), isTrue);
+    expect(defaultUnit('${package}src/index.ts').package, 'tonaco');
+  });
+
+  test('a finished package has all of its tests', () {
+    Unit unit(String upstream, UnitStatus status) =>
+        Unit(upstream: upstream, package: 'tonaco', status: status);
+    const a = 'upstream_packages/a/src';
+    const tests = ['$a/tests/x.test.ts', 'src/vs/base/test/common/x.test.ts'];
+    List<String> check(UnitStatus last, [Set<String> declared = const {}]) =>
+        checkPackageTests(
+          [
+            unit('$a/x.ts', UnitStatus.verified),
+            unit('$a/y.ts', last),
+            unit('upstream_packages/b/src/z.ts', UnitStatus.todo),
+          ],
+          tests,
+          declared,
+        );
+    expect(check(UnitStatus.verified), [startsWith('$a/tests/x.test.ts: ')]);
+    expect(check(UnitStatus.skip), hasLength(1));
+    expect(check(UnitStatus.partial), isEmpty);
+    expect(check(UnitStatus.todo), isEmpty);
+    expect(check(UnitStatus.verified, {tests.first}), isEmpty);
   });
 
   test('where upstream files are', () {

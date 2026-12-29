@@ -776,24 +776,6 @@
   "skipped": [],
   "dynamic": 0
  },
- "upstream_packages/vscode-oniguruma/src/test/index.test.ts": {
-  "active": [
-   "simple1",
-   "simple2",
-   "unicode1",
-   "unicode2",
-   "unicode3",
-   "unicode4",
-   "out of bounds",
-   "regex with \\G",
-   "kkos/oniguruma#192",
-   "FindOption.NotBeginPosition",
-   "FindOption.NotBeginString",
-   "FindOption.NotEndString"
-  ],
-  "skipped": [],
-  "dynamic": 1
- },
  "src/vs/base/test/common/observables/observable.test.ts": {
   "active": [
    "observable + autorun",
@@ -5093,5 +5075,126 @@
   ],
   "skipped": [],
   "dynamic": 0
+ },
+ "upstream_packages/vscode-oniguruma/src/test/index.test.ts": {
+  "active": [
+   "simple1",
+   "simple2",
+   "unicode1",
+   "unicode2",
+   "unicode3",
+   "unicode4",
+   "out of bounds",
+   "regex with \\G",
+   "kkos/oniguruma#192",
+   "FindOption.NotBeginPosition",
+   "FindOption.NotBeginString",
+   "FindOption.NotEndString"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "upstream_packages/vscode-textmate/src/tests/grammar.test.ts": {
+  "active": [
+   "StackElementMetadata works",
+   "StackElementMetadata can overwrite languageId",
+   "StackElementMetadata can overwrite tokenType",
+   "StackElementMetadata can overwrite font style",
+   "StackElementMetadata can overwrite font style with strikethrough",
+   "StackElementMetadata can overwrite foreground",
+   "StackElementMetadata can overwrite background",
+   "StackElementMetadata can overwrite balanced backet bit",
+   "StackElementMetadata can work at max values",
+   "Fonts are correctly set",
+   "Fonts are correctly set 2"
+  ],
+  "skipped": [
+   "Shadowed rules are resolved correctly"
+  ],
+  "dynamic": 0
+ },
+ "upstream_packages/vscode-textmate/src/tests/json.test.ts": {
+  "active": [
+   "JSON Invalid body",
+   "JSON Trailing Whitespace",
+   "JSON Objects",
+   "JSON Arrays",
+   "JSON Strings",
+   "Numbers",
+   "JSON misc"
+  ],
+  "skipped": [],
+  "dynamic": 0
+ },
+ "upstream_packages/vscode-textmate/src/tests/matcher.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "upstream_packages/vscode-textmate/src/tests/themes.test.ts": {
+  "active": [
+   "Tokenize test1.ts with TypeScript grammar and dark_vs theme",
+   "Tokenize test2.ts with TypeScript grammar and dark_vs theme",
+   "Theme matching gives higher priority to deeper matches",
+   "Theme matching gives higher priority to parent matches 1",
+   "Theme matching gives higher priority to parent matches 2",
+   "simpleMatch1",
+   "simpleMatch2",
+   "simpleMatch3",
+   "simpleMatch4",
+   "simpleMatch5",
+   "simpleMatch6",
+   "simpleMatch7",
+   "simpleMatch8",
+   "simpleMatch9",
+   "simpleMatch10",
+   "simpleMatch11",
+   "simpleMatch12",
+   "simpleMatch13",
+   "simpleMatch14",
+   "simpleMatch15",
+   "simpleMatch16",
+   "simpleMatch17",
+   "simpleMatch18",
+   "simpleMatch19",
+   "simpleMatch20",
+   "simpleMatch21",
+   "simpleMatch22",
+   "simpleMatch23",
+   "simpleMatch24",
+   "simpleMatch25",
+   "defaultMatch1",
+   "defaultMatch2",
+   "defaultMatch3",
+   "multiMatch1",
+   "multiMatch2",
+   "Theme matching Microsoft/vscode#23460",
+   "Theme parsing can parse",
+   "Theme resolving strcmp works",
+   "Theme resolving strArrCmp works",
+   "Theme resolving always has defaults",
+   "Theme resolving respects incoming defaults 1",
+   "Theme resolving respects incoming defaults 2",
+   "Theme resolving respects incoming defaults 3",
+   "Theme resolving respects incoming defaults 4",
+   "Theme resolving respects incoming defaults 5",
+   "Theme resolving can merge incoming defaults",
+   "Theme resolving defaults are inherited",
+   "Theme resolving same rules get merged",
+   "Theme resolving rules are inherited 1",
+   "Theme resolving rules are inherited 2",
+   "Theme resolving rules with parent scopes",
+   "Theme resolving a rule with child combinator",
+   "Theme resolving should give deeper scopes higher specificity (#233)",
+   "Theme resolving issue #38: ignores rules with invalid colors",
+   "Theme resolving issue #35: Trailing comma in a tmTheme scope selector"
+  ],
+  "skipped": [],
+  "dynamic": 1
+ },
+ "upstream_packages/vscode-textmate/src/tests/tokenization.test.ts": {
+  "active": [],
+  "skipped": [],
+  "dynamic": 1
  }
 }

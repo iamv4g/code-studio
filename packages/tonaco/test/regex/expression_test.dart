@@ -151,8 +151,5 @@ void main() {
     present.addUnit(0x62);
     expect(expression.isPossibleIn(1, present), isFalse);
     expect(expression.isPossibleIn(2, present), isTrue);
-    expression.giveUpIn(2);
-    expect(expression.isPossibleIn(2, present), isFalse);
-    expect(expression.isPossibleIn(3, present), isTrue);
   });
 }

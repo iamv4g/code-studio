@@ -71,20 +71,36 @@ function placesOf(match: any, text: string): ([number, number] | null)[] {
 
 export async function regexScanner(input: { patterns: string[]; text: string; searches: { start: number; options: number }[] }): Promise<unknown> {
 	// With several, the error of one can be gone behind the next.
+	const single: any[] = [];
 	for (const pattern of input.patterns) {
 		const scanner = await create(pattern);
-		if (!scanner) { return 'not valid'; }
-		scanner.dispose();
+		if (!scanner) {
+			single.forEach(scanner => scanner.dispose());
+			return 'not valid';
+		}
+		single.push(scanner);
 	}
+	/** When one expression takes too many steps, a scanner finds nothing at all. This is what the others find then. */
+	const findSingle = (line: any, start: number, options: number) => {
+		let first: any;
+		single.forEach((scanner, index) => {
+			const match = scanner.findNextMatchSync(line, start, options);
+			if (match && (!first || match.captureIndices[0].start < first.captureIndices[0].start)) {
+				first = { ...match, index };
+			}
+		});
+		return first;
+	};
 	try {
 		const scanner = scanners.createAll(input.patterns);
 		const line = scanners.line(input.text);
 		const result = input.searches.map(({ start, options }) => {
-			const match = scanner.findNextMatchSync(line, start, options);
-			return match && [match.index, ...placesOf(match, input.text)];
+			const match = scanner.findNextMatchSync(line, start, options) ?? findSingle(line, start, options);
+			return match ? [match.index, ...placesOf(match, input.text)] : null;
 		});
 		line.dispose();
 		scanner.dispose();
+		single.forEach(scanner => scanner.dispose());
 		return result;
 	} catch (error) {
 		scanners = await Scanners.load();
