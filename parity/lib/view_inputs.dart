@@ -1749,13 +1749,15 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
-  // A press and a finger at both sides of a widget whose edges are 1/64 behind a whole
-  // pixel, 1/64 before one, and 34/64 behind one. The first two show it when the widget is
-  // found a tenth of a pixel beside its place. A press beside it first moves the cursor away.
-  for (final (fontSize, letterSpacing, left) in const [
-    (15, 0.71875, 146),
-    (15, 0.6875, 144),
-    (20, 0.15625, 196),
+  // A press and a finger at both sides of a widget whose edges are on macOS 3/64 behind a
+  // whole pixel, 5/64 before one, and 35/64 behind one. The first two show it when the
+  // widget is found a tenth of a pixel beside its place. With a spacing in whole thousandths
+  // the port has the widths of Chrome on Linux too, see `withoutScaleError`. A press beside
+  // the widget first moves the cursor away.
+  for (final (letterSpacing, left) in const [
+    (0.75, 146),
+    (0.625, 143),
+    (0.25, 136),
   ])
     {
       'text': List.filled(10, 'x' * 40).join('\n'),
@@ -1765,7 +1767,7 @@ final List<Map<String, Object?>> knownViewInputs = [
       'colors': <String, String>{},
       'options': {
         'fontFamily': 'JetBrains Mono',
-        'fontSize': fontSize,
+        'fontSize': 15,
         'letterSpacing': letterSpacing,
         'lineHeight': 20,
         'lineNumbers': 'off',
