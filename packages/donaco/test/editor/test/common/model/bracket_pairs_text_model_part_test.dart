@@ -132,6 +132,65 @@ void main() {
       expect(textsIn(model, model.fullModelRange), ['0 <>']);
     });
 
+    // Upstream shows the inner ones sooner where the outer language has none, see
+    // port/notes/model.md. The comparison gives it the rule of the port.
+    for (final (name, outer) in const [
+      ('has none', <CharacterPair>[]),
+      ('has some', [(open: '(', close: ')')]),
+    ]) {
+      test('has inner brackets once all is tokenized, if the outer language '
+          '$name', () {
+        store
+          ..add(
+            languages.register('outer', LanguageConfiguration(brackets: outer)),
+          )
+          ..add(
+            languages.register(
+              'inner',
+              const LanguageConfiguration(brackets: [(open: '{', close: '}')]),
+            ),
+          );
+        final codec = TestLanguageIdCodec();
+        int metadata(String languageId) =>
+            codec.encodeLanguageId(languageId).value | kBalancedBracketsMask;
+        final [outerToken, innerToken] = [metadata('outer'), metadata('inner')];
+        store.add(
+          tokenizationRegistry.register(
+            'outer',
+            TestTokenizationSupport(
+              (line, state) => (
+                tokens: [
+                  0,
+                  outerToken,
+                  if (line == '<{}>') ...[1, innerToken, 3, outerToken],
+                ],
+                endState: state,
+              ),
+            ),
+          ),
+        );
+        final lines = List.filled(100, 'a' * 100)..[49] = '<{}>';
+        final model = create(
+          lines.join('\n'),
+          languageId: 'outer',
+          codec: codec,
+        );
+        final all = model.fullModelRange;
+        void insertIn(int line) => model.applyEdits([
+          SingleEditOperation(range: Range(line, 1, line, 1), text: 'x'),
+        ]);
+        expect(textsIn(model, all), isEmpty);
+        insertIn(3);
+        expect(textsIn(model, all), isEmpty);
+        model.tokenization.forceTokenization(60);
+        insertIn(70);
+        expect(textsIn(model, all), isEmpty);
+
+        model.tokenization.forceTokenization(100);
+        expect(textsIn(model, all), ['0 {}']);
+      });
+    }
+
     test('takes the new brackets of each of its languages', () {
       final codec = TestLanguageIdCodec();
       int metadata(String languageId) =>

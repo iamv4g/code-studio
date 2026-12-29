@@ -85,7 +85,8 @@ export function bracketParser(input: { brackets: CharacterPair[][]; documents: [
 
 	return [
 		single.isEmpty,
-		single.getRegExpStr()?.replaceAll('\\$', '$').replaceAll('\\{', '{') ?? null,
+		// See linesWithoutBrackets.ts for the expression without brackets.
+		single.isEmpty ? null : single.getRegExpStr()!.replaceAll('\\$', '$').replaceAll('\\{', '{'),
 		brackets.didLanguageChange('l1'),
 		...texts.map(text => describeToken(brackets.getToken(text, 'l1'))),
 		brackets.didLanguageChange('l1'),
