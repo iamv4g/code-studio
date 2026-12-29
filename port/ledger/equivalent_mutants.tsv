@@ -643,3 +643,8 @@ packages/tonaco/lib/src/regex/next_mask.dart	_words: 5 => 6 #1	One more number o
 packages/tonaco/lib/src/regex/unicode.dart	_readCategories: 9 => 10 #1	Only a `:` would be read in another way, and the tables that tools/unicode_tables.dart writes have letters and digits.
 packages/tonaco/lib/src/regex/next_mask.dart	constructor.of: 128 => 129 #1	128 stands for each character outside of ASCII, so that NextKind(128) is the same as other.
 packages/tonaco/lib/src/regex/next_mask.dart	constructor.of: codePoint < 128 => codePoint <= 128 #1	128 stands for each character outside of ASCII, so that NextKind(128) is the same as other.
+packages/tonaco/lib/src/regex/char_set.dart	|: a[i] <= b[j] => a[i] < b[j] #1	When two ranges begin at the same place, either can come first: the second is joined to it, and the larger end counts.
+packages/tonaco/lib/src/regex/char_set.dart	&: a[i + 1] < b[j + 1] => a[i + 1] <= b[j + 1] #1	When two ranges end at the same place, either can be left behind: the next of the other set begins behind that end, so the one that stays has nothing in common with it.
+packages/tonaco/lib/src/regex/char_set.dart	~: 2 => 3 #1	Only the room for the result is larger; what is used of it is cut off by its length.
+packages/tonaco/lib/src/regex/char_set.dart	hasOther: codePoint >> 8 => codePoint << 8 #1	The key of a page is then another for each code point, and each page is made from the code point and not from its key. Only the memory grows.
+packages/tonaco/lib/src/regex/char_set.dart	hasOther: 256 => 257 #1	A page has one byte more, which codePoint & 0xff never reaches.
