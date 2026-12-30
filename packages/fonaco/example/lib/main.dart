@@ -1,8 +1,10 @@
+import 'package:avide_textmate/avide_textmate.dart';
 import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fonaco/fonaco.dart';
 
+import 'coloring.dart';
 import 'samples.dart';
 import 'themes.dart';
 
@@ -29,6 +31,10 @@ class _ExampleAppState extends State<ExampleApp> {
     announce: announceToScreenReader,
   );
 
+  /// Made in [initState], because no text asks for it.
+  late final TextMateColoring _coloring;
+  late final IDisposable _themeListener;
+
   /// Those that were opened. A text stays when another one is shown, with what was
   /// typed and what can be undone.
   final _texts = <Sample, ITextModel>{};
@@ -43,11 +49,23 @@ class _ExampleAppState extends State<ExampleApp> {
   EditorOptions get _options =>
       EditorOptions(fontFamily: 'Menlo', wordWrap: _isWrapped ? .on : .off);
 
-  ITextModel _textOf(Sample sample) =>
-      _texts[sample] ??= _services.createText(sample.create());
+  ITextModel _textOf(Sample sample) => _texts[sample] ??= _services.createText(
+    sample.create(),
+    language: sample.languageId,
+  );
 
   CodeEditor _createEditor() =>
       CodeEditor(_services, text: _textOf(_sample), options: _options);
+
+  @override
+  void initState() {
+    super.initState();
+    _coloring = createColoring(_services);
+    // Whoever changes the theme: the code changes with it.
+    _themeListener = _themes.onDidColorThemeChange.listen(
+      (theme) => _coloring.theme = codeColorsOf(theme),
+    );
+  }
 
   @override
   void dispose() {
@@ -58,6 +76,8 @@ class _ExampleAppState extends State<ExampleApp> {
     for (final text in _texts.values) {
       text.dispose();
     }
+    _themeListener.dispose();
+    _coloring.dispose();
     _services.dispose();
     _fonts.dispose();
     _themes.dispose();

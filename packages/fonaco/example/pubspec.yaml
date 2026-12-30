@@ -6,6 +6,7 @@ environment:
   sdk: ^3.14.0
 resolution: workspace
 dependencies:
+  avide_textmate: ^0.0.1
   donaco: ^0.0.1
   flutter:
     sdk: flutter

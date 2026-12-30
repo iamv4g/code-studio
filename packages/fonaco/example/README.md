@@ -7,4 +7,6 @@ cd packages/fonaco/example
 flutter run -d macos --profile
 ```
 
-`lib/main.dart` uses only what `donaco.dart` and `fonaco.dart` export, as any application would. The text has one color: a theme for the tokens of a language is not ported yet.
+The code is colored by `avide_textmate`, with grammars and colors that `lib/coloring.dart` has for this example alone: a little of Dart, and SQL inside of it. The two large files are plain text. In a language they would have no colors either, because one has too many lines for it and the other too long ones, as in VS Code.
+
+The example uses only what its packages export, as any application would.
