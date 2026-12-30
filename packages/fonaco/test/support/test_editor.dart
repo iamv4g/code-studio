@@ -124,6 +124,16 @@ class TestEditor(
   void announce(String message) {}
 
   @override
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]) => editor.executeEdits(source, edits, selections);
+
+  @override
+  Object? getSetting(String name) => editor.getSetting(name);
+
+  @override
   Future<void> useClipboard(ClipboardAction action) =>
       editor.useClipboard(action);
 

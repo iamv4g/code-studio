@@ -701,6 +701,19 @@ class CodeEditor(
   }
 
   @override
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]) => edit(edits, selections: (_) => selections, source: source);
+
+  @override
+  Object? getSetting(String name) => services.configuration.getValue(
+    name,
+    .new(overrideIdentifier: text.languageId, resource: text.uri),
+  );
+
+  @override
   void announce(String message) => services.announce(message);
 
   @override

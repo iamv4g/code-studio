@@ -7,6 +7,7 @@ import 'package:dextmate/src/grammar/line_state.dart';
 import 'package:dextmate/src/grammar/scope.dart';
 import 'package:dextmate/src/grammar/state_difference.dart';
 import 'package:dextmate/src/grammar/token_encoder.dart';
+import 'package:dextmate/src/packed_grammar.dart';
 import 'package:dextmate/src/plist.dart';
 import 'package:dextmate/src/registry.dart';
 import 'package:dextmate/src/theme.dart';
@@ -124,14 +125,28 @@ class _Languages(List<_Json> languages, final List<_Json> _grammars) {
   final List<_Json> _languages = languages;
 
   late final GrammarRegistry registry = GrammarRegistry(
-    read: (scopeName) async {
-      final grammar = _grammars
-          .where((grammar) => grammar['scopeName'] == scopeName)
-          .firstOrNull;
-      return grammar == null ? null : _read('${grammar['path']}');
-    },
+    read: _grammarOf,
     onInvalid: (error) => fail('$error'),
   );
+
+  /// The same with the grammars as packs, and no text of one that is there.
+  late final GrammarRegistry packed = GrammarRegistry(
+    readPacked: (scopeName) async => switch (await _grammarOf(scopeName)) {
+      final text? => packGrammar(text),
+      null => null,
+    },
+    read: (scopeName) async => await _grammarOf(scopeName) == null
+        ? null
+        : fail('$scopeName has a pack'),
+    onUnusablePack: (scopeName, error) => fail('$scopeName: $error'),
+  );
+
+  Future<String?> _grammarOf(String scopeName) async {
+    final grammar = _grammars
+        .where((grammar) => grammar['scopeName'] == scopeName)
+        .firstOrNull;
+    return grammar == null ? null : _read('${grammar['path']}');
+  }
 
   /// The scope of the grammar for a file, and what goes with it.
   (String, GrammarConfiguration) of(String file) {
@@ -236,6 +251,11 @@ List<TokenizedLine> _tokenize(Grammar grammar, String text) {
   }
   return result;
 }
+
+List<Object> _scopesOf(List<TokenizedLine> lines) => [
+  for (final line in lines)
+    for (final token in line.tokens) (token.start, token.scope.names.join(' ')),
+];
 
 TokenTheme _theme(List<Map<String, Object?>> settings) =>
     TokenTheme.parse(RawTheme({'settings': settings}));
@@ -347,6 +367,11 @@ void main() {
           reason: name,
         );
       }
+      final packed = (await languages.packed.load(scopeName))!;
+      expect(
+        _scopesOf(_tokenize(packed, _read('tests/$file'))),
+        _scopesOf(lines),
+      );
     });
   }
 

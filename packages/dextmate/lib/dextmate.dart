@@ -17,5 +17,6 @@ export 'src/grammar/scope.dart' show Scope;
 export 'src/grammar/scope_attributes.dart' show FontAttributes;
 export 'src/grammar/token_encoder.dart';
 export 'src/grammar/tokenize_string.dart' show LineToken;
+export 'src/packed_grammar.dart' show packGrammar;
 export 'src/registry.dart';
 export 'src/theme.dart' show RawTheme, TokenTheme;

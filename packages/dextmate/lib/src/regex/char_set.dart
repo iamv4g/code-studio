@@ -29,6 +29,9 @@ class CharSet._(final Uint32List _ranges) {
     return CharSet._(Uint32List.fromList(result));
   }
 
+  /// The set with these [bounds].
+  new ofBounds(Uint32List bounds) : this._(bounds);
+
   new range(int first, int last) : this._(Uint32List.fromList([first, last]));
 
   new single(int codePoint) : this.range(codePoint, codePoint);
@@ -37,6 +40,10 @@ class CharSet._(final Uint32List _ranges) {
   static final any = CharSet.range(0, kMaxCodePoint);
 
   bool get isEmpty => _ranges.isEmpty;
+
+  /// The first and the last code point of each range, one after the other. Nobody may
+  /// change them.
+  Uint32List get bounds => _ranges;
 
   /// The code points as pairs of the first and the last of each range.
   Iterable<(int, int)> get ranges sync* {
@@ -184,12 +191,12 @@ class CharSet._(final Uint32List _ranges) {
 }
 
 /// A [CharSet] made for quick questions.
-class CharTable._(final CharSet _set) {
+class CharTable._(final CharSet set) {
   /// One byte for each character of ASCII.
-  final Uint8List ascii = _bytesOf(_set, 0, 128);
+  final Uint8List ascii = _bytesOf(set, 0, 128);
 
-  final bool _hasNoOther = !_set.hasAnyOf(0x80, kMaxCodePoint);
-  final bool _hasAllOther = _set.hasAllOf(0x80, kMaxCodePoint);
+  final bool _hasNoOther = !set.hasAnyOf(0x80, kMaxCodePoint);
+  final bool _hasAllOther = set.hasAllOf(0x80, kMaxCodePoint);
 
   /// One byte for each 256 code points, made when one of them is asked for.
   final Map<int, Uint8List> _pages = {};
@@ -210,7 +217,7 @@ class CharTable._(final CharSet _set) {
     if (_hasNoOther) return false;
     if (_hasAllOther) return true;
     final page = _pages[codePoint >> 8] ??= _bytesOf(
-      _set,
+      set,
       codePoint & ~0xff,
       256,
     );

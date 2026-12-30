@@ -7,6 +7,7 @@ library;
 import 'src/coloring.dart';
 import 'src/theme.dart';
 
+export 'package:dextmate/dextmate.dart' show packGrammar;
 export 'package:donaco/tokenizer.dart' show StandardTokenType;
 
 export 'src/coloring.dart';

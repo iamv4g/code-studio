@@ -49,6 +49,11 @@ const _groups = <String, List<_Step>>{
       directory: '.',
       command: ['dart', 'run', 'tools/check_port.dart'],
     ),
+    (
+      name: 'version of packs',
+      directory: '.',
+      command: ['dart', 'run', 'tools/pack_version.dart', '--check'],
+    ),
   ],
   'vm': [
     (

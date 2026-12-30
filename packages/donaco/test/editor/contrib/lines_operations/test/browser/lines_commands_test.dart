@@ -19,6 +19,14 @@ const _kResults = {
   'editor.action.outdentLines': (' a\nb', Position(2, 1)),
   'editor.action.insertLineBefore': (' a\n \n b', Position(2, 2)),
   'editor.action.insertLineAfter': (' a\n b\n ', Position(3, 2)),
+  'editor.action.deleteLines': (' a', Position(1, 2)),
+  'deleteAllLeft': (' a\nb', Position(2, 1)),
+  'deleteAllRight': (' a\n ', Position(2, 2)),
+  'editor.action.joinLines': (' a\n b', Position(2, 3)),
+  'editor.action.reverseLines': (' b\n a', Position(1, 2)),
+  'editor.action.removeDuplicateLines': (' a\n b', Position(2, 2)),
+  'editor.action.transpose': (' a\nb ', Position(2, 3)),
+  'editor.action.trimTrailingWhitespace': (' a\n b', Position(2, 2)),
 };
 
 /// Those after which typing goes on in the same step to undo.
@@ -65,7 +73,21 @@ const _kKeys = <(KeyPress, String, {KeyPress? mac, KeyPress? linux})>[
     mac: null,
     linux: null,
   ),
+  (
+    KeyPress(.keyK, ctrlCmd: true, shift: true),
+    'editor.action.deleteLines',
+    mac: null,
+    linux: null,
+  ),
 ];
+
+/// Those that have a key only on macOS.
+final _kMacKeys = {
+  const KeyPress(.backspace, ctrlCmd: true): 'deleteAllLeft',
+  const KeyPress(.keyK, winCtrl: true): 'deleteAllRight',
+  const KeyPress(.delete, ctrlCmd: true): 'deleteAllRight',
+  const KeyPress(.keyJ, winCtrl: true): 'editor.action.joinLines',
+};
 
 /// Every command and every key of the contribution, whose work the other tests and
 /// the comparison with upstream check.
@@ -93,14 +115,18 @@ void main() {
         final result = editor.value;
         type(editor);
 
-        for (final value in {
-          if (!_kGoesOn.contains(id)) result,
-          if (id != 'editor.action.moveLinesDownAction') ' ax\n b',
-          ' a\n b',
-        }) {
+        // Without steps that change nothing.
+        final values = <String>[];
+        while (editor.model.canUndo) {
+          final before = editor.value;
           editor.model.undo();
-          expect(editor.value, value, reason: id);
+          if (editor.value != before) values.add(editor.value);
         }
+        expect(values, [
+          if (!_kGoesOn.contains(id)) result,
+          if (result != ' ax\n b') ' ax\n b',
+          ' a\n b',
+        ], reason: id);
       });
     }
   });
@@ -241,6 +267,35 @@ void main() {
     }
   });
 
+  test('a selection that ends where another one takes the indentation', () {
+    withTestCodeEditor(
+      ' x\n\n    begin\n    end\n  end\n    begin',
+      options: EditorOptions(
+        autoIndent: .full,
+        multiCursorMergeOverlapping: false,
+      ),
+      configuration: LanguageConfiguration(
+        indentationRules: IndentationRule(
+          decreaseIndentPattern: RegExp(r'^\s*end'),
+          increaseIndentPattern: RegExp(r'begin$'),
+        ),
+      ),
+      (editor) {
+        editor.selections = const [
+          Selection(4, 1, 6, 3),
+          Selection(2, 1, 4, 3),
+        ];
+        LinesCommands.moveLinesUp.execute(editor);
+        expect(editor.value, '\nend\n x\nend\nbegin\n    begin');
+        // The end of the second one stays before the first character, as upstream.
+        expect(editor.selections, const [
+          Selection(2, 1, 5, 2),
+          Selection(1, 1, 2, 1),
+        ]);
+      },
+    );
+  });
+
   test('an indentation is never less than nothing', () {
     for (final insertSpaces in [true, false]) {
       expect(generateIndent(-3, 4, insertSpaces: insertSpaces), '');
@@ -249,13 +304,287 @@ void main() {
     expect(generateIndent(6, 4, insertSpaces: false), '\t  ');
   });
 
+  /// What [command] makes of [text], with or without selections inside of others.
+  (String, List<Selection>) run(
+    LineEditsCommand command,
+    String text,
+    List<Selection> selections, {
+    bool merges = true,
+  }) {
+    late (String, List<Selection>) result;
+    withTestCodeEditor(
+      text,
+      options: EditorOptions(multiCursorMergeOverlapping: merges),
+      (editor) {
+        editor.selections = selections;
+        command.execute(editor);
+        result = (editor.value, editor.selections);
+      },
+    );
+    return result;
+  }
+
+  // From here to the letters VS Code does something else, see port/notes/cursor.md.
+  test('a selection inside of another one does not end it', () {
+    const selections = [Selection(1, 1, 5, 2), Selection(2, 1, 3, 2)];
+    var (text, _) = run(
+      LinesCommands.deleteLines,
+      '1\n2\n3\n4\n5\n6',
+      selections,
+      merges: false,
+    );
+    expect(text, '6');
+    (text, _) = run(
+      LinesCommands.joinLines,
+      '1\n2\n3\n4\n5\n6',
+      selections,
+      merges: false,
+    );
+    expect(text, '1 2 3 4 5\n6');
+  });
+
+  test('words in two lines after each other are joined', () {
+    final (text, selections) = run(
+      LinesCommands.joinLines,
+      'aa\nbb\ncc',
+      const [Selection(1, 1, 1, 3), Selection(2, 1, 2, 3)],
+    );
+    expect(text, 'aa bb\ncc');
+    expect(selections, const [Selection(1, 1, 1, 6)]);
+  });
+
+  test('cursors go with the text when lines before them go away', () {
+    var (text, selections) = run(
+      LinesCommands.deleteAllRight,
+      'a\nb\nc\nd\ne\nf',
+      const [
+        Selection(5, 2, 5, 2),
+        Selection(1, 2, 1, 2),
+        Selection(2, 2, 2, 2),
+      ],
+    );
+    expect(text, 'abc\nd\nef');
+    expect(selections, const [
+      Selection(3, 2, 3, 2),
+      Selection(1, 2, 1, 2),
+      Selection(1, 3, 1, 3),
+    ]);
+
+    (text, selections) = run(
+      LinesCommands.deleteAllLeft,
+      'a\nb\nc\nd\ne',
+      const [Selection(1, 2, 3, 1), Selection(5, 2, 5, 2)],
+    );
+    expect(text, 'c\nd\n');
+    expect(selections, const [Selection(1, 1, 1, 1), Selection(3, 1, 3, 1)]);
+
+    (text, selections) = run(
+      LinesCommands.deleteDuplicateLines,
+      'a\na\nx\nb\nb\nc',
+      const [Selection(4, 1, 6, 2), Selection(1, 1, 2, 2)],
+    );
+    expect(text, 'a\nx\nb\nc');
+    expect(selections, const [Selection(3, 1, 4, 2), Selection(1, 1, 1, 2)]);
+  });
+
+  test('selections with a line in common are one block', () {
+    const both = [Selection(3, 2, 4, 2), Selection(1, 1, 3, 1)];
+    const touching = [Selection(3, 2, 4, 2), Selection(1, 1, 3, 2)];
+    var (text, selections) = run(
+      LinesCommands.reverseLines,
+      '1\n2\n3\n4',
+      both,
+    );
+    expect(text, '2\n1\n4\n3');
+    expect(selections, const [Selection(4, 2, 3, 2), Selection(2, 1, 3, 1)]);
+
+    (text, selections) = run(
+      LinesCommands.reverseLines,
+      '1\n2\n3\n4\n5',
+      touching,
+    );
+    expect(text, '4\n3\n2\n1\n5');
+
+    (text, selections) = run(
+      LinesCommands.deleteDuplicateLines,
+      'a\nb\na\nb\na',
+      [...touching],
+    );
+    expect(text, 'a\nb\na');
+    expect(selections, const [Selection(1, 1, 2, 2)]);
+
+    // Two cursors in one line are as one: all of the text.
+    (text, selections) = run(LinesCommands.reverseLines, '1x\n2\n3', const [
+      Selection(1, 1, 1, 1),
+      Selection(1, 3, 1, 3),
+    ]);
+    expect(text, '3\n2\n1x');
+    expect(selections, const [Selection(3, 1, 3, 1), Selection(3, 3, 3, 3)]);
+  });
+
+  test('what is selected does not turn around when lines are joined', () {
+    // Upstream counts the white space that goes away.
+    for (final (text, selection, joined, expected) in const [
+      (
+        'hello\n        world',
+        Selection(1, 3, 2, 1),
+        'hello world',
+        Selection(1, 3, 1, 7),
+      ),
+      (
+        'hello\n        world',
+        Selection(1, 3, 2, 10),
+        'hello world',
+        Selection(1, 3, 1, 8),
+      ),
+      (
+        'hello\n    \nx',
+        Selection(1, 3, 2, 1),
+        'hello\nx',
+        Selection(1, 3, 1, 6),
+      ),
+      (
+        'hello   \n world',
+        Selection(1, 9, 2, 1),
+        'hello world',
+        Selection(1, 7, 1, 7),
+      ),
+    ]) {
+      final (value, selections) = run(LinesCommands.joinLines, text, [
+        selection,
+      ]);
+      expect(value, joined);
+      expect(selections, [expected]);
+    }
+  });
+
+  test('white space at the end of joined lines, wherever it comes from', () {
+    for (final (text, joined, column) in [
+      ('a \u00a0\t\n  b', 'a b', 3),
+      ('a\u00a0\nb', 'a\u00a0 b', 3),
+      ('a\u0085 \nb', 'a\u0085 b', 4),
+      (' \nb', ' b', 2),
+      ('\n b', 'b', 1),
+      ('a\n \t', 'a', 2),
+    ]) {
+      final (value, selections) = run(LinesCommands.joinLines, text, const [
+        Selection(1, 1, 1, 1),
+      ]);
+      expect(value, joined);
+      expect(selections.single.position, Position(1, column), reason: text);
+    }
+    // The second line is nothing but white space for JavaScript.
+    final (value, _) = run(LinesCommands.joinLines, 'a \n\u00a0 \nb', const [
+      Selection(1, 1, 3, 1),
+    ]);
+    expect(value, 'a b');
+  });
+
+  test('a character of more than one unit is transposed as a whole', () {
+    for (final (text, column, result, newColumn) in [
+      ('x😀y', 2, '😀xy', 4),
+      ('x😀y', 4, 'xy😀', 5),
+      ('e\u0302a', 3, 'ae\u0302', 4),
+      ('😀', 1, '😀', 3),
+    ]) {
+      withTestCodeEditor(text, (editor) {
+        editor.position = Position(1, column);
+        LinesCommands.transposeLetters.execute(editor);
+        expect(editor.value, result);
+        expect(editor.position, Position(1, newColumn));
+      });
+    }
+  });
+
+  test('a line break of two units is transposed as a whole', () {
+    withTestCodeEditor('ab\r\ncd', (editor) {
+      editor.position = const Position(1, 3);
+      LinesCommands.transposeLetters.execute(editor);
+      expect(editor.value, 'a\r\nbcd');
+      expect(editor.position, const Position(2, 2));
+    });
+  });
+
+  test('a selection stays when letters are transposed', () {
+    withTestCodeEditor('abcd\nabcd', (editor) {
+      editor.selections = const [Selection(1, 1, 1, 3), Selection(2, 3, 2, 3)];
+      LinesCommands.transposeLetters.execute(editor);
+      expect(editor.value, 'abcd\nacbd');
+      expect(editor.selections, const [
+        Selection(1, 1, 1, 3),
+        Selection(2, 4, 2, 4),
+      ]);
+    });
+  });
+
+  test('white space goes away, in strings as the setting says', () {
+    const languageId = 'withoutTokensYet';
+    final registration = tokenizationRegistry.register(
+      languageId,
+      TestTokenizationSupport((_, _) => throw UnimplementedError()),
+    );
+    addTearDown(registration.dispose);
+    for (final (arguments, setting, expected) in [
+      (null, null, 'a\nb\nc'),
+      ({'reason': 'auto-save'}, null, 'a  \nb \nc'),
+      ({'reason': 'other'}, true, 'a\nb\nc'),
+      // The text has no tokens yet, so that it could be in a string.
+      (null, false, 'a  \nb  \nc'),
+      (null, 0, 'a  \nb  \nc'),
+    ]) {
+      withTestCodeEditor('a  \nb  \nc', languageId: languageId, (editor) {
+        if (setting != null) {
+          editor.settings['files.trimTrailingWhitespaceInRegexAndStrings'] =
+              setting;
+        }
+        editor.selections = const [
+          Selection(1, 4, 1, 4),
+          Selection(2, 3, 2, 3),
+        ];
+        LinesCommands.trimTrailingWhitespace.executeJson(editor, arguments);
+        expect(editor.value, expected, reason: '$arguments $setting');
+        expect(editor.selections, hasLength(2));
+      });
+    }
+  });
+
+  test('the view follows the cursors only when lines are deleted', () {
+    for (final command in LinesCommands.all.whereType<LineEditsCommand>()) {
+      withTestCodeEditor('a\nb', (editor) {
+        command.execute(editor);
+        expect(editor.viewModel.revealed, [
+          if (command == LinesCommands.deleteLines)
+            ('all', kProgramSource, horizontally: true, minimally: false),
+        ], reason: command.id);
+      });
+    }
+  });
+
+  test('nothing is deleted in an empty text', () {
+    for (final command in [
+      LinesCommands.deleteLines,
+      LinesCommands.deleteDuplicateLines,
+    ]) {
+      withTestCodeEditor('', (editor) {
+        command.execute(editor);
+        expect(editor.model.canUndo, isFalse);
+      });
+    }
+  });
+
   test('every key', () {
     final previous = operatingSystem;
     addTearDown(() => operatingSystem = previous);
-    expect(LinesCommands.keyBindings, hasLength(_kKeys.length));
+    expect(LinesCommands.keyBindings, hasLength(_kKeys.length + 3));
     withTestCodeEditor('', (editor) {
       for (final system in OperatingSystem.values) {
         operatingSystem = system;
+        for (final MapEntry(:key, value: id) in _kMacKeys.entries) {
+          expect(
+            findKeyBinding(LinesCommands.keyBindings, key, editor)?.command.id,
+            system == .macintosh ? id : isNull,
+          );
+        }
         for (final (key, id, :mac, :linux) in _kKeys) {
           final own = switch (system) {
             .macintosh => mac,

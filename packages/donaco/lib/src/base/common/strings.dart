@@ -164,6 +164,15 @@ String getLeadingWhitespace(String str, [int start = 0, int? end]) {
   return _substring(str, start, end);
 }
 
+/// Whether `trim` of JavaScript removes [charCode]. `trim` of Dart also removes
+/// U+0085.
+bool isTrimmed(int charCode) => switch (charCode) {
+  < 0x80 => charCode == 0x20 || charCode >= 0x09 && charCode <= 0x0D,
+  0xA0 || 0x1680 || 0x2028 || 0x2029 || 0x202F || 0x205F || 0x3000 => true,
+  0xFEFF => true,
+  _ => charCode >= 0x2000 && charCode <= 0x200A,
+};
+
 /// Returns last index of the string that is not whitespace.
 /// If string is empty or contains only whitespaces, returns -1
 int lastNonWhitespaceIndex(String str, [int? startIndex]) {

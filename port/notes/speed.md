@@ -46,9 +46,8 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **To set the tokens of a line, on the web:** 1.08 to 1.21 times as long, 13 to 22 ns more than before the tokens came into blocks. They are copied once more, for a third of the memory, see "Tokens" and "Memory".
 - **Regular expressions of the VM** are 5 to 16 times slower than those of V8. This is seen in the brackets that have letters, in each search of the text model with an expression (4 to 11 times as long), in one without regard to case, and in the word at a position (3 times).
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
-- **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 21 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". A grammar stored with its programs would need none of it.
-- **A new grammar with its first line, on the web:** 1.24 times as long, 0.14 ms more, for the same reason. With 21 lines it is 0.89 times. See "The scopes of a line by a grammar".
-- **To load a grammar, for some languages:** up to 3.1 ms more. The first lines have their scopes sooner all the same, see there.
+- **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 21 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". With a pack nothing is compiled, see the next line.
+- **A new grammar with its first line, only when it comes from its JSON:** 1.24 times as long on the web, 0.14 ms more, for the same reason. Of the grammars of VS Code 10 of 26 take longer ahead of time and 16 on the web. With packs none does by more than 0.01 ms. An app that brings its grammars packed has this always, and a grammar that a user adds has it after the first time. See "A grammar from a pack".
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 - **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
@@ -1571,8 +1570,36 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected: moveLinesDownAction | 2107273.8 | 77249.4 | 594274.5 | 0.04 | 0.28 |
 | 100000 lines, 10000 selected: indentLines | 17922229.0 | 17260500.0 | 28550500.0 | 0.96 | 1.59 |
 | 100000 lines, 10000 selected: outdentLines | 14815763.7 | 14012333.3 | 24377000.0 | 0.95 | 1.65 |
+| 100000 lines, 1 cursor: deleteLines | 1507377.2 | 12749.8 | 27263.3 | 0.01 | 0.02 |
+| 100000 lines, 1 cursor: deleteAllLeft | 76592.9 | 14386.9 | 18980.5 | 0.19 | 0.25 |
+| 100000 lines, 1 cursor: deleteAllRight | 92349.1 | 10789.9 | 19470.7 | 0.12 | 0.21 |
+| 100000 lines, 1 cursor: joinLines | 1728395.8 | 17444.0 | 29807.6 | 0.01 | 0.02 |
+| 100000 lines, 1 cursor: reverseLines | 124039250.0 | 170643000.0 | 178336000.0 | 1.38 | 1.44 |
+| 100000 lines, 1 cursor: removeDuplicateLines | 118744209.0 | 126020000.0 | 155086000.0 | 1.06 | 1.31 |
+| 100000 lines, 1 cursor: transpose | 2527.3 | 2009.3 | 3213.8 | 0.80 | 1.27 |
+| 100000 lines, 1 cursor: trimTrailingWhitespace | 4562904.7 | 4160428.6 | 5232666.7 | 0.91 | 1.15 |
+| 100000 lines, 1000 cursors: deleteLines | 14904139.0 | 8726750.0 | 12348666.7 | 0.59 | 0.83 |
+| 100000 lines, 1000 cursors: deleteAllLeft | 30612208.0 | 9562750.0 | 13072000.0 | 0.31 | 0.43 |
+| 100000 lines, 1000 cursors: deleteAllRight | 26319479.5 | 9647666.7 | 13330000.0 | 0.37 | 0.51 |
+| 100000 lines, 1000 cursors: joinLines | 14170069.3 | 10148250.0 | 13776666.7 | 0.72 | 0.97 |
+| 100000 lines, 1000 cursors: reverseLines | 15431875.0 | 10436000.0 | 13990333.3 | 0.68 | 0.91 |
+| 100000 lines, 1000 cursors: removeDuplicateLines | 14310208.5 | 10689333.3 | 13705666.7 | 0.75 | 0.96 |
+| 100000 lines, 1000 cursors: transpose | 3298704.2 | 1925187.5 | 2814181.8 | 0.58 | 0.85 |
+| 100000 lines, 1000 cursors: trimTrailingWhitespace | 7975427.2 | 5989333.3 | 8072250.0 | 0.75 | 1.01 |
+| 100000 lines, 10000 selected: deleteLines | 9249402.7 | 4594428.6 | 7381000.0 | 0.50 | 0.80 |
+| 100000 lines, 10000 selected: deleteAllLeft | 9837694.3 | 4660714.3 | 7331000.0 | 0.47 | 0.75 |
+| 100000 lines, 10000 selected: deleteAllRight | 8426708.3 | 4847142.9 | 7287600.0 | 0.58 | 0.86 |
+| 100000 lines, 10000 selected: joinLines | 113493250.0 | 8084250.0 | 11126000.0 | 0.07 | 0.10 |
+| 100000 lines, 10000 selected: reverseLines | 14606444.3 | 11750000.0 | 16960000.0 | 0.80 | 1.16 |
+| 100000 lines, 10000 selected: removeDuplicateLines | 15493937.5 | 10114666.7 | 15542000.0 | 0.65 | 1.00 |
+| 100000 lines, 10000 selected: transpose | 3668.5 | 2799.6 | 3923.3 | 0.76 | 1.07 |
+| 100000 lines, 10000 selected: trimTrailingWhitespace | 4740083.3 | 4452714.3 | 5252666.7 | 0.94 | 1.11 |
 
-To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The other rows that are behind there, by 4 to 15%, make 1000 edits, or replace 10000 lines, and take 0.5 to 2 ms more. What takes the time was not looked for.
+To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
+
+The rows from `deleteLines` on are from a second run. Both are single runs while the machine had other work: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
+
+To reverse all of 100000 lines takes 47 ms more ahead of time, with undo, and to delete their duplicates 7 ms; on the web it is 54 and 36 ms. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
 
 ### Providers for a text
 
@@ -1634,7 +1661,7 @@ To indent or outdent many selected lines takes 1.6 times as long on the web. Tha
 | A new grammar with all lines, µs | 1688 | 855 | 1505 | 0.51 | 0.89 |
 | Another theme, for each of the 21 lines, µs | 20.2 | 2.73 | 3.08 | 0.14 | 0.15 |
 
-- **Slower than upstream is only a new grammar with its first line on the web,** by 0.14 ms. Its expressions are read and compiled in Dart when a line reaches them, and Oniguruma does that in C. After the 21 lines the port is ahead there as well. Keeping what was compiled would take this away.
+- **Slower than upstream is only a new grammar with its first line on the web,** by 0.14 ms. Its expressions are read and compiled in Dart when a line reaches them, and Oniguruma does that in C. After the 21 lines the port is ahead there as well. A pack takes this away, see "A grammar from a pack".
 - **Another theme** does not go over the text again: the port reads the theme and gives the scopes that it has their new numbers. Upstream has the theme in the states of its lines and has to begin anew. The row has the reading of the theme in it, for only 21 lines. In the 51 files below, with 112392 lines, a theme of VS Code takes 26 ms, and finding the scopes 750 ms (Apple M1 Pro, 3 runs, the mean of 19 themes). An editor has this gain only if it keeps the scopes of its lines, which costs memory.
 
 51 real files in 26 languages, 4.1 MB, with the grammars of VS Code 1.151, ahead of time. This was measured before the port made the numbers for the colors, which upstream has in it. They are not in this repository. The sums are of the medians of 3 runs, in turns with upstream in Node. The ratios are of single files.
@@ -1648,6 +1675,49 @@ To indent or outdent many selected lines takes 1.6 times as long on the web. Tha
 
 - In 17 files the loading alone takes longer, by 3.1 ms at most: the grammar of the file is searched and then parsed as well, and Dart parses JSON slower than V8. The first 60 lines, which a user waits for, are sooner there in each file.
 - What an expression needs in a line was worked out with a new set for each character. With shared ones the first lines of CSS, SCSS and HTML came 10 to 15 ms sooner.
+
+### A grammar from a pack
+
+What a pack is stands in [coloring.md](coloring.md). On 2026-12-31, Apple M1 Pro, Node 26.5. Upstream has no packs: its column is always the way by JSON.
+
+The small grammar of `textmate_lines`, 5 runs in turn. The rows by JSON are the control beside the table above, which is of another machine.
+
+| | Upstream, Node | Port, AOT | Port, web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| By JSON: a new grammar with its first line, µs | 607 | 384 | 816 | 0.63 | 1.35 |
+| By JSON: a new grammar with all 21 lines, µs | 1713 | 845 | 1721 | 0.49 | 1.00 |
+| By a pack: a new grammar with its first line, µs | 605 | 98 | 183 | 0.16 | 0.30 |
+| By a pack: a new grammar with all 21 lines, µs | 1670 | 325 | 577 | 0.19 | 0.35 |
+
+The grammars of VS Code 1.151 for 26 languages, each with a real file that is not in this repository: a new registry, the grammar with all that it includes, and the scopes of the first lines. The texts and the packs are in memory before. For each language the median of 7 times in a process, and of 3 processes in turn; the numbers are the sums of all languages, and differed by at most 3% between the processes. All five columns gave the same tokens.
+
+| | Upstream, Node | JSON, AOT | JSON, web | Pack, AOT | Pack, web |
+|---|---:|---:|---:|---:|---:|
+| With the first line, ms | 255 | 116 | 154 | 19.1 | 31.9 |
+| With the first 50 lines, ms | 638 | 208 | 343 | 34.1 | 55.2 |
+| TypeScript, 50 lines, ms | 27.4 | 7.97 | 17.2 | 1.07 | 2.31 |
+| C++, 50 lines, ms | 123 | 32.1 | 46.7 | 2.84 | 4.85 |
+| Markdown, 50 lines, ms | 83.5 | 26.8 | 27.0 | 7.25 | 9.57 |
+
+- **By JSON the port is behind with many small grammars,** though far ahead in the sum. With the first line 10 languages take longer ahead of time, Shell most with 2.06 times, and 16 on the web, Dart most with 4.29 times and 1 ms. With 50 lines it is 1 and 7.
+- **By packs it is ahead in all of them with 50 lines:** at most 0.44 times ahead of time and 0.80 on the web, both Makefile. With the first line it is ahead in all of them ahead of time. On the web JSON takes 0.01 ms longer than upstream, and Dart as long.
+- **Of the large grammars Markdown gains least,** because 69 grammars that it can include are opened with it.
+- **The checksum over the whole pack** takes 0.07 ms for TypeScript ahead of time and 0.05 on the web. For the largest one, 1.6 MB for the C of a platform, it is 0.37 and 0.24 ms.
+
+The memory of the grammars with the first 60 lines, in MB, live on the VM after a full collection:
+
+| | By JSON | By a pack |
+|---|---:|---:|
+| Dart | 0.30 | 0.26 |
+| TypeScript | 3.10 | 0.89 |
+| C++ | 12.99 | 2.82 |
+| HTML | 3.32 | 2.65 |
+| Markdown | 7.25 | 7.86 |
+| All 26 languages | 41.4 | 20.6 |
+
+- **Only Markdown takes more:** its packs are kept whole, and most of them are never used in the first lines.
+- **Of what a process grows by while it colors, the grammar is the smaller part.** One that colored 51858 lines of TypeScript and dropped the results grew by 36 MB with a pack. With `--new_gen_semi_max_size=1` it was 5 MB: the rest is the room that the VM takes for new objects.
+- **The lists of the scanner** for what stands behind a word or blanks were made anew for each kind of character. Now kinds with the same expressions share them, 506 lists in place of 1499 for a file of TypeScript, which is 0.9 MB less. Real files take as long as before. In a case made up for it, with 1000 expressions that differ only at the end of the lists, 400 lines took 169 ms and not 140.
 
 ### A large file that a grammar colors
 

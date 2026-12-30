@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dextmate/src/grammar/grammar.dart';
 import 'package:dextmate/src/grammar/line_state.dart';
 import 'package:dextmate/src/grammar/token_encoder.dart';
+import 'package:dextmate/src/packed_grammar.dart';
 import 'package:dextmate/src/raw_grammar.dart';
 import 'package:dextmate/src/rule.dart';
 import 'package:dextmate/src/theme.dart';
@@ -25,6 +27,15 @@ Grammar _newGrammar() => Grammar(
   RawGrammar(jsonDecode(kExampleGrammar) as Map<String, Object?>),
   const _Repository(),
 );
+
+Grammar _newPackedGrammar(Uint8List pack) {
+  final expressions = ExpressionCache();
+  return Grammar(
+    PackedGrammar(pack, expressions).grammar,
+    const _Repository(),
+    expressions,
+  );
+}
 
 int _tokens(Grammar grammar, TokenEncoder encoder, Iterable<String> lines) {
   LineState? state;
@@ -87,6 +98,13 @@ void main() {
   });
   measure('new: a grammar with all lines', 1, (_) {
     sum += _tokens(_newGrammar(), encoder, kExampleLines) & 1;
+  });
+  final pack = packGrammar(kExampleGrammar);
+  measure('packed: a grammar with its first line', 1, (_) {
+    sum += _tokens(_newPackedGrammar(pack), encoder, kExampleLines.take(1)) & 1;
+  });
+  measure('packed: a grammar with all lines', 1, (_) {
+    sum += _tokens(_newPackedGrammar(pack), encoder, kExampleLines) & 1;
   });
   measure('theme: another one for a line', kExampleLines.length, (_) {
     final encoder = _newEncoder();
