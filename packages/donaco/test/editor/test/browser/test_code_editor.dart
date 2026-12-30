@@ -96,13 +96,20 @@ class TestCodeEditor(
     viewModel.executeCommands(commands, source);
   }
 
-  /// Makes [edits], and gives the cursors [selections] if they are there.
+  /// The settings of the application.
+  final Map<String, Object?> settings = {};
+
+  @override
+  Object? getSetting(String name) => settings[name];
+
+  @override
   void executeEdits(
     String source,
     List<SingleEditOperation> edits, [
     List<Selection>? selections,
   ]) {
     if (viewModel.cursorConfig.readOnly) return;
+    executed.add(source);
     viewModel.executeEdits(source, edits, (_) => selections);
   }
 

@@ -58,11 +58,18 @@ class LinesOperationsScenario extends Scenario {
         if (rng.below(4) == 0) 'useTabStops': false,
       },
       'tokenized': rng.below(12),
+      if (rng.below(2) == 0) 'trimsStrings': rng.below(4) == 0,
       'steps': [
         for (var i = 1 + rng.below(3); i > 0; i--) ...[
           ['select', _selections(rng)],
           for (var j = 1 + rng.below(2); j > 0; j--)
-            [pick(LinesCommands.all).id, null],
+            switch (pick(LinesCommands.all).id) {
+              final id when id == LinesCommands.trimTrailingWhitespace.id => [
+                id,
+                rng.below(2) == 0 ? null : {'reason': 'auto-save'},
+              ],
+              final id => [id, null],
+            },
           if (rng.below(4) == 0)
             [
               'type',
@@ -128,7 +135,11 @@ class LinesOperationsScenario extends Scenario {
       model.tokenization.forceTokenization(
         1 + (input['tokenized']! as int) % model.lineCount,
       );
-      final editor = LinesEditor(model, viewModel);
+      final editor = LinesEditor(
+        model,
+        viewModel,
+        trimsStrings: input['trimsStrings'] as bool?,
+      );
       return [
         [
           for (final step in input['steps']! as List<Object?>)
@@ -146,8 +157,11 @@ class LinesOperationsScenario extends Scenario {
 }
 
 /// As much of an editor as the commands need, which the benchmark uses too.
-class LinesEditor(final TextModel _model, @override final ViewModel viewModel)
-    implements ICommandEditor {
+class LinesEditor(
+  final TextModel _model,
+  @override final ViewModel viewModel, {
+  final bool? _trimsStrings,
+}) implements ICommandEditor {
   static final _commands = EditorCommandRegistry(LinesCommands.all);
 
   bool get _isReadOnly => viewModel.cursorConfig.readOnly;
@@ -167,6 +181,16 @@ class LinesEditor(final TextModel _model, @override final ViewModel viewModel)
           if (!_isReadOnly) _model.undo();
         case ['redo', _]:
           if (!_isReadOnly) _model.redo();
+        case ['editor.action.transpose', _]
+            when _model.eol != '\n' ||
+                viewModel.selections.any(
+                  (selection) => _model
+                      .getLineContent(selection.positionLineNumber)
+                      .contains(RegExp(r'[\ud800-\udfff]')),
+                ):
+          // Upstream breaks a character of two units, and a line break of two into
+          // two of them. lines_commands_test.dart has these cases.
+          break;
         case [final String id, final arguments]:
           execute(id, arguments);
       }
@@ -207,6 +231,28 @@ class LinesEditor(final TextModel _model, @override final ViewModel viewModel)
 
   @override
   void announce(String message) {}
+
+  @override
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]) {
+    if (!_isReadOnly) {
+      viewModel.executeEdits(
+        source,
+        edits,
+        (_) => selections,
+        .unknown(name: source),
+      );
+    }
+  }
+
+  @override
+  Object? getSetting(String name) =>
+      name == 'files.trimTrailingWhitespaceInRegexAndStrings'
+      ? _trimsStrings
+      : throw ArgumentError(name);
 
   @override
   Future<void> useClipboard(ClipboardAction action) =>

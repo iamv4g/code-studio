@@ -59,8 +59,9 @@ class EditorServices({
   /// begins with [defaultKeyBindings], or has [ClipboardCommands.keyBindings].
   final List<KeyBinding> keyBindings = defaultKeyBindings,
 
-  /// The settings for the languages, such as their brackets.
-  IConfigurationService configuration = const _NoConfiguration(),
+  /// The settings of the application, of which some are for a language, such as its
+  /// brackets.
+  final IConfigurationService configuration = const _NoConfiguration(),
 }) extends Disposable {
   static void _say(String message) {}
 

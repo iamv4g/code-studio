@@ -1571,8 +1571,36 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected: moveLinesDownAction | 2107273.8 | 77249.4 | 594274.5 | 0.04 | 0.28 |
 | 100000 lines, 10000 selected: indentLines | 17922229.0 | 17260500.0 | 28550500.0 | 0.96 | 1.59 |
 | 100000 lines, 10000 selected: outdentLines | 14815763.7 | 14012333.3 | 24377000.0 | 0.95 | 1.65 |
+| 100000 lines, 1 cursor: deleteLines | 1507377.2 | 12749.8 | 27263.3 | 0.01 | 0.02 |
+| 100000 lines, 1 cursor: deleteAllLeft | 76592.9 | 14386.9 | 18980.5 | 0.19 | 0.25 |
+| 100000 lines, 1 cursor: deleteAllRight | 92349.1 | 10789.9 | 19470.7 | 0.12 | 0.21 |
+| 100000 lines, 1 cursor: joinLines | 1728395.8 | 17444.0 | 29807.6 | 0.01 | 0.02 |
+| 100000 lines, 1 cursor: reverseLines | 124039250.0 | 170643000.0 | 178336000.0 | 1.38 | 1.44 |
+| 100000 lines, 1 cursor: removeDuplicateLines | 118744209.0 | 126020000.0 | 155086000.0 | 1.06 | 1.31 |
+| 100000 lines, 1 cursor: transpose | 2527.3 | 2009.3 | 3213.8 | 0.80 | 1.27 |
+| 100000 lines, 1 cursor: trimTrailingWhitespace | 4562904.7 | 4160428.6 | 5232666.7 | 0.91 | 1.15 |
+| 100000 lines, 1000 cursors: deleteLines | 14904139.0 | 8726750.0 | 12348666.7 | 0.59 | 0.83 |
+| 100000 lines, 1000 cursors: deleteAllLeft | 30612208.0 | 9562750.0 | 13072000.0 | 0.31 | 0.43 |
+| 100000 lines, 1000 cursors: deleteAllRight | 26319479.5 | 9647666.7 | 13330000.0 | 0.37 | 0.51 |
+| 100000 lines, 1000 cursors: joinLines | 14170069.3 | 10148250.0 | 13776666.7 | 0.72 | 0.97 |
+| 100000 lines, 1000 cursors: reverseLines | 15431875.0 | 10436000.0 | 13990333.3 | 0.68 | 0.91 |
+| 100000 lines, 1000 cursors: removeDuplicateLines | 14310208.5 | 10689333.3 | 13705666.7 | 0.75 | 0.96 |
+| 100000 lines, 1000 cursors: transpose | 3298704.2 | 1925187.5 | 2814181.8 | 0.58 | 0.85 |
+| 100000 lines, 1000 cursors: trimTrailingWhitespace | 7975427.2 | 5989333.3 | 8072250.0 | 0.75 | 1.01 |
+| 100000 lines, 10000 selected: deleteLines | 9249402.7 | 4594428.6 | 7381000.0 | 0.50 | 0.80 |
+| 100000 lines, 10000 selected: deleteAllLeft | 9837694.3 | 4660714.3 | 7331000.0 | 0.47 | 0.75 |
+| 100000 lines, 10000 selected: deleteAllRight | 8426708.3 | 4847142.9 | 7287600.0 | 0.58 | 0.86 |
+| 100000 lines, 10000 selected: joinLines | 113493250.0 | 8084250.0 | 11126000.0 | 0.07 | 0.10 |
+| 100000 lines, 10000 selected: reverseLines | 14606444.3 | 11750000.0 | 16960000.0 | 0.80 | 1.16 |
+| 100000 lines, 10000 selected: removeDuplicateLines | 15493937.5 | 10114666.7 | 15542000.0 | 0.65 | 1.00 |
+| 100000 lines, 10000 selected: transpose | 3668.5 | 2799.6 | 3923.3 | 0.76 | 1.07 |
+| 100000 lines, 10000 selected: trimTrailingWhitespace | 4740083.3 | 4452714.3 | 5252666.7 | 0.94 | 1.11 |
 
 To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The other rows that are behind there, by 4 to 15%, make 1000 edits, or replace 10000 lines, and take 0.5 to 2 ms more. What takes the time was not looked for.
+
+The rows from `deleteLines` on are from a second run. Both are single runs while the machine had other work: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
+
+To reverse all of 100000 lines takes 47 ms more ahead of time, with undo, and to delete their duplicates 7 ms. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
 
 ### Providers for a text
 

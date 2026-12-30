@@ -52,6 +52,25 @@ class TestCommandEditor(
   void announce(String message) {}
 
   @override
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]) {
+    if (!viewModel.cursorConfig.readOnly) {
+      viewModel.executeEdits(
+        source,
+        edits,
+        (_) => selections,
+        .unknown(name: source),
+      );
+    }
+  }
+
+  @override
+  Object? getSetting(String name) => null;
+
+  @override
   Future<void> useClipboard(ClipboardAction action) =>
       clipboard_utils.useClipboard(action, _clipboard, viewModel, _commands);
 }

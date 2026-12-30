@@ -1,11 +1,11 @@
 import 'dart:math' as math;
 
 import '../../../../base/common/char_code.dart';
+import '../../../../base/common/strings.dart';
 import '../../core/ranges/offset_range.dart';
 import 'algorithms/diff_algorithm.dart';
 import 'line_sequence.dart';
 import 'lines_slice_char_sequence.dart';
-import 'utils.dart';
 
 /// Moves the diffs to where they read best, and joins those that meet.
 List<SequenceDiff> optimizeSequenceDiffs(

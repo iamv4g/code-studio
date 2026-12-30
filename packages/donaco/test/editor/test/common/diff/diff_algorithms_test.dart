@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/base/common/strings.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/dynamic_programming_diffing.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/algorithms/myers_diff_algorithm.dart';
 import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/line_sequence.dart';
-import 'package:donaco/src/editor/common/diff/default_lines_diff_computer/utils.dart';
 import 'package:test/test.dart';
 
 // All of it is our own. The scenario diffAlgorithms compares with upstream.

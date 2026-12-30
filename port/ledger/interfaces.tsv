@@ -586,8 +586,8 @@ src/vs/editor/common/viewModel/modelLineProjection.ts	ISimpleModel	omitted		Only
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/common/viewModel/viewModelImpl.ts	IBatchableTarget	omitted		It has one method: the function type `BatchChanges`, which the constructor takes.
 src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
-src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		Belongs to the command that deletes lines, which is not ported yet.
-src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	omitted		Belongs to the command that trims lines, which is not ported yet.
+src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
+src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	merged	MoveWordCommand	The constructor of the command.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
