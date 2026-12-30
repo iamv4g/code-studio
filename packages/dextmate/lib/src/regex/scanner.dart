@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import 'expression.dart';
 import 'machine.dart';
 import 'next_mask.dart';
@@ -191,6 +193,14 @@ class Scanner(final List<Expression> _expressions) {
   /// What the last search behind its start has found.
   _Behind? _behind;
 
+  /// How many lists the tables have for what is behind a run. Those of a large grammar
+  /// can take more than half of the memory of its tables.
+  @visibleForTesting
+  int get listsBehindRuns => {
+    for (final table in _tables)
+      if (table != null) ...table._byRun.nonNulls,
+  }.length;
+
   /// The first match in [line] at [start] or behind it.
   ScanMatch? find(
     ScannedLine line,
@@ -311,7 +321,8 @@ class _Table(
   /// For each [NextKind], without a look at what is behind a run.
   final List<Uint16List?> _byKind = List.filled(NextKind.count, null);
 
-  /// For each [NextKind] in a word or in blanks, for each one behind the run.
+  /// For each [NextKind] in a word or in blanks, for each one behind the run. Most
+  /// letters have the same expressions, and then also the same list here.
   final List<List<Uint16List?>?> _byRun = List.filled(NextKind.count, null);
 
   /// Those that can match where [_place] is.
@@ -320,18 +331,43 @@ class _Table(
       if (expression.canMatchAt(_place, isStart: _isStart)) index,
   ];
 
-  Uint16List at(int kind) => _byKind[kind] ??= _only(
-    _here,
-    (expression) => expression.first.has(kind),
+  Uint16List at(int kind) => _byKind[kind] ??= _known(
+    _only(_here, (expression) => expression.first.has(kind)),
   );
 
   Uint16List before(int kind, int behind) =>
-      (_byRun[kind] ??= List.filled(NextKind.count, null))[behind] ??= _only(
+      (_byRun[kind] ??= _behind(kind))[behind] ??= _only(
         at(kind),
         kWordMask.has(kind)
             ? (expression) => expression.behindWord.has(behind)
             : (expression) => expression.behindBlanks.has(behind),
       );
+
+  /// The list that another kind has already if it is the same as [indices].
+  Uint16List _known(Uint16List indices) {
+    for (final known in _byKind) {
+      if (known == null || known.length != indices.length) continue;
+      var i = 0;
+      while (i < indices.length && known[i] == indices[i]) {
+        i++;
+      }
+      if (i == indices.length) return known;
+    }
+    return indices;
+  }
+
+  List<Uint16List?> _behind(int kind) {
+    final here = at(kind);
+    if (here.isEmpty) return _noneBehind;
+    for (final (other, known) in _byRun.indexed) {
+      if (known != null &&
+          identical(_byKind[other], here) &&
+          _runs[other] == _runs[kind]) {
+        return known;
+      }
+    }
+    return List.filled(NextKind.count, null);
+  }
 
   Uint16List _only(List<int> indices, bool Function(Expression) isWanted) {
     final result = [
@@ -342,4 +378,5 @@ class _Table(
   }
 
   static final _none = Uint16List.fromList(const []);
+  static final _noneBehind = List.filled(NextKind.count, _none);
 }
