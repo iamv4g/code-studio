@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -185,19 +186,25 @@ class DecorationsOverviewRuler(super.context) extends ViewPart {
     final FontInfo(:pixelRatio) = _options.get(.fontInfo);
     final OverviewRulerLayout(:width, :height) = _layout;
     final corner = snap(_box).topLeft;
+    final seen = _visibleBox.intersect(Offset.zero & size);
+    final Rect(:left, :right, :bottom) = snap(seen).shift(-corner);
+    double toPixels(double length) => (length * pixelRatio).roundToDouble();
     canvas
       ..save()
       ..translate(corner.dx, corner.dy)
       ..scale(1 / pixelRatio)
       // Without a scrollbar it has no width, and with lines that are less high than
-      // the others marks can end below it.
+      // the others marks can end below it. The arrows of the scrollbar can be higher
+      // than the editor, which can be smaller than the smallest layout.
       ..clipRect(
-        Rect.fromLTRB(
-          ((snap(_visibleBox).left - corner.dx) * pixelRatio).roundToDouble(),
-          0,
-          width.toDouble(),
-          height.toDouble(),
-        ),
+        seen.isEmpty
+            ? .zero
+            : Rect.fromLTRB(
+                toPixels(left),
+                0,
+                math.min(width.toDouble(), toPixels(right)),
+                math.min(height.toDouble(), toPixels(bottom)),
+              ),
         doAntiAlias: false,
       );
     final paint = Paint();
