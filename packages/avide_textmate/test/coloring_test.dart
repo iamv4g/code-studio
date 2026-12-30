@@ -449,6 +449,22 @@ void main() {
     expect(model.colorsOf(4), '*/ #00ff00 italic,   #111111, if #0000ff bold');
   });
 
+  test(
+    'without a limit of the app a line has at most 19999 characters',
+    () async {
+      final coloring = TextMateColoring(
+        languages: services.languages,
+        readGrammar: (scopeName) async => kGrammars[scopeName],
+        theme: dark,
+      )..add(kToyLanguage);
+      addTearDown(coloring.dispose);
+      final model = open('${'x' * 19996} if\n${'x' * 19997} if');
+      await settle();
+      expect(model.colorsOf(1), endsWith(' #111111, if #0000ff bold'));
+      expect(model.colorsOf(2), endsWith('x if #111111'));
+    },
+  );
+
   group('the end', () {
     test('of a language takes its colors away', () async {
       final coloring = createColoring();

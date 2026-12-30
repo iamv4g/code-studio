@@ -67,6 +67,20 @@ void main() {
     );
   });
 
+  test('a color of the editor and the same one in a rule are one', () {
+    final theme = TextMateTheme(
+      [
+        {
+          'tokenColors': [_rule('a', '#010101'), _rule('b', '#020202')],
+        },
+      ],
+      foreground: color('#010101'),
+      background: color('#020202'),
+    );
+    // The first one stands for none.
+    expect(theme.colorMap, hasLength(3));
+  });
+
   test('what has no scope does not count, and neither what is no rule', () {
     expect(
       _colors([

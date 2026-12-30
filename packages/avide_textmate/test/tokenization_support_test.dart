@@ -8,12 +8,20 @@ import 'editor.dart';
 void main() {
   late ITokenizationSupport support;
 
-  Future<void> create({TextMateTheme? theme}) async {
+  /// The languages that were asked for.
+  late List<String> asked;
+
+  Future<void> create({TextMateTheme? theme, int maxLineLength = 20000}) async {
     final services = createServices();
+    asked = [];
+    final listener = services.languages.onDidRequestBasicLanguageFeatures
+        .listen(asked.add);
+    addTearDown(listener.dispose);
     final coloring = TextMateColoring(
       languages: services.languages,
       readGrammar: (scopeName) async => kGrammars[scopeName],
       theme: theme ?? dark,
+      maxLineLength: maxLineLength,
     )..add(kToyLanguage);
     addTearDown(coloring.dispose);
     support = (await tokenizationRegistry.getOrCreate('toy'))!;
@@ -46,6 +54,28 @@ void main() {
     expect(first.equals(closed), isFalse);
     expect(closed.equals(first), isFalse);
     expect(closed.equals(_OtherState()), isFalse);
+  });
+
+  test('asks for each language within another one once', () async {
+    await create();
+    tokenize('if x "a" # b');
+    expect(asked, isEmpty);
+    tokenize('<calc>1</calc>');
+    expect(asked, ['calc']);
+    tokenize('<calc>1</calc>');
+    expect(asked, ['calc']);
+  });
+
+  test('a line that is too long is one token and changes no state', () async {
+    await create(maxLineLength: 5);
+    final open = tokenize('/*').endState;
+    expect(tokenize('*/if', open).tokens, hasLength(4));
+    final EncodedTokenizationResult(:tokens, :endState) = tokenize(
+      '*/ if',
+      open,
+    );
+    expect(tokens, hasLength(2));
+    expect(endState, same(open));
   });
 
   test('gives the fonts of a theme', () async {

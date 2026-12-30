@@ -65,8 +65,9 @@ class TextMateTokenizationSupport({
   }
 
   void _tellLanguages(List<int> tokens) {
-    for (var i = 1; i < tokens.length; i += 2) {
-      final languageId = EncodedTokenAttributes(tokens[i]).languageId;
+    final count = tokens.length ~/ 2;
+    for (var i = 0; i < count; i++) {
+      final languageId = EncodedTokenAttributes(tokens[2 * i + 1]).languageId;
       if (_seenLanguages.add(languageId)) {
         _onEmbeddedLanguage(LanguageId(languageId));
       }
