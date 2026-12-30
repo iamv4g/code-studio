@@ -4,9 +4,9 @@
 /// if those agree, all of them after the tests of the file's ledger row. The
 /// order is by cost. A file of our own, which has no row, is tried with the test
 /// at the same place under `test/`. A file of `dextmate` is tried only with the
-/// scenarios for that package. A file of `fonaco` is tried only with its tests
-/// there, by `flutter test`, because no scenario and no test of `donaco` reaches
-/// it. A fault nothing notices is a survivor: add a test, or explain in
+/// scenarios for that package. A file of `avide_textmate` is tried only with its
+/// tests, and one of `fonaco` too, by `flutter test`, because no scenario and no
+/// test of `donaco` reaches them. A fault nothing notices is a survivor: add a test, or explain in
 /// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
@@ -94,9 +94,13 @@ bool _needsFlutter(Unit unit) => unit.dart.startsWith(_flutterPackage);
 /// The scenarios that run the file of [unit]. Null if any may.
 ///
 /// The packages do not use each other, so that the many scenarios of `donaco`
-/// would only take time for a file of `dextmate`.
-Set<String>? _scenariosOf(Unit unit) =>
-    unit.dart.startsWith('packages/dextmate/') ? _dextmateScenarios : null;
+/// would only take time for a file of `dextmate`. None has `avide_textmate`, which
+/// joins the two.
+Set<String>? _scenariosOf(Unit unit) => switch (unit.dart.split('/')) {
+  ['packages', 'dextmate', ...] => _dextmateScenarios,
+  ['packages', 'avide_textmate', ...] => const {},
+  _ => null,
+};
 
 const _dextmateScenarios = {
   'regex',
@@ -256,7 +260,11 @@ Future<void> main(List<String> allArguments) async {
     final allInputs = <Set<String>?, _AllInputs>{};
     for (final (unit, _) in chosen) {
       final scenarios = _scenariosOf(unit);
-      if (_needsFlutter(unit) || allInputs.containsKey(scenarios)) continue;
+      if (_needsFlutter(unit) ||
+          (scenarios?.isEmpty ?? false) ||
+          allInputs.containsKey(scenarios)) {
+        continue;
+      }
       allInputs[scenarios] = await _timeAllInputs(
         workers,
         findsReach: onlyCalling,
@@ -585,7 +593,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
-  if (_needsFlutter(unit)) {
+  if (_needsFlutter(unit) || (_scenariosOf(unit)?.isEmpty ?? false)) {
     stdout.writeln('  Tried by its tests alone, not compared with upstream.');
   }
   if (open.isNotEmpty) {
@@ -629,6 +637,7 @@ class _Worker {
       'packages/donaco',
       'packages/fonaco',
       'packages/dextmate',
+      'packages/avide_textmate',
       'parity/lib',
       'parity/bin',
       for (final fixtures in _fixtures)

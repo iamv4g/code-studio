@@ -62,6 +62,11 @@ const _groups = <String, List<_Step>>{
       command: ['dart', 'test'],
     ),
     (
+      name: 'avide_textmate on the VM',
+      directory: 'packages/avide_textmate',
+      command: ['dart', 'test'],
+    ),
+    (
       name: 'tables of Unicode',
       directory: '.',
       command: ['dart', 'run', 'tools/unicode_tables.dart', '--check'],
@@ -76,6 +81,11 @@ const _groups = <String, List<_Step>>{
     (
       name: 'dextmate on Chrome',
       directory: 'packages/dextmate',
+      command: ['dart', 'test', '--platform=chrome'],
+    ),
+    (
+      name: 'avide_textmate on Chrome',
+      directory: 'packages/avide_textmate',
       command: ['dart', 'test', '--platform=chrome'],
     ),
   ],

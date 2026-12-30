@@ -1,4 +1,4 @@
-/// Checks that `donaco` is platform-free and that the ledger tells the truth.
+/// Checks that the packages in pure Dart are platform-free and that the ledger tells the truth.
 ///
 /// Usage: dart run tools/check_port.dart
 library;
@@ -15,7 +15,7 @@ import 'package:code_studio_tools/repository.dart';
 void main() {
   final problems = <String>[];
 
-  for (final package in ['donaco', 'dextmate']) {
+  for (final package in kPurePackages) {
     for (final file in dartFiles('packages/$package/lib')) {
       final source = file.readAsStringSync();
       for (final uri in findForbiddenImports(source, package: package)) {

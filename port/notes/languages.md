@@ -26,6 +26,7 @@
 
 ## The languages of an application (`services/language*.ts`)
 
+- **`hasRequestedRichLanguageFeatures` is not in upstream.** A tokenizer that comes after the first text of its language would never be made otherwise, see [coloring.md](coloring.md#in-the-editor).
 - **`LanguageService` is a `LanguagesRegistry`,** which upstream has as a member and passes each question on to.
 - **The files of the languages belong to their registry.** Upstream has one global list, so that a second registry clears what the first has. `configuredAssociations` of the registry takes what the user has set, in place of functions for the global list, and tells of the change by itself.
 - **What the user has set wins also for a first line.** Upstream has this rule for names only; its settings cannot say a first line.

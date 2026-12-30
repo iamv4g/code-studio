@@ -121,4 +121,10 @@ abstract interface class ILanguageService {
 
   /// Request rich language features for a language.
   void requestRichLanguageFeatures(String languageId);
+
+  /// Whether somebody has requested the rich features of [languageId].
+  ///
+  /// They are requested once. So whoever adds a tokenizer later has to ask this,
+  /// and to create it at once if a text waits for it.
+  bool hasRequestedRichLanguageFeatures(String languageId);
 }

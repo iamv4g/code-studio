@@ -357,6 +357,7 @@ const kPackages = [
   'packages/donaco/',
   'packages/fonaco/',
   'packages/dextmate/',
+  'packages/avide_textmate/',
 ];
 
 /// A row of `other_tests.tsv`: a test file that no row of `units.tsv` names and

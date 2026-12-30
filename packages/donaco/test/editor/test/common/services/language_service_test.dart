@@ -207,7 +207,10 @@ void main() {
       );
       service
         ..requestBasicLanguageFeatures('a')
-        ..requestRichLanguageFeatures('a')
+        ..requestRichLanguageFeatures('a');
+      expect(service.hasRequestedRichLanguageFeatures('a'), isTrue);
+      expect(service.hasRequestedRichLanguageFeatures('b'), isFalse);
+      service
         ..requestRichLanguageFeatures('b')
         ..requestRichLanguageFeatures('b')
         ..requestBasicLanguageFeatures('b');

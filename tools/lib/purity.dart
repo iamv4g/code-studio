@@ -1,5 +1,5 @@
-/// Keeps `donaco` and `dextmate` free of platform libraries, and the regular
-/// expressions of `dextmate` free of everything else.
+/// Keeps `donaco`, `dextmate` and `avide_textmate` free of platform libraries, and
+/// the regular expressions of `dextmate` free of everything else.
 library;
 
 const _allowedSdkLibraries = {
@@ -14,7 +14,12 @@ const _allowedSdkLibraries = {
 const _allowedPackages = {
   'donaco': {'donaco', 'collection', 'meta'},
   'dextmate': {'dextmate', 'meta'},
+  // It joins the other two, which know nothing of it.
+  'avide_textmate': {'avide_textmate', 'dextmate', 'donaco', 'meta'},
 };
+
+/// The packages that [findForbiddenImports] knows.
+Iterable<String> get kPurePackages => _allowedPackages.keys;
 
 final _directive = RegExp(
   r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]([^;]*);''',
