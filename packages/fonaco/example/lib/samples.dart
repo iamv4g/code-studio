@@ -1,7 +1,15 @@
+import 'package:donaco/donaco.dart' show kPlaintextLanguageId;
+
 /// The files that the example can open. Each is made when it is opened.
-enum Sample(final String label, final String Function() create) {
-  small('Small', _createSmall),
-  millionLines('A million lines', _createMillionLines),
+enum Sample(
+  final String label,
+  final String Function() create, {
+  final String languageId = kPlaintextLanguageId,
+}) {
+  small('Small', _createSmall, languageId: 'dart'),
+  millionLines('A million lines', _createMillionLines, languageId: 'dart'),
+
+  /// Too long to be colored.
   longLines('Long lines', _createLongLines),
 }
 
@@ -12,9 +20,18 @@ import 'package:donaco/donaco.dart';
 void main() {
   final greeting = 'Xin chào';
   for (var i = 0; i < 3; i++) {
-\tprint('\$greeting \$i'); // indented with a tab
+\tprint('\$greeting \${i + 1}\\n'); // indented with a tab
   }
 }
+
+/* The text in here is in a language of its own, with its
+   own colors. */
+final newest = sql(\'\'\'
+  SELECT name, max(year) -- the last one of each
+  FROM birds
+  WHERE color = 'blue' AND year > 2020
+  GROUP BY name
+\'\'\');
 ''';
 
 const _kWords = [

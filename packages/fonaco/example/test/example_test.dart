@@ -60,6 +60,37 @@ void main() {
     expect(small.isDisposed, isTrue);
   });
 
+  testWidgets('code has colors, and other ones in the light', (tester) async {
+    await tester.pumpWidget(const ExampleApp());
+    // The grammars are read, and the lines wait for a pause.
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    final [editor] = editors(tester);
+
+    /// The color and the language at [word], which is in the text once.
+    (String, String) at(String word) {
+      final text = editor.text;
+      final offset = text.getValue().indexOf(word);
+      final Position(:lineNumber, :column) = text.getPositionAt(offset);
+      text.tokenization.forceTokenization(lineNumber);
+      final tokens = text.tokenization.getLineTokens(lineNumber);
+      final index = tokens.findTokenIndexAtOffset(column - 1);
+      final color =
+          tokenizationRegistry.colorMap![tokens.getForeground(index).value];
+      return (color.toString(), tokens.getLanguageId(index));
+    }
+
+    final keyword = at('final greeting');
+    final sqlKeyword = at('SELECT');
+    expect(keyword.$2, 'dart');
+    expect(sqlKeyword.$2, 'sql');
+    expect(at('greeting = ').$1, isNot(keyword.$1));
+    expect(at('-- the last').$1, isNot(sqlKeyword.$1));
+
+    await press(tester, 'Dark');
+    expect(at('final greeting').$1, isNot(keyword.$1));
+    expect(at('final greeting').$2, 'dart');
+  });
+
   testWidgets(
     'the menu reaches the editor',
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

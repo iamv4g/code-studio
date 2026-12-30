@@ -1,8 +1,10 @@
+import 'package:avide_textmate/avide_textmate.dart';
 import 'package:donaco/donaco.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fonaco/fonaco.dart';
 
+import 'coloring.dart';
 import 'samples.dart';
 import 'themes.dart';
 
@@ -29,6 +31,9 @@ class _ExampleAppState extends State<ExampleApp> {
     announce: announceToScreenReader,
   );
 
+  /// Made in [initState], because no text asks for it.
+  late final TextMateColoring _coloring;
+
   /// Those that were opened. A text stays when another one is shown, with what was
   /// typed and what can be undone.
   final _texts = <Sample, ITextModel>{};
@@ -43,11 +48,19 @@ class _ExampleAppState extends State<ExampleApp> {
   EditorOptions get _options =>
       EditorOptions(fontFamily: 'Menlo', wordWrap: _isWrapped ? .on : .off);
 
-  ITextModel _textOf(Sample sample) =>
-      _texts[sample] ??= _services.createText(sample.create());
+  ITextModel _textOf(Sample sample) => _texts[sample] ??= _services.createText(
+    sample.create(),
+    language: sample.languageId,
+  );
 
   CodeEditor _createEditor() =>
       CodeEditor(_services, text: _textOf(_sample), options: _options);
+
+  @override
+  void initState() {
+    super.initState();
+    _coloring = createColoring(_services);
+  }
 
   @override
   void dispose() {
@@ -58,6 +71,7 @@ class _ExampleAppState extends State<ExampleApp> {
     for (final text in _texts.values) {
       text.dispose();
     }
+    _coloring.dispose();
     _services.dispose();
     _fonts.dispose();
     _themes.dispose();
@@ -86,6 +100,11 @@ class _ExampleAppState extends State<ExampleApp> {
         WidgetsBinding.instance.addPostFrameCallback((_) => editor.dispose());
       }
     });
+  }
+
+  void _toggleTheme() {
+    setState(_themes.toggle);
+    _coloring.theme = codeColorsOf(_themes.colorTheme);
   }
 
   void _toggleWrapping() {
@@ -161,11 +180,7 @@ class _ExampleAppState extends State<ExampleApp> {
         ),
       _Button('Split', isOn: _editors.length > 1, onPressed: _toggleSplit),
       _Button('Wrap', isOn: _isWrapped, onPressed: _toggleWrapping),
-      _Button(
-        'Dark',
-        isOn: _themes.isDark,
-        onPressed: () => setState(_themes.toggle),
-      ),
+      _Button('Dark', isOn: _themes.isDark, onPressed: _toggleTheme),
       _Button('A−', onPressed: () => editorZoom.level--),
       _Button('A+', onPressed: () => editorZoom.level++),
       _Field(isDark: _themes.isDark),
