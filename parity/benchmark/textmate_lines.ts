@@ -45,16 +45,19 @@ measure('lines: the names of the scopes of one', lines.length, () => {
 measure('lines: the tokens of one', lines.length, () => {
 	sum += tokens(grammar, lines) & 1;
 });
-measure('new: a grammar with its first line', 1, () => {
-	const grammar = newGrammar();
-	sum += tokens(grammar, lines.slice(0, 1)) & 1;
-	grammar.dispose();
-});
-measure('new: a grammar with all lines', 1, () => {
-	const grammar = newGrammar();
-	sum += tokens(grammar, lines) & 1;
-	grammar.dispose();
-});
+// Upstream has only one way. The port stores a grammar for the second one.
+for (const way of ['new', 'packed']) {
+	measure(`${way}: a grammar with its first line`, 1, () => {
+		const grammar = newGrammar();
+		sum += tokens(grammar, lines.slice(0, 1)) & 1;
+		grammar.dispose();
+	});
+	measure(`${way}: a grammar with all lines`, 1, () => {
+		const grammar = newGrammar();
+		sum += tokens(grammar, lines) & 1;
+		grammar.dispose();
+	});
+}
 // Upstream has to go over the lines again.
 measure('theme: another one for a line', lines.length, () => {
 	registry.setTheme(newTheme());
