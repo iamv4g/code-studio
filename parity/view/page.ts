@@ -853,8 +853,9 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 	const line = context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset);
 	const lineHeight = context._context.viewLayout.getLineHeightForLineNumber(line);
 	const cursors = [...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')];
-	// Where the middle of the line is not seen, the browser is asked at the mouse itself, and
-	// can find the line above, whose letters and button are higher than the line.
+	// The letters of another line and its button, which are higher than their line, can lie
+	// over this one. In the port the mouse is on the line whose room it is in, see
+	// port/notes/view.md.
 	const { clientY } = request.pos.toClientCoordinates(window);
 	const isElsewhere = ({ top, bottom }: DOMRect) => clientY < top || bottom <= clientY;
 	const others = [...context.viewDomNode.querySelectorAll('.view-line') as NodeListOf<HTMLElement>].filter(it => isElsewhere(it.getBoundingClientRect()));
@@ -891,14 +892,19 @@ function elementsAt(x: number, y: number): HTMLElement[] {
 	});
 }
 
+/** What is in front there, without a widget that has come into view while a drag scrolls. */
+const findAt = (x: number, y: number) => elementsAt(x, y).find(element => {
+	const widget = widgetOf(element);
+	return !widget || widgetsBeforeDrag?.has(widget) !== false;
+}) ?? null;
+
 // VS Code looks for the text in the middle of the line at the mouse, where a widget can be
 // that the mouse is not on, or none although it is on one. The port asks at the mouse
 // itself, see port/notes/view.md.
 const createMouseTarget = MouseTargetFactory.prototype.createMouseTarget;
 MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos, relativePos, target) {
 	const { clientX, clientY } = pos.toClientCoordinates(window);
-	const isNew = (widget: HTMLElement | null) => widget !== null && widgetsBeforeDrag?.has(widget) === false;
-	const found = target ?? elementsAt(clientX, clientY).find(element => !isNew(widgetOf(element)));
+	const found = target ?? findAt(clientX, clientY);
 	const isBehindRuler = !!found?.closest('.decorationsOverviewRuler');
 	const cursors = isBehindRuler ? [] : data.lastViewCursorsRenderData.flatMap(cursor => {
 		const { top, bottom, width } = cursor.domNode.getBoundingClientRect();
@@ -906,17 +912,11 @@ MouseTargetFactory.prototype.createMouseTarget = function (data, editorPos, pos,
 		return isThere ? [{ ...cursor, width, height: Infinity }] : [];
 	});
 	const widget = found && widgetOf(found);
-	// The button behind a line that is too long is higher than its line, and VS Code takes
-	// the mouse on it in the line above, too. In the port that belongs to the line above,
-	// see port/notes/view.md.
-	const below = [...document.querySelectorAll<HTMLElement>('.mtkoverflow')].filter(button => clientY < button.closest('.view-line')!.getBoundingClientRect().top);
-	below.forEach(button => button.style.pointerEvents = 'none');
 	document.body.classList.toggle('asks-for-text', !widget);
 	try {
 		return createMouseTarget.call(this, new PointerHandlerLastRenderData(cursors, null), editorPos, pos, relativePos, widget ?? target);
 	} finally {
 		document.body.classList.remove('asks-for-text');
-		below.forEach(button => button.style.removeProperty('pointer-events'));
 	}
 };
 
@@ -962,7 +962,7 @@ verticalDrag._execute = function () {
 		this._mouseTargetFactory = {
 			createMouseTarget: (renderData, editorPos, pos, relativePos) => {
 				const { clientX, clientY } = pos.toClientCoordinates(window);
-				return _mouseTargetFactory.createMouseTarget(renderData, editorPos, pos, relativePos, document.elementFromPoint(clientX, clientY) as HTMLElement | null);
+				return _mouseTargetFactory.createMouseTarget(renderData, editorPos, pos, relativePos, findAt(clientX, clientY));
 			},
 		};
 	}
