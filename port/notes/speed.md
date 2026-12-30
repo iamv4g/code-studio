@@ -1623,3 +1623,9 @@ Before, each key made the expression that finds the brackets of the language aga
 
 - In 17 files the loading alone takes longer, by 3.1 ms at most: the grammar of the file is searched and then parsed as well, and Dart parses JSON slower than V8. The first 60 lines, which a user waits for, are sooner there in each file.
 - What an expression needs in a line was worked out with a new set for each character. With shared ones the first lines of CSS, SCSS and HTML came 10 to 15 ms sooner.
+
+### A large file that a grammar colors
+
+`textmate_typing`, 100000 lines of the code of `textmate_lines` with its grammar and theme. `donaco` with `avide_textmate` stands beside the editor core of VS Code with vscode-textmate and the wasm. It measures a letter, `/*` that makes the rest of the page a comment, Enter with a letter, a paste of 84 lines with its undo, the opening, the tokens and brackets of all lines, and another theme for the page in view and for all lines. After each key it reads what a view reads. A theme is read anew for each change.
+
+The table follows: no machine was free for proper rounds yet.
