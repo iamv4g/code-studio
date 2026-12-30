@@ -2,7 +2,6 @@
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/lines_operations/browser/copy_lines_command.dart';
-import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
 import 'package:test/test.dart';
 
 import '../../../../test/browser/test_code_editor.dart';

@@ -1,7 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
-import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';

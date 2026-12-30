@@ -30,6 +30,8 @@ const ids = [
 	'editor.action.transformToCamelcase',
 	'editor.action.transformToPascalcase',
 	'editor.action.transformToKebabcase',
+	'editor.action.sortLinesAscending',
+	'editor.action.sortLinesDescending',
 ];
 
 /** Something that shows a change of the text. */
@@ -65,7 +67,7 @@ for (const [lines, isVietnamese] of [[100, false], [100000, false], [100000, tru
 			start.push(Selection.fromPositions(new Position(line, 5), new Position(line + selected, 6)));
 		}
 		for (const id of ids) {
-			if (isVietnamese && !id.includes('transformTo')) {
+			if (isVietnamese && !/transformTo|sort/.test(id)) {
 				continue;
 			}
 			measure(`${lines} lines, ${name}: ${id.split('.').at(-1)}`, 1, () => {

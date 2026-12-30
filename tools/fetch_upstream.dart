@@ -47,8 +47,15 @@ Future<void> _fetch(
     'repository': repository as String,
     'commit': commit as String,
     'version': version as String,
-    'paths': paths as List<Object?>,
   } = pin;
+  // Whole folders, or only some files of a repository that is large.
+  final sparse = switch (pin) {
+    {'files': final List<Object?> files} => [
+      '--no-cone',
+      for (final file in files) '/$file',
+    ],
+    _ => (pin['paths']! as List<Object?>).cast<String>(),
+  };
   final git = ['-C', into];
   final isNew = !Directory('$into/.git').existsSync();
   if (isNew) {
@@ -56,7 +63,7 @@ Future<void> _fetch(
     await _run([...git, 'init', '--quiet']);
     await _run([...git, 'remote', 'add', 'origin', repository]);
   }
-  await _run([...git, 'sparse-checkout', 'set', ...paths.cast()]);
+  await _run([...git, 'sparse-checkout', 'set', ...sparse]);
   if (isNew) {
     const options = ['--quiet', '--depth=1', '--filter=blob:none'];
     await _run([...git, 'fetch', ...options, 'origin', commit]);

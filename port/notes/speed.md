@@ -1615,12 +1615,21 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected in Vietnamese: transformToCamelcase | 12326722.3 | 13252000.0 | 18099000.0 | 1.08 | 1.47 |
 | 100000 lines, 10000 selected in Vietnamese: transformToPascalcase | 16731062.5 | 21879000.0 | 21992000.0 | 1.31 | 1.31 |
 | 100000 lines, 10000 selected in Vietnamese: transformToKebabcase | 15507125.0 | 15734500.0 | 20068000.0 | 1.01 | 1.29 |
+| 100 lines, 1 cursor: sortLinesAscending | 1563047.0 | 108236.0 | 190522.4 | 0.07 | 0.12 |
+| 100000 lines, 1 cursor: sortLinesAscending | 237465042.0 | 148385000.0 | 227541000.0 | 0.62 | 0.96 |
+| 100000 lines, 1000 cursors: sortLinesAscending | 974847.2 | 1279750.0 | 959666.7 | 1.31 | 0.98 |
+| 100000 lines, 10000 selected: sortLinesAscending | 25759041.5 | 13076000.0 | 20496000.0 | 0.51 | 0.80 |
+| 100000 lines, 10000 selected in Vietnamese: sortLinesAscending | 40000417.0 | 19924500.0 | 48470000.0 | 0.50 | 1.21 |
 
 To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
 
-The rows of `reverseLines`, of `removeDuplicateLines` and of the case (`transformTo`) are the median of 5 runs without other work. The others are from two single runs while the machine had other work, the second from `deleteLines` on: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
+The rows of `reverseLines`, of `removeDuplicateLines`, of the case (`transformTo`) and of `sortLinesAscending` are the median of 5 runs without other work. The others are from two single runs while the machine had other work, the second from `deleteLines` on: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
 
 To reverse all of 100000 lines or to delete their duplicates is 15 and 26 ms faster ahead of time, with undo, and 49 and 38 ms slower on the web. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
+
+With 1000 cursors that each have one line there is nothing to sort. The row is 0.3 ms behind ahead of time: 0.5 ms are for setting the cursors, the rest for looking at 1000 selections in order. To sort in Vietnamese is 8 ms behind on the web, where the port has its own order and Node its compiled one.
+
+To sort needs memory for the keys of the lines, which goes away afterwards. The most that a process had, with all rows of sorting: 404 to 415 MB in the port ahead of time, 596 to 750 MB on the web, 834 to 907 MB in upstream; with a command that changes two letters 84, 243 and 352 MB. The tables of the order are 0.4 MB while a command runs, and none after it.
 
 The case of 10000 selected lines is up to 1.06 times as slow ahead of time in ASCII, and with Vietnamese up to 1.15 times, but 1.31 times for Pascal case: 5 ms more. That is the work on the letters, 0.2 million characters here, for which Node has compiled code of its own. Dart has none that is right for all letters, see `letter_case.dart`: Pascal case with Vietnamese takes 86 ns for a character against 40, upper case 8 against 3. On the web all of them are 4 to 8 ms behind; what takes the time there was not looked for.
 

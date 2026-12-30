@@ -58,7 +58,7 @@ void main() {
           ),
       ];
       for (final id in _ids) {
-        if (isVietnamese && !id.contains('transformTo')) continue;
+        if (isVietnamese && !RegExp('transformTo|sort').hasMatch(id)) continue;
         measure('$lines lines, $name: ${id.split('.').last}', 1, (_) {
           viewModel.setSelections(kProgramSource, start, .notSet);
           editor.execute(id);
@@ -105,6 +105,8 @@ const _ids = [
   'editor.action.transformToCamelcase',
   'editor.action.transformToPascalcase',
   'editor.action.transformToKebabcase',
+  'editor.action.sortLinesAscending',
+  'editor.action.sortLinesDescending',
 ];
 
 extension on String {

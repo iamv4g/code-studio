@@ -3,12 +3,114 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
-import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
 import 'package:test/test.dart';
 
 import '../../../../test/browser/test_code_editor.dart';
 
 void main() {
+  group('SortLinesAscendingAction', () {
+    test('should sort selected lines in ascending order', () {
+      withTestCodeEditor(['omicron', 'beta', 'alpha'].join('\n'), (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 3, 5);
+        LinesCommands.sortLinesAscending.execute(editor);
+        expect(model.getLinesContent(), ['alpha', 'beta', 'omicron']);
+        expect(editor.selections, [const Selection(1, 1, 3, 7)]);
+      });
+    });
+
+    test('should sort lines in ascending order', () {
+      withTestCodeEditor(['omicron', 'beta', 'alpha'].join('\n'), (editor) {
+        final model = editor.model;
+
+        LinesCommands.sortLinesAscending.execute(editor);
+        expect(model.getLinesContent(), ['alpha', 'beta', 'omicron']);
+      });
+    });
+
+    test('should sort multiple selections in ascending order', () {
+      withTestCodeEditor(
+        ['omicron', 'beta', 'alpha', '', 'omicron', 'beta', 'alpha'].join('\n'),
+        (editor) {
+          final model = editor.model;
+
+          editor.selections = [
+            const Selection(1, 1, 3, 5),
+            const Selection(5, 1, 7, 5),
+          ];
+          LinesCommands.sortLinesAscending.execute(editor);
+          expect(model.getLinesContent(), [
+            'alpha',
+            'beta',
+            'omicron',
+            '',
+            'alpha',
+            'beta',
+            'omicron',
+          ]);
+          const expectedSelections = [
+            Selection(1, 1, 3, 7),
+            Selection(5, 1, 7, 7),
+          ];
+          expect(editor.selections, expectedSelections);
+        },
+      );
+    });
+
+    test('applies to whole document when selection is single line', () {
+      withTestCodeEditor(['omicron', 'beta', 'alpha'].join('\n'), (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(2, 1, 2, 4);
+        LinesCommands.sortLinesAscending.execute(editor);
+        expect(model.getLinesContent(), ['alpha', 'beta', 'omicron']);
+      });
+    });
+  });
+
+  group('SortLinesDescendingAction', () {
+    test('should sort selected lines in descending order', () {
+      withTestCodeEditor(['alpha', 'beta', 'omicron'].join('\n'), (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 3, 7);
+        LinesCommands.sortLinesDescending.execute(editor);
+        expect(model.getLinesContent(), ['omicron', 'beta', 'alpha']);
+        expect(editor.selections, [const Selection(1, 1, 3, 5)]);
+      });
+    });
+
+    test('should sort multiple selections in descending order', () {
+      withTestCodeEditor(
+        ['alpha', 'beta', 'omicron', '', 'alpha', 'beta', 'omicron'].join('\n'),
+        (editor) {
+          final model = editor.model;
+
+          editor.selections = [
+            const Selection(1, 1, 3, 7),
+            const Selection(5, 1, 7, 7),
+          ];
+          LinesCommands.sortLinesDescending.execute(editor);
+          expect(model.getLinesContent(), [
+            'omicron',
+            'beta',
+            'alpha',
+            '',
+            'omicron',
+            'beta',
+            'alpha',
+          ]);
+          const expectedSelections = [
+            Selection(1, 1, 3, 5),
+            Selection(5, 1, 7, 5),
+          ];
+          expect(editor.selections, expectedSelections);
+        },
+      );
+    });
+  });
+
   group('DeleteDuplicateLinesAction', () {
     test('should remove duplicate lines within selection', () {
       withTestCodeEditor(

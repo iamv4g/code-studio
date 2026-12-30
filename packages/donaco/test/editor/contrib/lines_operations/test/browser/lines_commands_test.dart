@@ -34,12 +34,17 @@ const _kResults = {
   'editor.action.transformToCamelcase': (' a\n b', Position(2, 2)),
   'editor.action.transformToPascalcase': (' a\n B', Position(2, 2)),
   'editor.action.transformToKebabcase': (' a\n b', Position(2, 2)),
+  'editor.action.sortLinesAscending': (' a\n b', Position(2, 2)),
+  // The text is selected.
+  'editor.action.sortLinesDescending': (' b\n a', Position(2, 4)),
 };
 
 /// Those after which typing goes on in the same step to undo.
 const _kGoesOn = {
   'editor.action.insertLineBefore',
   'editor.action.insertLineAfter',
+  // The lines are in order.
+  'editor.action.sortLinesAscending',
 };
 
 /// The command of each key, and its keys on macOS and on Linux if they are others.
@@ -118,7 +123,9 @@ void main() {
         expect(command.executeJson(editor).status, CommandStatus.ran);
         expect(editor.value.replaceFirst('x', ''), text, reason: id);
         expect(editor.position, position, reason: id);
-        expect(editor.executed, [id]);
+        expect(editor.executed, [
+          if (id != 'editor.action.sortLinesAscending') id,
+        ]);
         final result = editor.value;
         type(editor);
 
@@ -617,6 +624,72 @@ void main() {
       LinesCommands.toKebabCase.execute(editor);
       // Upstream: `a-b_c _-init-_ a-b-c`.
       expect(editor.value, 'a-b-c _-init-_ a-b-c');
+    });
+  });
+
+  test('of several selections only those with something to sort change', () {
+    withTestCodeEditor('b\na\n-\nc\nd', (editor) {
+      const selections = [Selection(4, 1, 5, 2), Selection(1, 1, 2, 2)];
+      editor.selections = selections;
+      LinesCommands.sortLinesAscending.execute(editor);
+      // VS Code does nothing at all.
+      expect(editor.value, 'a\nb\n-\nc\nd');
+      expect(editor.selections, selections);
+    });
+  });
+
+  test('selections with a line in common are sorted together', () {
+    withTestCodeEditor('d\nc\nb\na\n-', (editor) {
+      editor.selections = const [Selection(3, 2, 4, 2), Selection(1, 1, 3, 1)];
+      LinesCommands.sortLinesAscending.execute(editor);
+      expect(editor.value, 'c\nd\na\nb\n-');
+
+      // Now both have the third line.
+      editor.selections = const [Selection(3, 2, 4, 2), Selection(1, 1, 3, 2)];
+      LinesCommands.sortLinesAscending.execute(editor);
+      expect(editor.value, 'a\nb\nc\nd\n-');
+    });
+  });
+
+  test('several cursors in one line sort the text', () {
+    withTestCodeEditor('b\na', (editor) {
+      editor.selections = const [Selection(1, 1, 1, 1), Selection(1, 2, 1, 2)];
+      LinesCommands.sortLinesAscending.execute(editor);
+      expect(editor.value, 'a\nb');
+      expect(editor.selections, const [Selection(1, 1, 2, 2)]);
+    });
+  });
+
+  test('to sort what is in order does not end the step to undo', () {
+    withTestCodeEditor('a\nb', (editor) {
+      editor.viewModel.type('x');
+      LinesCommands.sortLinesDescending.execute(editor);
+      expect(editor.value, 'xa\nb');
+      editor.viewModel.type('y');
+      editor.model.undo();
+      expect(editor.value, 'a\nb');
+    });
+  });
+
+  test('an application can give another order', () {
+    withTestCodeEditor('10\n9\n1', (editor) {
+      SortLinesEditorCommand(
+        'sortNumbers',
+        isDescending: false,
+        compare: (a, b) => int.parse(a) - int.parse(b),
+      ).execute(editor);
+      expect(editor.value, '1\n9\n10');
+      LinesCommands.sortLinesAscending.execute(editor);
+      expect(editor.value, '1\n10\n9');
+    });
+  });
+
+  test('lines that are equal by the order stay in theirs', () {
+    withTestCodeEditor('b\ne\u0301\n\u00e9\na', (editor) {
+      LinesCommands.sortLinesAscending.execute(editor);
+      expect(editor.value, 'a\nb\ne\u0301\n\u00e9');
+      LinesCommands.sortLinesDescending.execute(editor);
+      expect(editor.value, '\u00e9\ne\u0301\nb\na');
     });
   });
 
