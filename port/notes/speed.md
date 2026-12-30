@@ -1575,32 +1575,54 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 1 cursor: deleteAllLeft | 76592.9 | 14386.9 | 18980.5 | 0.19 | 0.25 |
 | 100000 lines, 1 cursor: deleteAllRight | 92349.1 | 10789.9 | 19470.7 | 0.12 | 0.21 |
 | 100000 lines, 1 cursor: joinLines | 1728395.8 | 17444.0 | 29807.6 | 0.01 | 0.02 |
-| 100000 lines, 1 cursor: reverseLines | 124039250.0 | 170643000.0 | 178336000.0 | 1.38 | 1.44 |
-| 100000 lines, 1 cursor: removeDuplicateLines | 118744209.0 | 126020000.0 | 155086000.0 | 1.06 | 1.31 |
+| 100000 lines, 1 cursor: reverseLines | 122362875.0 | 107651000.0 | 171416000.0 | 0.88 | 1.40 |
+| 100000 lines, 1 cursor: removeDuplicateLines | 115777459.0 | 89996000.0 | 154188000.0 | 0.78 | 1.33 |
 | 100000 lines, 1 cursor: transpose | 2527.3 | 2009.3 | 3213.8 | 0.80 | 1.27 |
 | 100000 lines, 1 cursor: trimTrailingWhitespace | 4562904.7 | 4160428.6 | 5232666.7 | 0.91 | 1.15 |
 | 100000 lines, 1000 cursors: deleteLines | 14904139.0 | 8726750.0 | 12348666.7 | 0.59 | 0.83 |
 | 100000 lines, 1000 cursors: deleteAllLeft | 30612208.0 | 9562750.0 | 13072000.0 | 0.31 | 0.43 |
 | 100000 lines, 1000 cursors: deleteAllRight | 26319479.5 | 9647666.7 | 13330000.0 | 0.37 | 0.51 |
 | 100000 lines, 1000 cursors: joinLines | 14170069.3 | 10148250.0 | 13776666.7 | 0.72 | 0.97 |
-| 100000 lines, 1000 cursors: reverseLines | 15431875.0 | 10436000.0 | 13990333.3 | 0.68 | 0.91 |
-| 100000 lines, 1000 cursors: removeDuplicateLines | 14310208.5 | 10689333.3 | 13705666.7 | 0.75 | 0.96 |
+| 100000 lines, 1000 cursors: reverseLines | 14095021.0 | 9126750.0 | 13309000.0 | 0.65 | 0.94 |
+| 100000 lines, 1000 cursors: removeDuplicateLines | 13582333.0 | 8988750.0 | 13430333.3 | 0.66 | 0.99 |
 | 100000 lines, 1000 cursors: transpose | 3298704.2 | 1925187.5 | 2814181.8 | 0.58 | 0.85 |
 | 100000 lines, 1000 cursors: trimTrailingWhitespace | 7975427.2 | 5989333.3 | 8072250.0 | 0.75 | 1.01 |
 | 100000 lines, 10000 selected: deleteLines | 9249402.7 | 4594428.6 | 7381000.0 | 0.50 | 0.80 |
 | 100000 lines, 10000 selected: deleteAllLeft | 9837694.3 | 4660714.3 | 7331000.0 | 0.47 | 0.75 |
 | 100000 lines, 10000 selected: deleteAllRight | 8426708.3 | 4847142.9 | 7287600.0 | 0.58 | 0.86 |
 | 100000 lines, 10000 selected: joinLines | 113493250.0 | 8084250.0 | 11126000.0 | 0.07 | 0.10 |
-| 100000 lines, 10000 selected: reverseLines | 14606444.3 | 11750000.0 | 16960000.0 | 0.80 | 1.16 |
-| 100000 lines, 10000 selected: removeDuplicateLines | 15493937.5 | 10114666.7 | 15542000.0 | 0.65 | 1.00 |
+| 100000 lines, 10000 selected: reverseLines | 12198805.7 | 9807750.0 | 16095500.0 | 0.80 | 1.32 |
+| 100000 lines, 10000 selected: removeDuplicateLines | 12833083.3 | 8495750.0 | 15362000.0 | 0.66 | 1.20 |
 | 100000 lines, 10000 selected: transpose | 3668.5 | 2799.6 | 3923.3 | 0.76 | 1.07 |
 | 100000 lines, 10000 selected: trimTrailingWhitespace | 4740083.3 | 4452714.3 | 5252666.7 | 0.94 | 1.11 |
+| 100000 lines, 1 cursor: transformToUppercase | 18477.0 | 8013.7 | 16103.3 | 0.43 | 0.87 |
+| 100000 lines, 1 cursor: transformToTitlecase | 75875.1 | 8063.6 | 16818.7 | 0.11 | 0.22 |
+| 100000 lines, 1 cursor: transformToKebabcase | 91801.8 | 8063.4 | 16958.1 | 0.09 | 0.18 |
+| 100000 lines, 1000 cursors: transformToUppercase | 10654916.7 | 7430000.0 | 12152333.3 | 0.70 | 1.14 |
+| 100000 lines, 1000 cursors: transformToTitlecase | 10719291.7 | 7524250.0 | 12055333.3 | 0.70 | 1.12 |
+| 100000 lines, 1000 cursors: transformToKebabcase | 10889208.3 | 7673000.0 | 12189000.0 | 0.70 | 1.12 |
+| 100000 lines, 10000 selected: transformToUppercase | 11078139.0 | 9510000.0 | 15923500.0 | 0.86 | 1.44 |
+| 100000 lines, 10000 selected: transformToLowercase | 11099194.3 | 9435750.0 | 15856000.0 | 0.85 | 1.43 |
+| 100000 lines, 10000 selected: transformToTitlecase | 13770263.7 | 12676666.7 | 20857000.0 | 0.92 | 1.51 |
+| 100000 lines, 10000 selected: transformToSnakecase | 11217444.3 | 11844000.0 | 18488500.0 | 1.06 | 1.65 |
+| 100000 lines, 10000 selected: transformToCamelcase | 11921763.7 | 10118333.3 | 19017000.0 | 0.85 | 1.60 |
+| 100000 lines, 10000 selected: transformToPascalcase | 15224270.5 | 13712333.3 | 20437500.0 | 0.90 | 1.34 |
+| 100000 lines, 10000 selected: transformToKebabcase | 11351847.3 | 11953000.0 | 18785000.0 | 1.05 | 1.65 |
+| 100000 lines, 10000 selected in Vietnamese: transformToUppercase | 11713819.3 | 13299666.7 | 17617500.0 | 1.14 | 1.50 |
+| 100000 lines, 10000 selected in Vietnamese: transformToLowercase | 11475403.0 | 13156666.7 | 17509000.0 | 1.15 | 1.53 |
+| 100000 lines, 10000 selected in Vietnamese: transformToTitlecase | 19555604.5 | 20442500.0 | 23806500.0 | 1.05 | 1.22 |
+| 100000 lines, 10000 selected in Vietnamese: transformToSnakecase | 15286104.5 | 15453500.0 | 20239500.0 | 1.01 | 1.32 |
+| 100000 lines, 10000 selected in Vietnamese: transformToCamelcase | 12326722.3 | 13252000.0 | 18099000.0 | 1.08 | 1.47 |
+| 100000 lines, 10000 selected in Vietnamese: transformToPascalcase | 16731062.5 | 21879000.0 | 21992000.0 | 1.31 | 1.31 |
+| 100000 lines, 10000 selected in Vietnamese: transformToKebabcase | 15507125.0 | 15734500.0 | 20068000.0 | 1.01 | 1.29 |
 
 To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
 
-The rows from `deleteLines` on are from a second run. Both are single runs while the machine had other work: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
+The rows of `reverseLines`, of `removeDuplicateLines` and of the case (`transformTo`) are the median of 5 runs without other work. The others are from two single runs while the machine had other work, the second from `deleteLines` on: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
 
-To reverse all of 100000 lines takes 47 ms more ahead of time, with undo, and to delete their duplicates 7 ms; on the web it is 54 and 36 ms. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
+To reverse all of 100000 lines or to delete their duplicates is 15 and 26 ms faster ahead of time, with undo, and 49 and 38 ms slower on the web. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
+
+The case of 10000 selected lines is up to 1.06 times as slow ahead of time in ASCII, and with Vietnamese up to 1.15 times, but 1.31 times for Pascal case: 5 ms more. That is the work on the letters, 0.2 million characters here, for which Node has compiled code of its own. Dart has none that is right for all letters, see `letter_case.dart`: Pascal case with Vietnamese takes 86 ns for a character against 40, upper case 8 against 3. On the web all of them are 4 to 8 ms behind; what takes the time there was not looked for.
 
 ### Providers for a text
 

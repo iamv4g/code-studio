@@ -9,6 +9,7 @@ import { arraysFind } from './arraysFind.js';
 import { bracketParser } from './bracketParser.js';
 import { bracketEdits, bracketLength, bracketTree } from './bracketTree.js';
 import { cancellation } from './cancellation.js';
+import { changeCase } from './changeCase.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { codeEditor } from './codeEditor.js';
@@ -126,6 +127,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	bracketParser,
 	bracketTree,
 	cancellation,
+	changeCase,
 	charCode,
 	characterClassifier,
 	codeEditor,
