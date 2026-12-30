@@ -1,0 +1,214 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
+import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
+
+import '../cursor_setup.dart';
+import '../scenario.dart';
+import 'cursors.dart' show describeSelection;
+import 'indentation.dart';
+
+/// Covers `contrib/linesOperations` and `indentUtils.ts`: runs the commands one
+/// after the other in a view model, with several cursors, in a text with two
+/// languages.
+///
+/// `parity/upstream/linesOperations.ts` runs upstream's own actions.
+class LinesOperationsScenario extends Scenario {
+  const LinesOperationsScenario();
+
+  @override
+  String get name => 'linesOperations';
+
+  static const _indents = ['', '', ' ', '  ', '    ', '\t', '\t ', '  \t'];
+  static const _texts = [
+    ...['if (x)', '} else {', '}', 'foo(', ')', 'a => {', 'x =>', '/**', '/**'],
+    ...[' * x', ' */', ' *', '* ', '# x', 'begin', 'end', 'else', 'return x'],
+    ...['if x', 'x', 'x', 'y', '"{" + x', '`(` {', '<if (x)', '<begin', '>'],
+    ...['', '', '', 'Việt', '😀 =>', '\u00a0', 'const a = {', 'foo;'],
+  ];
+  static const _ends = ['', '', '', '', ' ', '\t', ' {', '('];
+
+  @override
+  Object? generate(Rng rng) {
+    T pick<T>(List<T> list) => list[rng.below(list.length)];
+    var indent = pick(_indents);
+    return {
+      'lines': [
+        for (var i = 1 + rng.below(9); i > 0; i--)
+          // Some lines without anything, which the commands treat in another way.
+          rng.below(7) == 0
+              ? ''
+              : (rng.below(3) == 0 ? indent = pick(_indents) : indent) +
+                    pick(_texts) +
+                    pick(_ends),
+      ],
+      'eol': rng.below(5) == 0 ? '\r\n' : '\n',
+      'languages': [
+        for (var i = 0; i < 2; i++) rng.below(8) < 7 ? rng.below(2) : 2 + i,
+      ],
+      'tabSize': 1 + rng.below(8),
+      'indentSize': 1 + rng.below(8),
+      'insertSpaces': rng.below(2) == 0,
+      'options': {
+        'autoIndent': rng.below(4) > 0
+            ? 'full'
+            : pick(const ['none', 'keep', 'brackets', 'advanced']),
+        if (rng.below(8) == 0) 'multiCursorMergeOverlapping': false,
+        if (rng.below(16) == 0) 'readOnly': true,
+        if (rng.below(4) == 0) 'useTabStops': false,
+      },
+      'tokenized': rng.below(12),
+      'steps': [
+        for (var i = 1 + rng.below(3); i > 0; i--) ...[
+          ['select', _selections(rng)],
+          for (var j = 1 + rng.below(2); j > 0; j--)
+            [pick(LinesCommands.all).id, null],
+          if (rng.below(4) == 0)
+            [
+              'type',
+              pick(const ['x', ' ', '}']),
+            ],
+          if (rng.below(3) == 0) ...[
+            ['undo', null],
+            if (rng.below(2) == 0) ['redo', null],
+          ],
+        ],
+      ],
+    };
+  }
+
+  /// The place of the start of each selection, and the lines to its end, which is
+  /// often the start of a line or before the start of the selection.
+  static List<List<int>> _selections(Rng rng) => [
+    for (var i = 1 + rng.below(rng.below(3) == 0 ? 5 : 2); i > 0; i--)
+      switch ((rng.below(12), rng.below(3) == 0 ? 0 : rng.below(40))) {
+        (final line, final column) when rng.below(2) == 0 => [
+          line,
+          column,
+          0,
+          column,
+        ],
+        (final line, final column) => [
+          line,
+          column,
+          rng.below(4),
+          rng.below(3) == 0 ? 0 : rng.below(40),
+        ],
+      },
+  ];
+
+  @override
+  Object? run(Object? input) {
+    input as Map<String, Object?>;
+    final service = TwoLanguages([
+      for (final index in input['languages']! as List<Object?>)
+        indentationLanguages[index! as int],
+    ]);
+    final registration = tokenizationRegistry.register(
+      TwoLanguages.names.first,
+      const TwoLanguagesTokenizer(),
+    );
+    final previousHandler = errorHandler.unexpectedErrorHandler;
+    final errors = <String>[];
+    final model = createModel(
+      (input['lines']! as List<Object?>).join(input['eol']! as String),
+      service,
+      tabSize: input['tabSize']! as int,
+      indentSize: input['indentSize']! as int,
+      insertSpaces: input['insertSpaces']! as bool,
+      languages: TwoLanguages.names,
+    );
+    final viewModel = createViewContext(
+      model,
+      input['options']! as Map<String, Object?>,
+      service,
+    ).viewModel;
+    errorHandler.unexpectedErrorHandler = (_, _) => errors.add('unexpected');
+    try {
+      model.tokenization.forceTokenization(
+        1 + (input['tokenized']! as int) % model.lineCount,
+      );
+      final editor = LinesEditor(model, viewModel);
+      return [
+        [
+          for (final step in input['steps']! as List<Object?>)
+            editor.run(step! as List<Object?>),
+        ],
+        errors,
+      ];
+    } finally {
+      viewModel.dispose();
+      model.dispose();
+      errorHandler.unexpectedErrorHandler = previousHandler;
+      registration.dispose();
+    }
+  }
+}
+
+/// As much of an editor as the commands need, which the benchmark uses too.
+class LinesEditor(final TextModel _model, @override final ViewModel viewModel)
+    implements ICommandEditor {
+  static final _commands = EditorCommandRegistry(LinesCommands.all);
+
+  bool get _isReadOnly => viewModel.cursorConfig.readOnly;
+
+  Object? run(List<Object?> step) {
+    var failed = false;
+    try {
+      switch (step) {
+        case ['select', final List<Object?> selections]:
+          viewModel.setSelections(kProgramSource, [
+            for (final selection in selections)
+              _selectionOf((selection! as List<Object?>).cast()),
+          ], .notSet);
+        case ['type', final String text]:
+          viewModel.type(text, kKeyboardSource);
+        case ['undo', _]:
+          if (!_isReadOnly) _model.undo();
+        case ['redo', _]:
+          if (!_isReadOnly) _model.redo();
+        case [final String id, final arguments]:
+          execute(id, arguments);
+      }
+    } catch (_) {
+      // Edits that overlap, as those of selections that do
+      failed = true;
+    }
+    return [
+      failed,
+      _model.getValue(),
+      viewModel.selections.map(describeSelection).toList(),
+    ];
+  }
+
+  void execute(String id, [Object? arguments]) =>
+      _commands.execute(id, this, arguments);
+
+  Selection _selectionOf(List<int> numbers) {
+    final [line, column, lines, endColumn] = numbers;
+    Position at(int line, int column) {
+      final lineNumber = 1 + line % _model.lineCount;
+      return _model.validatePosition(
+        Position(lineNumber, 1 + column % _model.getLineMaxColumn(lineNumber)),
+      );
+    }
+
+    return .fromPositions(at(line, column), at(line + lines, endColumn));
+  }
+
+  @override
+  void pushUndoStop() {
+    if (!_isReadOnly) _model.pushStackElement();
+  }
+
+  @override
+  void executeCommands(String source, List<ICommand?> commands) =>
+      viewModel.executeCommands(commands, source);
+
+  @override
+  void announce(String message) {}
+
+  @override
+  Future<void> useClipboard(ClipboardAction action) =>
+      throw UnimplementedError();
+}

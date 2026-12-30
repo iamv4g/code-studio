@@ -17,6 +17,7 @@ import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
+import '../../contrib/lines_operations/browser/lines_operations.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
 import '../controller/edit_context/clipboard_utils.dart';
@@ -90,6 +91,7 @@ class EditorServices({
     ...CoreEditingCommands.all,
     ...WordCommands.all,
     ...ClipboardCommands.all,
+    ...LinesCommands.all,
   ]);
 
   /// Those of VS Code.
@@ -98,6 +100,7 @@ class EditorServices({
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
     ...ClipboardCommands.keyBindings,
+    ...LinesCommands.keyBindings,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

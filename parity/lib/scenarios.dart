@@ -51,6 +51,7 @@ import 'scenarios/line_range.dart';
 import 'scenarios/line_range_mapping.dart';
 import 'scenarios/line_tokens.dart';
 import 'scenarios/lines_layout.dart';
+import 'scenarios/lines_operations.dart';
 import 'scenarios/lines_slice_char_sequence.dart';
 import 'scenarios/linked_list.dart';
 import 'scenarios/live_map.dart';
@@ -167,6 +168,7 @@ const scenarios = <Scenario>[
   LineEditScenario(),
   LineProjectionScenario(),
   LinesLayoutScenario(),
+  LinesOperationsScenario(),
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),
   SequenceOptimizationsScenario(),
