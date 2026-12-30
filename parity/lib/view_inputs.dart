@@ -1942,6 +1942,52 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // The scrollbar of the other editor goes and comes back with lower lines, as the
+  // only long line is just above the view. Then the first editor changes the text.
+  {
+    'text': [
+      for (var line = 1; line <= 40; line++) line == 36 ? 'x' * 80 : 'ab',
+    ].join('\n'),
+    'width': 400,
+    'height': 114,
+    'theme': 'vs',
+    'colors': <String, Object?>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 32,
+      'lineNumbers': 'on',
+    },
+    'other': {
+      'width': 635,
+      'height': 114,
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 25,
+        'lineHeight': 32,
+        'wordWrap': 'off',
+        'scrollBeyondLastLine': false,
+      },
+    },
+    'steps': [
+      {
+        'other': {'scrollTop': 1100},
+      },
+      {
+        'other': {'scrollTop': 1178},
+      },
+      {
+        'other': {
+          'options': {'lineHeight': 27},
+        },
+      },
+      {
+        'type': {'into': 'first', 'text': 'z\n'},
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
   // A drag goes up to the end of a wrapped row, where another selection ends.
   {
     'text': 'abcdefghijklmnop\nabcdefgh',
