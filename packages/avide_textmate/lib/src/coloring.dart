@@ -103,27 +103,17 @@ class TextMateColoring({
   IDisposable add(TextMateLanguage language) {
     if (store.isDisposed) return Disposable.none;
     final grammar = _LazyGrammar(this, language);
-    final registration = tokenizationRegistry.registerFactory(
-      language.id,
-      grammar,
-    );
-    // A listener can have ended it, because this took the place of another one.
-    if (store.isDisposed) {
-      grammar.dispose();
-      registration.dispose();
-      return Disposable.none;
-    }
-    if (_languages.hasRequestedRichLanguageFeatures(language.id)) {
-      unawaited(tokenizationRegistry.getOrCreate(language.id));
-    }
     late final IDisposable added;
-    return added = registerDisposable(
+    added = registerDisposable(
       toDisposable(() {
         grammar.dispose();
-        registration.dispose();
         store.deleteAndLeak(added);
       }),
     );
+    // Only now: a listener can end the coloring, because this takes the place of a
+    // language that was added before.
+    grammar.offer();
+    return added;
   }
 
   dextmate.TokenEncoder _encoderFor(dextmate.GrammarConfiguration language) =>
@@ -138,23 +128,44 @@ class _LazyGrammar(
   bool _isDisposed = false;
   TextMateTokenizationSupport? _support;
 
+  /// What waits for the language, or its place in the registry.
+  IDisposable? _offer;
+
+  /// Gives this to the registry as soon as the language is registered. The registry
+  /// asks only once, and would keep the answer that there is no such language.
+  void offer() {
+    final TextMateLanguage(:id) = _language;
+    final languages = _coloring._languages;
+    if (!languages.isRegisteredLanguageId(id)) {
+      _offer = languages.onDidChange.listen((_) {
+        if (!languages.isRegisteredLanguageId(id)) return;
+        _offer?.dispose();
+        offer();
+      });
+      return;
+    }
+    final registration = _offer = tokenizationRegistry.registerFactory(
+      id,
+      this,
+    );
+    if (_isDisposed) {
+      registration.dispose();
+    } else if (languages.hasRequestedRichLanguageFeatures(id)) {
+      unawaited(tokenizationRegistry.getOrCreate(id));
+    }
+  }
+
   @override
   void dispose() {
     _isDisposed = true;
-    _registration.dispose();
+    _offer?.dispose();
     _coloring._supports.remove(_support);
     _support = null;
   }
 
-  /// Is waited for only once: who asks for the colors of a language gets one answer for
-  /// all time.
-  late final _registration = _Registration(_coloring._languages, _language.id);
-
   @override
   Future<ITokenizationSupport?> get tokenizationSupport async {
     final languages = _coloring._languages;
-    await _registration.isDone;
-    if (_isDisposed) return null;
     final dextmate.Grammar? grammar;
     try {
       grammar = await _coloring._grammars.load(_language.scopeName);
@@ -193,33 +204,5 @@ class _LazyGrammar(
     );
     _coloring._supports[support] = configuration;
     return support;
-  }
-}
-
-/// Waits until a language is registered.
-class _Registration(final ILanguageService _languages, final String _id)
-    implements IDisposable {
-  this {
-    if (_isRegistered) {
-      _done.complete();
-    } else {
-      _listener = _languages.onDidChange.listen((_) {
-        if (_isRegistered) dispose();
-      });
-    }
-  }
-
-  bool get _isRegistered => _languages.isRegisteredLanguageId(_id);
-
-  IDisposable? _listener;
-  final _done = Completer<void>();
-
-  /// Also after [dispose].
-  Future<void> get isDone => _done.future;
-
-  @override
-  void dispose() {
-    _listener?.dispose();
-    if (!_done.isCompleted) _done.complete();
   }
 }

@@ -524,6 +524,27 @@ void main() {
       expect(model.typesOf(1), 'if other later');
     });
 
+    test('has no tokenizer for who asks for one', () async {
+      createColoring().add(later);
+      expect(await tokenizationRegistry.getOrCreate('later'), isNull);
+      register();
+      expect(await tokenizationRegistry.getOrCreate('later'), isNotNull);
+    });
+
+    test('and is not the one that comes', () async {
+      createColoring().add(later);
+      open('if').setLanguage('later');
+      final registration = services.languages.registerLanguage(
+        const LanguageExtensionPoint(id: 'another'),
+      );
+      addTearDown(registration.dispose);
+      await settle();
+      expect(read, isEmpty);
+      register();
+      await settle();
+      expect(read, ['source.toy', 'source.calc']);
+    });
+
     test('is not waited for after the end', () async {
       final added = createColoring().add(later);
       final model = open('if')..setLanguage('later');
