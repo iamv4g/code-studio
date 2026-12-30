@@ -1,5 +1,7 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
+import 'package:donaco/src/editor/contrib/indentation/common/indent_utils.dart';
 import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
 import 'package:test/test.dart';
 
@@ -222,6 +224,56 @@ void main() {
       );
     },
   );
+
+  test('the language where a line begins says how far it goes in', () {
+    final outer = LanguageId.plainText.value;
+    final other = LanguageId.nullLanguage.value;
+    final registration = tokenizationRegistry.register(
+      kPlaintextLanguageId,
+      TestTokenizationSupport(
+        (line, state) => (
+          // Another language, without rules, from the second character on.
+          tokens: [
+            0,
+            outer,
+            if (line == '<x') ...[1, other],
+          ],
+          endState: state,
+        ),
+      ),
+    );
+    addTearDown(registration.dispose);
+    for (final (command, text, line, expected) in [
+      (LinesCommands.moveLinesUp, 'begin\nx\n<x', 3, 'begin\n    <x\nx'),
+      (LinesCommands.moveLinesDown, 'x\nbegin\n<x', 1, 'begin\n    x\n<x'),
+      (LinesCommands.moveLinesDown, 'begin\nx\n<x', 2, 'begin\n    <x\n    x'),
+    ]) {
+      withTestCodeEditor(
+        text,
+        options: EditorOptions(autoIndent: .full),
+        configuration: LanguageConfiguration(
+          indentationRules: IndentationRule(
+            decreaseIndentPattern: RegExp(r'^\s*end'),
+            increaseIndentPattern: RegExp(r'begin$'),
+          ),
+        ),
+        (editor) {
+          editor.model.tokenization.forceTokenization(3);
+          editor.position = Position(line, 1);
+          command.execute(editor);
+          expect(editor.value, expected);
+        },
+      );
+    }
+  });
+
+  test('an indentation is never less than nothing', () {
+    for (final insertSpaces in [true, false]) {
+      expect(generateIndent(-3, 4, insertSpaces: insertSpaces), '');
+      expect(generateIndent(0, 4, insertSpaces: insertSpaces), '');
+    }
+    expect(generateIndent(6, 4, insertSpaces: false), '\t  ');
+  });
 
   /// What [command] makes of [text], with or without selections inside of others.
   (String, List<Selection>) run(
