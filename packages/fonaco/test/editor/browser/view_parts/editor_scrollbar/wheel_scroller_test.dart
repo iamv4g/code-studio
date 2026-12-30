@@ -277,6 +277,24 @@ void main() {
       expect(place(), (0, 0));
     });
 
+    test('leaves the place alone after a finger that has rested', () {
+      final wheel = create(null, 1)..dragBy(const Offset(-200, 0));
+      expect(place(), (200, 0));
+      void replace(int length, String text) {
+        editor.model.applyEdits([
+          SingleEditOperation(range: Range(1, 1, 1, length + 1), text: text),
+        ]);
+        editor.view.render();
+      }
+
+      replace(100, 'x');
+      expect(place(), (0, 0));
+      wheel.releaseDrag(.zero);
+      editor.nextFrame();
+      replace(1, 'x' * 100);
+      expect(place(), (200, 0));
+    });
+
     test('goes on after a finger as other lists of the system', () {
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
       create();
