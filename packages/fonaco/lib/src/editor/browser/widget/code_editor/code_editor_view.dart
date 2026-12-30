@@ -56,9 +56,10 @@ class const CodeEditorView({
   /// ignores.
   final FocusOnKeyEventCallback? onKeyEvent,
 
-  /// Hears of the keys of a command that waits for one more, such as Ctrl+K of
-  /// Ctrl+K Ctrl+X, and of null when it waits no more, but of nothing once this widget
-  /// is gone: who shows them longer takes them away with it. VS Code shows them in the bar at the bottom.
+  /// Hears of the keys of a command that waits for one more, such as Ctrl+K of Ctrl+K
+  /// Ctrl+X, and of null when it waits no more, but of nothing once this widget is
+  /// gone: who shows them longer takes them away with it. VS Code shows them in the
+  /// bar at the bottom.
   final ValueChanged<KeyPress?>? onPendingKeys,
 
   /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
