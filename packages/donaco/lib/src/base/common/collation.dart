@@ -115,10 +115,10 @@ class _Reader(final _Table _table) {
   final List<int> _parts = [];
   int _part = 0;
 
-  // Two characters to look up alone before all that, or -1: a vowel that counts after
+  // Two characters to look up alone before all that, or none: a vowel that counts after
   // the consonant behind it, and the parts of a syllable of Hangul after the first.
-  int _second = -1;
-  int _third = -1;
+  int _second = kNoCodePoint;
+  int _third = kNoCodePoint;
 
   void start(String text, int index) {
     _text = text;
@@ -126,7 +126,7 @@ class _Reader(final _Table _table) {
     _elementEnd = _element;
     _parts.clear();
     _part = 0;
-    _second = _third = -1;
+    _second = _third = kNoCodePoint;
   }
 
   /// The next weight of [level] that is not 0, or 0 at the end.
@@ -137,10 +137,10 @@ class _Reader(final _Table _table) {
         if (weight != 0) return weight;
       }
       int character;
-      if (_second >= 0) {
+      if (_second != kNoCodePoint) {
         character = _second;
         _second = _third;
-        _third = -1;
+        _third = kNoCodePoint;
       } else if (_part < _parts.length) {
         final node = _table.contractions[_parts[_part]];
         if (node != null && _readTogether(node)) continue;
@@ -179,11 +179,7 @@ class _Reader(final _Table _table) {
         if (syllable % 28 != 0) _third = 0x11a7 + syllable % 28;
       }
       final run = _table.runOf(character);
-      if (run < 0) {
-        final weight = _computedWeight(character, level);
-        if (weight != 0) return weight;
-        continue;
-      }
+      if (run < 0) return _computedWeight(character, level);
       final length = _table.lengths[run];
       _element = _table.elements[run];
       if (length < 0) {
@@ -449,7 +445,9 @@ class _Table {
       }
     }
     final length = lengths[low];
-    return character - starts[low] <= (length < 0 ? 0 : length >> 1) ? low : -1;
+    return character - starts[low] <= (length.isNegative ? 0 : length >> 1)
+        ? low
+        : -1;
   }
 }
 

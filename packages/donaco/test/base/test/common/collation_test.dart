@@ -399,6 +399,20 @@ void main() {
     expect(compare('a$accents\u0323', 'a\u0323$accents'), 0);
   });
 
+  test('a character that Unicode does not have is behind the letters', () {
+    // They stand right behind a letter that counts as several.
+    for (final none in ['\u038b', '\u09de', '\u1fc5']) {
+      check(['a', 'ω', '中', none]);
+    }
+  });
+
+  test('the last letters of a script come before the next one', () {
+    // Yi, Vai and Canadian Aboriginal, each with many letters in a row.
+    for (final letter in ['\ua48c', '\ua60c', '\u166c']) {
+      check(['a', letter, '中']);
+    }
+  });
+
   test('halves of a pair', () {
     final compare = order();
     expect(compare('\ud800', '\ud800'), 0);
