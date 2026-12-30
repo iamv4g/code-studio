@@ -472,6 +472,10 @@ cursors._onCursorPositionChanged = function (...args) {
 	this._updateBlinking();
 };
 
+// A cursor blinks by the clock of the machine, and a slow one would read it while it is
+// hidden. In the page no cursor blinks.
+(ViewCursors as unknown as { BLINK_INTERVAL: number }).BLINK_INTERVAL = 2 ** 30;
+
 // VS Code takes the selected parts of a line in the order in which the cursors came,
 // and leaves out the signs in front of the first of them. With the minimap that is
 // not seen, as it puts the same list in order. The port has all signs, see
@@ -1620,9 +1624,14 @@ async function answer(input: Input): Promise<unknown> {
 		widgets?.followWidth();
 		// Everything again: a change of the scroll position while VS Code renders is
 		// forgotten when it has rendered, and a line that came into view is missing
-		// until the next scroll.
-		editor.render(true);
-		other?.render(true);
+		// until the next scroll. When this render changes the position in its turn, VS Code
+		// no longer knows the line at the top either, so it goes on until the position stays.
+		for (const it of other ? [editor, other] : [editor]) {
+			for (let i = 0, top = NaN; i < 4 && top !== it.getScrollTop(); i++) {
+				top = it.getScrollTop();
+				it.render(true);
+			}
+		}
 		const layout = editor.getLayoutInfo();
 		const box = element.getBoundingClientRect();
 		const lines = linesOf(element);
