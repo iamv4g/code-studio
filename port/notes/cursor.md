@@ -115,7 +115,7 @@
 - **Most of the commands are a `LinesCommand` with a function** that makes an `ICommand` for each cursor.
 - **`MoveLinesCommand` asks how far a line has to move,** as a number of spaces, or null if no rule knows it. Upstream works with the new indentation in some places and with the difference in others.
 - **The other commands are functions that work out edits and cursors** from a text and its selections, in `line_edits.dart`. `LineEditsCommand` makes the edits as a step to undo. `deleteAllLeft` and `deleteAllRight` share `_deleteRanges`.
-- **What VS Code gets wrong and the port does not.** It was tried in VS Code 1.151.1, each with a similar case beside it that is right there. Only the join of a selection that ends in an indentation, and a letter with an accent of its own, were not: they were seen with upstream's code in Node:
+- **What VS Code gets wrong and the port does not.** It was tried in VS Code 1.151.1, each with a similar case beside it that is right there:
   - **A selection inside of another one**, with `multiCursorMergeOverlapping` off: to delete or join lines ends at the inner one, so that lines 4 and 5 stay when 1 to 5 and 2 to 3 are selected. Here the greater end counts.
   - **`deleteAllRight` and `deleteAllLeft` with several cursors:** when a line break goes away, the cursors behind it stay in their old lines. After Ctrl+K on macOS with cursors at the ends of the lines 1, 3 and 5 they are in 1, 3 and 5, not in 1, 2 and 3. Here they go with the text.
   - **To delete duplicates with the later selection made first** puts both selections in wrong lines, because the lines that went away are counted in the order of the cursors. Here it is the order of the text.
