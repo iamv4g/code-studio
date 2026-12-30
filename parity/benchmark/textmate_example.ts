@@ -299,8 +299,7 @@ const { loadWASM, createOnigScanner, createOnigString } = require('vscode-onigur
 const wasm = readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm'));
 await loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 const onigLib = { createOnigScanner, createOnigString };
-/** The same as in `textmate_example.dart`. */
-/** The theme, or the same one with another color for strings. */
+/** The same as in `textmate_example.dart`, or with another color for strings. */
 export const newTheme = (isOther = false) => Theme.createFromRawTheme({ settings: JSON.parse(`[
  {"settings": {"foreground": "#111111", "background": "#EEEEEE"}},
  {"scope": "comment, punctuation.definition.comment", "settings": {"foreground": "#222222", "fontStyle": "italic"}},
