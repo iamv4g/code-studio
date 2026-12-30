@@ -76,6 +76,10 @@ class LanguageService({super.warnsOnOverwrite})
       _onDidRequestRichLanguageFeatures.fire(languageId);
     }
   }
+
+  @override
+  bool hasRequestedRichLanguageFeatures(String languageId) =>
+      _requestedRichLanguages.contains(languageId);
 }
 
 class _LanguageSelection(final IObservable<String> _value)

@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:dextmate/dextmate.dart' as dextmate;
+import 'package:donaco/donaco.dart';
+import 'package:donaco/tokenizer.dart';
+
+import 'theme.dart';
+import 'tokenization_support.dart';
+
+/// Which grammar a language has. An extension of VS Code says the same in the
+/// `grammars` of its `package.json`.
+class const TextMateLanguage(
+  /// The name of the language, such as `typescript`.
+  final String id, {
+
+  /// The scope of its grammar, such as `source.ts`.
+  required final String scopeName,
+
+  /// The names of the languages that stand within this one, by their scopes.
+  final Map<String, String> embeddedLanguages = const {},
+
+  /// What tokens are for the editor, by a selector for their scopes. Without it the
+  /// names of the scopes say what is a comment or a string.
+  final Map<String, StandardTokenType> tokenTypes = const {},
+
+  /// The selectors of the scopes in which brackets belong together, where `*` is for
+  /// all of them.
+  final List<String> balancedBrackets = const ['*'],
+
+  /// And those of the scopes in which they do not.
+  final List<String> unbalancedBrackets = const [],
+});
+
+/// Colors all texts whose language has a grammar.
+///
+/// It gives its tokenizers and the colors of the theme to [tokenizationRegistry], which
+/// all editors share. So an application has one of these. It disposes of it when it needs
+/// no colors any more: the texts then lose theirs.
+class TextMateColoring({
+  required final ILanguageService _languages,
+
+  /// Reads the text of the grammar with a scope, or gives null if there is none. It is
+  /// JSON, or a property list in XML. It is asked when the first text in a language is
+  /// opened, for its grammar and for those that this one includes.
+  required Future<String?> Function(String scopeName) readGrammar,
+
+  /// The scopes of the grammars whose rules are added to those of another one, as in the
+  /// `injectTo` of an extension.
+  List<String> Function(String scopeName)? injectionsOf,
+  required var TextMateTheme _theme,
+
+  /// Is told when a grammar cannot be read or is not valid. A language without its
+  /// grammar stays without colors, and one that only includes it goes on without its
+  /// rules.
+  final void Function(Object error, StackTrace stackTrace) _onError =
+      onUnexpectedError,
+
+  /// A line that has as many characters gets no colors, because it could take too long.
+  final int _maxLineLength = 20000,
+}) extends Disposable {
+  this {
+    _grammars = dextmate.GrammarRegistry(
+      read: readGrammar,
+      injectionsOf: injectionsOf,
+      onInvalid: (error) => _report(error, .current),
+    );
+    tokenizationRegistry.setColorMap(_theme.colorMap);
+  }
+
+  late final dextmate.GrammarRegistry _grammars;
+
+  /// Those whose grammar was read, with their languages.
+  final Map<TextMateTokenizationSupport, dextmate.GrammarConfiguration>
+  _supports = {};
+
+  /// How the code looks. After a change all texts get their colors anew.
+  TextMateTheme get theme => _theme;
+  set theme(TextMateTheme value) {
+    _theme = value;
+    _supports.forEach(
+      (support, language) => support.encoder = _encoderFor(language),
+    );
+    // Now all texts ask for their tokens again.
+    tokenizationRegistry.setColorMap(value.colorMap);
+  }
+
+  /// Colors the texts in [language] until the result is disposed of. The texts can be
+  /// open already.
+  ///
+  /// The languages within this one count if they are registered when its grammar is read.
+  IDisposable add(TextMateLanguage language) {
+    final grammar = _LazyGrammar(this, language);
+    final registration = tokenizationRegistry.registerFactory(
+      language.id,
+      grammar,
+    );
+    if (_languages.hasRequestedRichLanguageFeatures(language.id)) {
+      unawaited(tokenizationRegistry.getOrCreate(language.id));
+    }
+    return registerDisposable(
+      toDisposable(() {
+        grammar.dispose();
+        registration.dispose();
+      }),
+    );
+  }
+
+  dextmate.TokenEncoder _encoderFor(dextmate.GrammarConfiguration language) =>
+      dextmate.TokenEncoder(_theme.tokenTheme, language);
+
+  void _report(Object error, StackTrace stackTrace) {
+    if (!store.isDisposed) _onError(error, stackTrace);
+  }
+}
+
+/// Reads the grammar of a language when the first text needs it.
+class _LazyGrammar(
+  final TextMateColoring _coloring,
+  final TextMateLanguage _language,
+) implements ILazyTokenizationSupport<ITokenizationSupport>, IDisposable {
+  bool _isDisposed = false;
+  TextMateTokenizationSupport? _support;
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    _coloring._supports.remove(_support);
+  }
+
+  @override
+  Future<ITokenizationSupport?> get tokenizationSupport async {
+    final dextmate.Grammar? grammar;
+    try {
+      grammar = await _coloring._grammars.load(_language.scopeName);
+    } on Object catch (error, stackTrace) {
+      if (!_isDisposed) _coloring._onError(error, stackTrace);
+      return null;
+    }
+    if (grammar == null || _isDisposed) return null;
+
+    final languages = _coloring._languages;
+    final codec = languages.languageIdCodec;
+    final languageId = codec.encodeLanguageId(_language.id);
+    final configuration = dextmate.GrammarConfiguration(
+      languageId: languageId.value,
+      embeddedLanguages: {
+        for (final MapEntry(key: scope, value: id)
+            in _language.embeddedLanguages.entries)
+          if (languages.isRegisteredLanguageId(id))
+            scope: codec.encodeLanguageId(id).value,
+      },
+      tokenTypes: {
+        for (final MapEntry(key: selector, value: type)
+            in _language.tokenTypes.entries)
+          selector: .values[type.index],
+      },
+      balancedBracketSelectors: _language.balancedBrackets,
+      unbalancedBracketSelectors: _language.unbalancedBrackets,
+    );
+    final support = _support = TextMateTokenizationSupport(
+      grammar: grammar,
+      encoder: _coloring._encoderFor(configuration),
+      languageId: languageId,
+      hasEmbeddedLanguages: configuration.embeddedLanguages.isNotEmpty,
+      onEmbeddedLanguage: (languageId) => languages
+          .requestBasicLanguageFeatures(codec.decodeLanguageId(languageId)),
+      maxLineLength: _coloring._maxLineLength,
+    );
+    _coloring._supports[support] = configuration;
+    return support;
+  }
+}

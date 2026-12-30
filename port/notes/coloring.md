@@ -1,6 +1,6 @@
 # Coloring by TextMate grammars
 
-`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, the loading of grammars, and the themes.
+`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, the loading of grammars, and the themes. `packages/avide_textmate` gives them to the editor, see [In the editor](#in-the-editor).
 
 ## The regular expressions
 
@@ -166,3 +166,18 @@ The tests of `themes.test.ts`, 72 of which color a whole file with 14 themes, an
 The files of `themes.test.ts`, and the scenario `textmateColors`. It takes the grammars and lines of `textmateLines` with other names, and adds themes, languages, types of tokens and selectors for brackets.
 
 The 51 real files in 26 languages, with the grammars, the settings of the languages and all 19 themes of VS Code 1.151, have the same numbers as with upstream in each of their 112392 lines. They are not in this repository, so that this was done by hand.
+
+## In the editor
+
+`avide_textmate` makes a tokenizer of `donaco` from a grammar. In VS Code the workbench does this, in `services/textMate`, which is not in `upstream/`: the port follows it by what it does. An app says for each language what an extension says in the `grammars` of its `package.json`.
+
+- **A grammar is read when the first text in its language is opened,** as in VS Code.
+- **A grammar can come after its text.** Each language is asked for only once, when its first text is opened. So `ILanguageService` has a question that upstream does not have, `hasRequestedRichLanguageFeatures`, and a language that is added later is read at once if a text waits for it. In VS Code the coloring keeps a list of what was asked for since it was made, and knows nothing of what was before: there the workbench always makes it first. In an app the order is easy to get wrong, and nothing would show why there are no colors.
+- **An error leaves a language without colors,** and `onError` is told. Adding the language again reads its grammar again. A grammar that is not there gives no error, as in VS Code.
+- **A line of 20000 characters or more has no colors,** and the next one goes on as if it was not there. It is the number of `editor.maxTokenizationLineLength`, which is one for all languages here.
+- **The colors of text and background come from the editor** and not from the rules of the theme: a rule without a scope does not count, as in VS Code. Without them a text would be black on white.
+- **VS Code adds colors for `token.info-token`** and three more scopes to a theme that has none for them. They are not here: a grammar for the output of a program uses them, and an app can put them into its theme.
+- **Another theme colors all lines anew,** from the first one on, as in VS Code. With the scopes of all lines kept it would need no search, see [speed.md](speed.md), but they would take memory all the time.
+- **No worker.** VS Code colors in the background in a web worker. Here it is the tokenizer of `donaco`, which works while the program has nothing else to do.
+- **The fonts of tokens are not shown yet.** A theme can give a scope a `fontFamily`, a `fontSize` and a `lineHeight`. In VS Code only the worker hands them on. The tokenizer without one drops them, here as there, see [#333](https://github.com/iamv4g/code-studio/issues/333). No theme that comes with VS Code has any. The colors of such a theme are right.
+- **The tokens have the same 32 bits in both packages,** so that nothing is translated. The tests of `avide_textmate` read them with the editor.

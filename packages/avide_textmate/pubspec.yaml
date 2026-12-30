@@ -1,0 +1,14 @@
+name: avide_textmate
+description: Colors the code in a donaco editor by the TextMate grammars and themes of VS Code.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/iamv4g/code-studio
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+dependencies:
+  dextmate: ^0.0.1
+  donaco: ^0.0.1
+  meta: ^1.18.0
+dev_dependencies:
+  test: ^1.32.0

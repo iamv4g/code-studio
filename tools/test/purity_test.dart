@@ -42,6 +42,26 @@ import 'package:dextmate/dextmate.dart';
     ]);
   });
 
+  test('avide_textmate joins the two, and neither knows it', () {
+    const source = '''
+import 'dart:async';
+import 'dart:io';
+import 'package:avide_textmate/avide_textmate.dart';
+import 'package:dextmate/dextmate.dart';
+import 'package:donaco/donaco.dart';
+import 'package:fonaco/fonaco.dart';
+''';
+    expect(findForbiddenImports(source, package: 'avide_textmate'), [
+      'dart:io',
+      'package:fonaco/fonaco.dart',
+    ]);
+    const own = "import 'package:avide_textmate/avide_textmate.dart';";
+    for (final package in ['donaco', 'dextmate']) {
+      expect(findForbiddenImports(own, package: package), hasLength(1));
+    }
+    expect(kPurePackages, ['donaco', 'dextmate', 'avide_textmate']);
+  });
+
   test('finds what comes from outside the directory', () {
     expect(
       findImportsFromOutside('''
