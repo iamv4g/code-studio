@@ -547,14 +547,14 @@ Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Millisec
 
 | | Windows | macOS |
 |---|---:|---:|
-| a letter | 24.1, **7.2**, 13.0 | 5.3, **3.1**, 3.7 |
-| a letter, from the key | 31.4, **14.1**, 21.8 | 9.5, **7.4**, 6.6 |
-| a page | 44.9, **13.7**, 36.3 | 19.1, **3.9**, 17.7 |
-| the wheel | 26.8, **8.4**, 23.2 | 4.3, **3.4**, 11.0 |
-| the size of the window | 22.1, **6.8** | 3.5, **3.5** |
-| a step of the zoom | 51.0, **51.7** | 38.4, **37.9** |
+| a letter | 24.1, **7.2**, 13.0 | 5.2, **4.4**, 4.9 |
+| a letter, from the key | 31.4, **14.1**, 21.8 | 9.7, **8.8**, 7.9 |
+| a page | 44.9, **13.7**, 36.3 | 19.2, **4.1**, 12.2 |
+| the wheel | 26.8, **8.4**, 23.2 | 4.3, **3.2**, 9.5 |
+| the size of the window | 22.1, **6.8** | 3.4, **3.5** |
+| a step of the zoom | 51.0, **51.7** | 38.7, **38.9** |
 
-On Windows all programs ran with normal priority. The Mac was measured with the trial, whose drawing is the same. VS Code was not measured for the last two rows.
+On Windows all programs ran with normal priority. VS Code was not measured for the last two rows.
 
 **On the screen a letter on Windows is as early as in VS Code or a little earlier.** A program of its own sent the key and watched the picture of the screen, in three rounds in turns with 360 letters for each row (180 for the last), with the same file and font in a window of 1500x1000, and all programs with normal priority:
 
@@ -569,8 +569,8 @@ The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the 
 
 **Worse, or without a gain:**
 
-- **The start of a scale, a fade or a turn around the editor.** The engine then needs paragraphs for all lines, which the atlas had made needless. On the Mac the worst picture took 4 ms without the atlas, and 6 with it, 8 for a fade. On Windows the two were equal within the scatter: 44 ms and 34 for a scale, 45 and 45 for a fade, 34 and 38 for a turn, without the atlas and with it, where the worst pictures of nine starts reached from 30 to 56. Paragraphs are made for one millisecond in each picture, so that this lasts about 16 pictures. With 3 ms it was 6, but the worst picture was longer.
-- **The first picture of a `SnapshotWidget`:** 2 to 4 ms more.
+- **The start of a scale, a fade or a turn around the editor.** The engine then needs paragraphs for all lines, which the atlas had made needless. On the Mac the worst picture took 4 ms without the atlas and 6 with it, and 5 and 7 for a fade. On Windows the two were equal within the scatter: 44 ms and 34 for a scale, 45 and 45 for a fade, 34 and 38 for a turn, without the atlas and with it, where the worst pictures of nine starts reached from 30 to 56. Paragraphs are made for one millisecond in each picture, so that this lasts about 16 pictures. With 3 ms it was 6, but the worst picture was longer.
+- **The first picture of a `SnapshotWidget`:** 1 to 4 ms more.
 - **A step of the zoom:** equal.
 - **Vietnamese in Menlo:** equal, as those letters stay paragraphs.
 - **Memory:** on Windows less with colored code, except after the zoom, and more with Vietnamese. Private memory in MB, median of three runs:
@@ -579,13 +579,25 @@ The atlas brings 9.1 ms there and is 2.4 ahead of VS Code in the median. In the 
   |---|---|---|---|---|---|---|
   | Colored code, paragraphs | 368 | 373 | 370 | 351 | 363 | 361 |
   | Colored code, atlas | 357 | 333 | 337 | 354 | 346 | 332 |
-  | Vietnamese, paragraphs | 319 | 318 | 322 | 322 | 317 | 315 |
-  | Vietnamese, atlas | 336 | 336 | 329 | 326 | 350 | 331 |
+  | Vietnamese, paragraphs | 317 | 315 | 319 | 320 | 317 | 314 |
+  | Vietnamese, atlas | 341 | 333 | 331 | 327 | 356 | 336 |
 
-  Single runs of one kind differ by up to 14 MB. After 190 quick steps of the zoom, a case that the table does not have, colored code had 384 with the atlas and 365 without, after as many of the whole application 395 and 368, and after as many changes of the size of the window 361 and 351. What the editor keeps open does not grow with the steps: in the engine of the tests, with up to 1140 steps, at most 6 images were open at each look, also after 4500 had been made in 760 slow steps of the zoom, and pictures and paragraphs did not add up. The memory of that process rose equally with the atlas and without in the quick steps. In the slow ones, for which the atlas is made anew each time, it was about 22 MB higher with it at the end, and after a minute at rest 5. That engine has no graphics driver, so whether the memory of an application on Windows grows with more than 190 steps is not measured: the same steps, 190 and 570, with the atlas and without, and again after a minute at rest. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
-- **From the key to the picture on the Mac** VS Code is still ahead, by 0.8 ms. The work of the frame is not the reason, as it is shorter here.
+  Single runs of one kind differ by up to 14 MB. The rows for Vietnamese were measured again on 2026-12-30.
 
-**With less work the machine needs less:** for a letter on Windows the processor worked 10 ms and not 31 for each picture, and for the wheel 10 and not 29.
+  **It is a fixed amount and does not grow.** On Windows, median of three runs in turns, before the change (`main`) and after it, each after so many steps and after a minute at rest:
+
+  | | start | 190 | 380 | 570 | at rest |
+  |---|---|---|---|---|---|
+  | Zoom of the editor | 372, 372 | 353, 353 | 370, 371 | 359, 361 | 363, 366 |
+  | Zoom of the application | 359, 370 | 357, 357 | 354, 361 | 365, 365 | 361, 340 |
+  | Size of the window | 371, 374 | 351, 352 | 363, 334 | 365, 334 | 365, 334 |
+
+  Several Vietnamese editors, one after another, had 320 before and 340 after with 12 of them, 320 and 332 with 24 and with 36, and 313 and 323 at rest. The 356 of the table are a peak after six. The graphics alone took between 5 MB less and 9 more, and do not grow either. On macOS the zoom of the application went up and down between 202 and 213 MB over 1710 steps, and between 194 and 205 without the atlas. After a minute at rest both had 178. At most 15 images were open.
+
+  After many kinds of work in one application, 200 steps of each, the zoom of the application left 387 with the atlas and 369 without it, but 368 and 377 with 600 steps. On macOS Vietnamese takes 188 and not 177 after the first letters, 195 and not 175 with several editors, and 101 and not 87 at the end. Colored code takes the same or less, but up to 9 more after the zoom. The atlas itself had 0.3 to 2.7 MB, and at most 4 are allowed. The rest are the images that are made to look at letters, see [glyph_atlas.md](glyph_atlas.md).
+- **From the key to the picture on the Mac** VS Code is still ahead, by 0.9 ms. The work of the frame is not the reason, as it is shorter here.
+
+**With less work the machine needs less:** for a letter on Windows the processor worked 10 ms and not 31 for each picture, and for the wheel 10 and not 29. On the Mac a letter took 0.7 mJ and not 8.7, the wheel 1.0 and not 12.3, and a page 10 and not 55. A letter gains less time there than work: it needs 9 million instructions and not 51, but the processor then runs slower. The typing itself, the same code in both, took 0.56 ms and not 0.16.
 
 ### Zoom, theme and a letter in long lines
 
