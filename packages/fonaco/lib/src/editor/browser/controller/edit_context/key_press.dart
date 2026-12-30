@@ -306,7 +306,7 @@ KeyMeaning meaningOf(
   }
   // A digit is named so also if the key types a sign. On a Mac, Alt changes what is
   // typed, which is no command.
-  if (id & LogicalKeyboardKey.planeMask == LogicalKeyboardKey.unicodePlane &&
+  if (id <= 0x10ffff &&
       character != null &&
       character.length == 1 &&
       !(operatingSystem == .macintosh && keyboard.isAltPressed)) {

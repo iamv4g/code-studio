@@ -629,6 +629,18 @@ void main() {
       ]);
     });
 
+    testOn('is what a key types only if its name is a character', all, () {
+      // The names behind the last character of Unicode are those of other keys.
+      List<KeyPress> typed(int id) => withCtrl(
+        LogicalKeyboardKey(id),
+        .numpadDivide,
+        character: ';',
+        isWeb: true,
+      );
+      expect(typed(0x10ffff), const [KeyPress(.semicolon, ctrlCmd: true)]);
+      expect(typed(0x110000), isEmpty);
+    });
+
     testOn('is not on the key of a digit in Windows', {.windows}, () {
       expect(withCtrl(.digit7, .digit7, shift: true), const [
         KeyPress(.digit7, ctrlCmd: true, shift: true),
@@ -697,10 +709,17 @@ void main() {
     testOn('is not on the number pad', all, () {
       for (final (key, character) in <(LogicalKeyboardKey, String)>[
         (.numpadDivide, '/'),
+        (.numpadMultiply, '*'),
         (.numpadSubtract, '-'),
+        (.numpadAdd, '+'),
         (.numpadEqual, '='),
       ]) {
-        expect(withCtrl(key, .numpadDivide, character: character), isEmpty);
+        for (final isWeb in [false, true]) {
+          expect(
+            withCtrl(key, .numpadDivide, character: character, isWeb: isWeb),
+            isEmpty,
+          );
+        }
       }
       // As the engine for Linux names it.
       expect(withCtrl(.period, .numpadDecimal, character: '.'), isEmpty);
