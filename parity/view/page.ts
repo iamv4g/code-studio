@@ -945,7 +945,7 @@ interface VerticalDrag {
 	readonly _position: IMouseTargetOutsideEditor;
 	readonly _mouseEvent: { readonly relativePos: { readonly x: number } };
 	_viewHelper: { renderNow(): void };
-	_mouseTargetFactory: { createMouseTarget(...args: unknown[]): unknown };
+	_mouseTargetFactory: { createMouseTarget(renderData: unknown, editorPos: unknown, pos: PageCoordinates, relativePos: unknown, target: HTMLElement | null): unknown };
 }
 const verticalDrag = TopBottomDragScrollingOperation.prototype as unknown as VerticalDrag;
 const executeDrag = verticalDrag._execute;
@@ -956,6 +956,15 @@ verticalDrag._execute = function () {
 	if (!isStraightBelow) {
 		this._viewHelper = Object.create(_viewHelper, { renderNow: { value: () => { } } });
 		this._mouseTargetFactory = { createMouseTarget: () => ({ position: null, element: null }) };
+	} else if (x < this._context.configuration.options.get(EditorOption.layoutInfo).contentLeft) {
+		// Without an element the browser is asked for the nearest place of a cursor, which is in
+		// the decoration of the line also where the mouse is beside it.
+		this._mouseTargetFactory = {
+			createMouseTarget: (renderData, editorPos, pos, relativePos) => {
+				const { clientX, clientY } = pos.toClientCoordinates(window);
+				return _mouseTargetFactory.createMouseTarget(renderData, editorPos, pos, relativePos, document.elementFromPoint(clientX, clientY) as HTMLElement | null);
+			},
+		};
 	}
 	isDragScrolling = true;
 	widgetsBeforeDrag = new Set([...document.querySelectorAll<HTMLElement>('[widgetId]')].filter(isSeen));

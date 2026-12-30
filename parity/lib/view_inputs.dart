@@ -2351,6 +2351,46 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // A drag of columns below the editor, with the mouse left of the text and beside the
+  // decoration of a wrapped line
+  {
+    'text': List.filled(9, '    ${'abc ' * 20}').join('\n'),
+    'width': 400,
+    'height': 205,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'on',
+      'minimap': {'enabled': false},
+    },
+    'looks': {
+      'd-narrow': {'background': '#3a5c8c', 'width': 3},
+    },
+    'steps': [
+      {
+        'decorate': [
+          {
+            'range': [1, 1, 9, 1],
+            'className': 'd-fill',
+            'linesDecorationsClassName': 'd-narrow',
+          },
+        ],
+      },
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 50, 'x': 200, 'y': 50, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 90, 'y': 210, 'button': 1},
+          {'kind': 'frame', 'after': 16, 'x': 90, 'y': 210, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 90, 'y': 210, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
