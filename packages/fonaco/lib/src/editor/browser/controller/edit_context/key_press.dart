@@ -306,7 +306,7 @@ KeyMeaning meaningOf(
   }
   // A digit is named so also if the key types a sign. On a Mac, Alt changes what is
   // typed, which is no command.
-  if (id <= 0x10ffff &&
+  if (id & LogicalKeyboardKey.planeMask == LogicalKeyboardKey.unicodePlane &&
       character != null &&
       character.length == 1 &&
       !(operatingSystem == .macintosh && keyboard.isAltPressed)) {
@@ -315,7 +315,7 @@ KeyMeaning meaningOf(
     if (_kSignsWithShift[unit] case final sign?) return (sign, shift: true);
   }
   // Another character of ASCII, such as the `$` of a French keyboard, is no sign.
-  return atPlace == null || isLetterOrDigit || id > 0x20 && id < 0x7f
+  return atPlace == null || isLetterOrDigit || id < 0x7f
       ? null
       : (atPlace, shift: isShiftPressed);
 }

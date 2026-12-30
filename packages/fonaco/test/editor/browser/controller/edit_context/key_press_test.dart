@@ -623,6 +623,10 @@ void main() {
         final key = LogicalKeyboardKey(character.codeUnitAt(0));
         expect(withCtrl(key, .bracketRight, character: character), isEmpty);
       }
+      // What Unicode has behind them says nothing, so that the place counts.
+      expect(withCtrl(const LogicalKeyboardKey(0x7f), .bracketRight), const [
+        KeyPress(.bracketRight, ctrlCmd: true),
+      ]);
     });
 
     testOn('is not on the key of a digit in Windows', {.windows}, () {
