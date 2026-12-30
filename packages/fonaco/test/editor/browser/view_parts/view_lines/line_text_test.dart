@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/config/font_style.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_line.dart';
 
@@ -2393,8 +2394,260 @@ void main() {
         hasOtherFonts: false,
       );
 
+  group('with an atlas of glyphs', () {
+    setUp(() => GlyphAtlas.fillsAlone = false);
+    tearDown(() => GlyphAtlas.fillsAlone = true);
+
+    /// What [line] looks like on a screen with two pixels for each point.
+    Future<Uint32List> drawWith(
+      GlyphAtlas? atlas,
+      LineText line, {
+      double from = 0,
+      double to = 400,
+      bool isDraft = false,
+    }) async {
+      final recorder = PictureRecorder();
+      final canvas = Canvas(recorder)..scale(2);
+      const place = (offset: Offset.zero, scale: 2.0);
+      final picture = TextPicture(place: place, draftPlace: place)
+        ..isDraft = isDraft;
+      final isUsed = atlas != null && atlas.begin(canvas, picture);
+      line.paint(
+        canvas,
+        Offset(-from, 22),
+        from: from,
+        to: to,
+        atlas: isUsed ? atlas : null,
+      );
+      if (isUsed) {
+        atlas.end();
+      }
+      final result = recorder.endRecording();
+      final image = await result.toImage(2 * (to - from).ceil(), 60);
+      final data = await image.toByteData();
+      image.dispose();
+      result.dispose();
+      return data!.buffer.asUint32List();
+    }
+
+    /// An atlas that has the characters of [texts].
+    Future<GlyphAtlas> atlasWith(List<String> texts) async {
+      final atlas = typesetter.acquireAtlas()!;
+      addTearDown(atlas.release);
+      for (final text in texts) {
+        for (final style in [1, 6, 7]) {
+          final line = typeset(inputOf(text, tokens: [(text.length, style)]));
+          // The first picture of an atlas asks for nothing.
+          for (var i = 0; i < 2; i++) {
+            await drawWith(atlas, line);
+            await atlas.fill();
+          }
+        }
+      }
+      expect(atlas.isTrusted, isTrue);
+      return atlas;
+    }
+
+    void expectSame(Uint32List pixels, Uint32List others, String reason) {
+      final (a, b) = (pixels.buffer.asUint8List(), others.buffer.asUint8List());
+      var most = 0;
+      for (var i = 0; i < a.length; i++) {
+        most = math.max(most, (a[i] - b[i]).abs());
+      }
+      expect(most, lessThanOrEqualTo(1), reason: reason);
+      expect(others.any((color) => color != 0), isTrue, reason: reason);
+    }
+
+    test('lays out only what is not plain text', () async {
+      final atlas = await atlasWith(['ab cd']);
+      for (final (name, input, isPlain) in [
+        ('plain', inputOf('ab cd'), true),
+        ('bold', inputOf('ab cd', tokens: [(5, 6)]), true),
+        ('italic', inputOf('ab cd', tokens: [(2, 1), (5, 7)]), true),
+        ('underlined', inputOf('ab cd', tokens: [(2, 1), (5, 5)]), false),
+        ('struck through', inputOf('ab cd', tokens: [(5, 8)]), false),
+        ('with a background', inputOf('ab cd', tokens: [(5, 9)]), false),
+        ('full-width', inputOf('ab\u4E2D'), false),
+        ('with a mark', inputOf('ab\u0301'), false),
+        ('from right to left', inputOf('ab', direction: .rtl), false),
+        ('not monospace', inputOf('ab', isMonospace: false), false),
+        (
+          'white space that is shown',
+          inputOf('ab cd', whitespace: .all),
+          false,
+        ),
+        (
+          'with room of its own',
+          inputOf('ab', decorations: [const .new(3, 3, 'after', .after)]),
+          false,
+        ),
+      ]) {
+        final line = typeset(input);
+        final pixels = await drawWith(atlas, line);
+        expect(line.laidOut, isPlain ? isEmpty : [0], reason: name);
+        expectSame(pixels, await drawWith(null, typeset(input)), name);
+      }
+    });
+
+    test('lets go of the paragraph when it is no longer needed', () async {
+      final atlas = await atlasWith(['ab']);
+      final line = typeset(inputOf('ab'));
+      final expected = await drawWith(null, line);
+      await drawWith(null, line);
+      expect(
+        [line.laidOut, line.recorded],
+        [
+          [0],
+          [0],
+        ],
+      );
+
+      // A draft takes what is ready, and keeps it.
+      expect(await drawWith(atlas, line, isDraft: true), expected);
+      expect(
+        [line.laidOut, line.recorded],
+        [
+          [0],
+          [0],
+        ],
+      );
+      expectSame(await drawWith(atlas, line), expected, 'no draft');
+      expect([line.laidOut, line.recorded], [isEmpty, isEmpty]);
+      await drawWith(atlas, line, isDraft: true);
+      expect(line.laidOut, isEmpty);
+    });
+
+    test('keeps a paragraph that is asked for places', () async {
+      final atlas = await atlasWith(['é a']);
+      final line = typeset(inputOf('é a'));
+      await drawWith(atlas, line);
+      expect(line.laidOut, isEmpty);
+      expect(line.getLeft(2), isPositive);
+      expect(line.laidOut, [0]);
+      await drawWith(atlas, line);
+      expect(line.laidOut, [0]);
+      expect(line.recorded, isEmpty);
+    });
+
+    test('keeps what it knows when its width is asked for', () async {
+      final text = 'ế ộ ữ đ ' * 80;
+      final atlas = await atlasWith(['ế ộ ữ đ ế']);
+      final line = typeset(inputOf(text));
+      expect(line.width, isPositive);
+      await drawWith(atlas, line, to: 4000);
+      expect(line.laidOut, isEmpty);
+      final before = line.withGrid;
+      expect(before.length, greaterThan(1));
+      expect(line.width, isPositive);
+      expect(line.withGrid, before);
+    });
+
+    test('lets go of what it knows of pieces far away', () async {
+      final atlas = await atlasWith(['x']);
+      final line = typeset(inputOf('x' * 4000));
+      for (var from = 0.0; from < 47000; from += 2000) {
+        await drawWith(atlas, line, from: from, to: from + 100);
+        line.release(from: from, to: from + 100);
+      }
+      expect(line.withGrid.length, inInclusiveRange(1, 3));
+    });
+
+    test('draws only the pieces in view, in their places', () async {
+      final atlas = await atlasWith(['x x']);
+      final text = '${'x' * 199} ' * 10;
+      final line = typeset(inputOf(text));
+      for (final (from, to) in [(0.0, 100.0), (4750.0, 4850.0)]) {
+        final before = GlyphAtlas.pieceCount;
+        final pixels = await drawWith(atlas, line, from: from, to: to);
+        expect(GlyphAtlas.pieceCount - before, from == 0 ? 1 : 2);
+        expectSame(
+          pixels,
+          await drawWith(null, typeset(inputOf(text)), from: from, to: to),
+          '$from',
+        );
+      }
+    });
+
+    test('draws the button of a line that is too long above it', () async {
+      final atlas = await atlasWith(['x']);
+      final input = inputOf('x' * 30, limit: 5);
+      expectSame(
+        await drawWith(atlas, typeset(input)),
+        await drawWith(null, typeset(input)),
+        'button',
+      );
+    });
+
+    test('makes paragraphs ahead as long as there is time', () {
+      LineText line = typeset(inputOf('x' * 2000));
+      bool prepare(double from, double to, {int count = 9}) => line
+          .prepareParagraphs(from: from, to: to, mayGoOn: () => count-- > 0);
+
+      for (final (from, to, expected) in [
+        (0.0, 100.0, [0]),
+        (0.0, 4800.0, [0]),
+        (0.0, 4801.0, [0, 1]),
+        (4799.0, 5000.0, [0, 1]),
+        (4800.0, 5000.0, [1]),
+        (23000.0, 23900.0, [4]),
+      ]) {
+        line = typeset(inputOf('x' * 2000));
+        expect(prepare(from, to), isTrue);
+        expect([line.laidOut, line.recorded], [expected, expected]);
+      }
+
+      line = typeset(inputOf('x' * 2000));
+      expect(prepare(0, 24000, count: 0), isFalse);
+      expect(line.recorded, isEmpty);
+      expect(prepare(0, 24000, count: 2), isFalse);
+      expect(line.recorded, [0, 1]);
+      // What is there needs no time.
+      expect(prepare(0, 24000, count: 3), isTrue);
+      expect(line.recorded, [0, 1, 2, 3, 4]);
+      expect(prepare(0, 24000, count: 0), isTrue);
+    });
+
+    test('has none for a font of which only the engine knows the look', () {
+      GlyphAtlas? acquire(FontInfo font) {
+        final atlas = typesetterOf(font).acquireAtlas();
+        if (atlas != null) {
+          addTearDown(atlas.release);
+        }
+        return atlas;
+      }
+
+      FontInfo read(EditorOptions options) {
+        final fonts = FontMeasurements(readCharWidths);
+        addTearDown(fonts.dispose);
+        return fonts.readFontInfo(
+          BareFontInfo.fromOptions(options.validate(), pixelRatio: 2),
+        );
+      }
+
+      expect(acquire(font), isNotNull);
+      expect(acquire(font), same(acquire(font)));
+      expect(acquire(fontOf(20, letterSpacing: 1)), isNull);
+      expect(
+        acquire(
+          read(
+            EditorOptions(
+              fontFamily: kTestFontFamily,
+              fontSize: 20,
+              fontLigatures: .on,
+            ),
+          ),
+        ),
+        isNull,
+      );
+      GlyphAtlas.isEnabled = false;
+      addTearDown(() => GlyphAtlas.isEnabled = true);
+      expect(acquire(font), isNull);
+    });
+  });
+
   group('ViewLine', () {
     setUp(() => line = ViewLine());
+
     tearDown(() => line.dispose());
 
     test('has no width as long as it has no text', () {

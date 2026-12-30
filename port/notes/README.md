@@ -16,3 +16,4 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [platform.md](platform.md): `src/vs/platform` and `nls.ts`.
 - [speed.md](speed.md): measurements against upstream, and what the platforms make slow.
 - [view.md](view.md): what `fonaco` takes from `src/vs/editor/browser`, and in which order.
+- [glyph_atlas.md](glyph_atlas.md): the images that plain text is drawn from, what they repeat of the engine, and how the picture is compared.

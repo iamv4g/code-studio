@@ -6,6 +6,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../../view/rendering_context.dart';
+import 'glyph_atlas.dart';
 import 'line_text.dart';
 import 'token_styles.dart';
 import 'view_line.dart';
@@ -26,6 +27,23 @@ class ViewLines(
   late _LineOptions _options = _LineOptions(_context);
   LineTypesetter? _typesetter;
   FontWidths _fontWidths = FontWidths();
+
+  /// What plain text can be drawn from, for as long as the font stays.
+  GlyphAtlas? _atlas;
+  bool _hasAskedForAtlas = false;
+  GlyphAtlas? get _currentAtlas {
+    if (!_hasAskedForAtlas) {
+      _hasAskedForAtlas = true;
+      _atlas = typesetter.acquireAtlas();
+    }
+    return _atlas;
+  }
+
+  void _releaseAtlas() {
+    _atlas?.release();
+    _atlas = null;
+    _hasAskedForAtlas = false;
+  }
 
   /// The lines of the last [prepare], and where they are.
   ViewportData? _viewport;
@@ -56,6 +74,9 @@ class ViewLines(
   void dispose() {
     _context.removeEventHandler(this);
     _lines.clear();
+    _releaseAtlas();
+    // Nobody would let go of one from now on.
+    _hasAskedForAtlas = true;
     super.dispose();
   }
 
@@ -80,6 +101,7 @@ class ViewLines(
         if (event.hasChanged(.fontInfo)) {
           _typesetter = null;
           _fontWidths = FontWidths();
+          _releaseAtlas();
         }
         _options = _LineOptions(_context);
         _invalidateAll();
@@ -151,6 +173,7 @@ class ViewLines(
   void onFontsChanged() {
     _typesetter = null;
     _fontWidths = FontWidths();
+    _releaseAtlas();
     _forgetWidth();
     _invalidateAll();
     forceShouldRender();
@@ -238,7 +261,7 @@ class ViewLines(
   }
 
   /// Draws the lines of the last [prepare] into the box that shows the text.
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size size, TextPicture picture) {
     final viewport = _viewport;
     final typesetter = _typesetter;
     if (viewport == null || typesetter == null) {
@@ -252,6 +275,7 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
+    final atlas = _beginWithAtlas(canvas, picture);
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];
@@ -260,16 +284,28 @@ class ViewLines(
       }
       final left = line.leftIn(boxWidth) - scrollLeft;
       final height = _layout.getLineHeightForLineNumber(lineNumber);
+      final baseline =
+          (top + offset).toDouble() + typesetter.baselineIn(height.toDouble());
       line.paint(
         canvas,
-        Offset(
-          left,
-          (top + offset).toDouble() + typesetter.baselineIn(height.toDouble()),
-        ),
+        Offset(left, atlas?.settle(baseline) ?? baseline),
         from: -left,
         to: size.width - left,
+        atlas: atlas,
       );
     }
+    atlas?.end();
+  }
+
+  /// Returns what plain text comes from in [picture], or null if all of it has to be
+  /// paragraphs.
+  GlyphAtlas? _beginWithAtlas(Canvas canvas, TextPicture picture) {
+    final atlas = _currentAtlas;
+    if (atlas == null) {
+      return null;
+    }
+    picture.atlasScale = atlas.scale;
+    return atlas.begin(canvas, picture) ? atlas : null;
   }
 
   /// What draws the characters. Another one after a change of how they look.
