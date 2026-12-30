@@ -1749,6 +1749,45 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A widget that may leave the editor, in one that is narrower than its margin, with the
+  // text scrolled to the side. The mouse is where the widget must not be.
+  {
+    'text': 'x' * 40,
+    'width': 140,
+    'height': 200,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 0,
+      'lineNumbersMinChars': 8,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'widgets': {
+          'content': [
+            {
+              'at': [1, 12],
+              'preference': [2],
+              'width': 60,
+              'height': 40,
+              'overflows': true,
+              'focusesText': false,
+            },
+          ],
+          'overlay': <Object?>[],
+          'margin': <Object?>[],
+        },
+      },
+      {'scrollLeft': 200},
+    ],
+    'points': [
+      [72, 45],
+    ],
+    'places': <Object?>[],
+  },
   // A press and a finger at both sides of a widget whose edges are on macOS 3/64 behind a
   // whole pixel, 5/64 before one, and 35/64 behind one. The first two show it when the
   // widget is found a tenth of a pixel beside its place. With a spacing in whole thousandths
