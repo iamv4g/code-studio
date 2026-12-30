@@ -272,7 +272,9 @@ class _RenderContentWidgetsInWindow(super._view, super._element)
 
   @override
   WidgetPlace _place(ContentWidgetInView it, Size size) {
-    final Rect(:left, :top) = toWindow(view.contentArea);
+    // Not of the whole area: where the margin and the minimap leave less than no room for
+    // the text, it ends before it begins, and what comes back has its edges in order.
+    final Rect(:left, :top) = toWindow(view.contentArea.topLeft & .zero);
     return super._place(it.inWindow(left: left, top: top, scale: scale), size);
   }
 

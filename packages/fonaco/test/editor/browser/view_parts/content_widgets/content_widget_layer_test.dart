@@ -1034,6 +1034,30 @@ void main() {
       expect(tester.getRect(at('a')).right, 200);
     });
 
+    testWidgets('is at its place in an editor without room for the text', (
+      tester,
+    ) async {
+      final shown = ShownEditor(
+        tester,
+        hasWindow: true,
+        contentWidgetBuilder: probe,
+        options: EditorOptions(lineNumbersMinChars: 40),
+      );
+      // The margin is wider than the editor.
+      expect(shown.editor.view.contentArea.width, lessThan(0));
+      shown
+        ..add(overflowing(3, column: 12))
+        ..scrollTo(left: 300);
+      for (final scale in const [1.0, 1.5]) {
+        await shown.show(scale: scale, at: const Offset(20, 0));
+        await tester.pump();
+        expect(
+          tester.getTopLeft(at('a')),
+          Offset(20 + (shown.contentLeft + 11 * 12 - 300) * scale, 72 * scale),
+        );
+      }
+    });
+
     testWidgets('is in front of the ruler and the scrollbar', (tester) async {
       final shown = editorIn(tester);
       sizes['a'] = const Size(400, 40);

@@ -4,6 +4,8 @@ library;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/cursor_common.dart'
+    show PartialViewCursorState, SingleCursorState;
 import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/selections/selections.dart';
@@ -231,6 +233,34 @@ void main() {
       // Also where they touch
       select(const [Selection(1, 3, 2, 3)]);
       expect(cornersOf(await draw(), line(1, 24, 120)), '....');
+    });
+
+    test('is nothing in a row at whose end it begins', () async {
+      create(
+        'abcdefghijklmnop\nabc',
+        options: EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 8),
+      );
+      // As a drag from the last line up to the right of the first row leaves it.
+      editor.viewModel.setCursorStates('test', .explicit, [
+        PartialViewCursorState(
+          SingleCursorState(
+            const Range(3, 3, 3, 3),
+            .simple,
+            0,
+            const Position(1, 9),
+            0,
+          ),
+        ),
+      ]);
+      expect(editor.viewSelections, const [Selection(3, 3, 1, 9)]);
+      final picture = await draw();
+      // The next row reaches further, but no angle is filled towards it.
+      expect(rowOf(picture, 24 + 12), [(0, 108)]);
+      expect(
+        picture.inkIn(.fromLTWH(0, 0, picture.width.toDouble(), 24)),
+        isNull,
+      );
+      expect(cornersOf(picture, line(2, 0, 108)), '..#.');
     });
 
     group('beside a text from right to left', () {

@@ -1749,6 +1749,45 @@ final List<Map<String, Object?>> knownViewInputs = [
       ],
       'places': <Object?>[],
     },
+  // A widget that may leave the editor, in one that is narrower than its margin, with the
+  // text scrolled to the side. The mouse is where the widget must not be.
+  {
+    'text': 'x' * 40,
+    'width': 140,
+    'height': 200,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 0,
+      'lineNumbersMinChars': 8,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'widgets': {
+          'content': [
+            {
+              'at': [1, 12],
+              'preference': [2],
+              'width': 60,
+              'height': 40,
+              'overflows': true,
+              'focusesText': false,
+            },
+          ],
+          'overlay': <Object?>[],
+          'margin': <Object?>[],
+        },
+      },
+      {'scrollLeft': 200},
+    ],
+    'points': [
+      [72, 45],
+    ],
+    'places': <Object?>[],
+  },
   // A press and a finger at both sides of a widget whose edges are on macOS 3/64 behind a
   // whole pixel, 5/64 before one, and 35/64 behind one. The first two show it when the
   // widget is found a tenth of a pixel beside its place. With a spacing in whole thousandths
@@ -1908,6 +1947,125 @@ final List<Map<String, Object?>> knownViewInputs = [
         'select': [
           [2, 2, 2, 3],
           [2, 3, 3, 8],
+        ],
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // A selection that begins and ends between a letter and its accent.
+  for (final theme in const ['hc-black', 'hc-light'])
+    {
+      'text': 'ae\u0301b\nae\u0301b',
+      'width': 200,
+      'height': 60,
+      'theme': theme,
+      'colors': {'editor.selectionBackground': '#0000ff'},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 10,
+        'lineHeight': 15,
+        'lineNumbers': 'off',
+      },
+      'steps': [
+        {'focus': true},
+        {
+          'select': [
+            [1, 3, 2, 3],
+          ],
+        },
+      ],
+      'points': [
+        for (final y in const [7, 22])
+          for (var x = 40; x <= 60; x += 2) [x, y],
+      ],
+      'places': <Object?>[],
+    },
+  // The scrollbar of the other editor goes and comes back with lower lines, as the
+  // only long line is just above the view. Then the first editor changes the text in
+  // two edits. The letter has to come first: with the new line alone, both sides jump
+  // to the scroll position from before, whether they know the line at the top or not.
+  {
+    'text': [
+      for (var line = 1; line <= 40; line++) line == 36 ? 'x' * 80 : 'ab',
+    ].join('\n'),
+    'width': 400,
+    'height': 114,
+    'theme': 'vs',
+    'colors': <String, Object?>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 32,
+      'lineNumbers': 'on',
+    },
+    'other': {
+      'width': 635,
+      'height': 114,
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 25,
+        'lineHeight': 32,
+        'wordWrap': 'off',
+        'scrollBeyondLastLine': false,
+      },
+    },
+    'steps': [
+      {
+        'other': {'scrollTop': 1100},
+      },
+      {
+        'other': {'scrollTop': 1178},
+      },
+      {
+        'other': {
+          'options': {'lineHeight': 27},
+        },
+      },
+      {
+        'type': {'into': 'first', 'text': 'z\n'},
+      },
+    ],
+    'points': <Object?>[],
+    'places': <Object?>[],
+  },
+  // A drag goes up to the end of a wrapped row, where another selection ends.
+  {
+    'text': 'abcdefghijklmnop\nabcdefgh',
+    'width': 300,
+    'height': 100,
+    'theme': 'vs',
+    'colors': {'editor.selectionBackground': '#0000ff'},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 10,
+      'lineHeight': 20,
+      'lineNumbers': 'off',
+      'wordWrap': 'wordWrapColumn',
+      'wordWrapColumn': 8,
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'select': [
+          [1, 5, 1, 9],
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, x, y) in const [
+            ('down', 1000, 60, 50),
+            ('move', 0, 200, 10),
+            ('up', 20, 200, 10),
+          ])
+            {
+              'kind': kind,
+              'after': after,
+              'x': x,
+              'y': y,
+              'button': 0,
+              'altKey': true,
+            },
         ],
       },
     ],
