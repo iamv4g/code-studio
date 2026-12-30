@@ -472,6 +472,10 @@ cursors._onCursorPositionChanged = function (...args) {
 	this._updateBlinking();
 };
 
+// A cursor blinks by the clock of the machine, and a slow one would read it while it is
+// hidden. In the page no cursor blinks.
+(ViewCursors as unknown as { BLINK_INTERVAL: number }).BLINK_INTERVAL = 2 ** 30;
+
 // VS Code takes the selected parts of a line in the order in which the cursors came,
 // and leaves out the signs in front of the first of them. With the minimap that is
 // not seen, as it puts the same list in order. The port has all signs, see
