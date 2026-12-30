@@ -31,45 +31,50 @@ final _kWord = CharSet([
 /// The space and the tab.
 final kBlankMask = NextMask.of(CharSet([(0x09, 0x09), (0x20, 0x20)]));
 
+/// What a [Scanner] and a machine have to know of an expression. An [Expression] asks
+/// for each only once.
+abstract interface class IExpressionFacts {
+  /// With what a match can begin.
+  NextMask get first;
+
+  /// What can stand behind the word that a match begins in, if it does.
+  NextMask get behindWord;
+
+  /// What can stand behind the blanks that a match begins with, if it does.
+  NextMask get behindBlanks;
+
+  /// Sets of characters. A text without any one of a set has no match.
+  List<NextMask> get needed;
+
+  /// Whether where a match is behind the start of the search can depend on where
+  /// that start is.
+  bool get looksBackAtStart;
+
+  /// Whether a match can begin at a [place], which is where the search begins if
+  /// [isStart]. It may say so wrongly.
+  bool canMatchAt(Place place, {required bool isStart});
+
+  Program makeProgram();
+}
+
 /// An expression of a grammar, and what a scanner has to know to try it only
 /// where it can match.
 ///
 /// Its program is made when it is tried for the first time. Most expressions of
 /// a grammar never are, and it takes more time than all the rest.
-class Expression._(final String source, final RegexTree _tree) {
+class Expression.of(final IExpressionFacts _facts) {
   /// Throws a [FormatException] if [source] is not valid.
-  factory(String source) => Expression._(source, readOniguruma(source));
+  new(String source) : this.of(_ReadFacts(readOniguruma(source)));
 
-  late final Program program = compile(_tree);
+  late final Program program = _facts.makeProgram();
+  late final NextMask first = _facts.first;
+  late final NextMask behindWord = _facts.behindWord;
+  late final NextMask behindBlanks = _facts.behindBlanks;
+  late final List<NextMask> needed = _facts.needed;
+  late final bool looksBackAtStart = _facts.looksBackAtStart;
 
-  /// With what a match can begin.
-  late final NextMask first = _behind(null);
-
-  /// What can stand behind the word that a match begins in, if it does.
-  late final NextMask behindWord = _behind(kWordMask);
-
-  /// What can stand behind the blanks that a match begins with, if it does.
-  late final NextMask behindBlanks = _behind(kBlankMask);
-
-  late final bool _hasLimits = hasLimits(_tree.root);
-
-  NextMask _behind(NextMask? skipped) => NextFinder(
-    hasLimits: _hasLimits,
-    skipped: skipped,
-  ).before(_tree.root, NextMask.all());
-
-  /// Whether where a match is behind the start of the search can depend on where
-  /// that start is.
-  late final bool looksBackAtStart = _looksBackAtStart(_tree.root, false);
-
-  /// Whether a match can begin at a [place], which is where the search begins if
-  /// [isStart]. It may say so wrongly.
   bool canMatchAt(Place place, {required bool isStart}) =>
-      (isStart || !_tree.isTriedOncePerLine || place == .lineStart) &&
-      _canBegin(_tree.root, place, isStart, {});
-
-  /// Sets of characters. A text without any one of a set has no match.
-  late final List<NextMask> _needed = _rarest(_neededBy(_tree.root));
+      _facts.canMatchAt(place, isStart: isStart);
 
   int _line = -1;
   bool _isPossible = true;
@@ -79,8 +84,41 @@ class Expression._(final String source, final RegexTree _tree) {
   bool isPossibleIn(int line, NextMask present) {
     if (line == _line) return _isPossible;
     _line = line;
-    return _isPossible = _needed.every(present.meets);
+    return _isPossible = needed.every(present.meets);
   }
+}
+
+/// Finds all out from the [_tree] of an expression.
+class _ReadFacts(final RegexTree _tree) implements IExpressionFacts {
+  late final bool _hasLimits = hasLimits(_tree.root);
+
+  @override
+  Program makeProgram() => compile(_tree);
+
+  @override
+  NextMask get first => _behind(null);
+
+  @override
+  NextMask get behindWord => _behind(kWordMask);
+
+  @override
+  NextMask get behindBlanks => _behind(kBlankMask);
+
+  NextMask _behind(NextMask? skipped) => NextFinder(
+    hasLimits: _hasLimits,
+    skipped: skipped,
+  ).before(_tree.root, NextMask.all());
+
+  @override
+  List<NextMask> get needed => _rarest(_neededBy(_tree.root));
+
+  @override
+  bool get looksBackAtStart => _looksBackAtStart(_tree.root, false);
+
+  @override
+  bool canMatchAt(Place place, {required bool isStart}) =>
+      (isStart || !_tree.isTriedOncePerLine || place == .lineStart) &&
+      _canBegin(_tree.root, place, isStart, {});
 }
 
 /// What is [known] of groups is not worked out again. A group within itself can

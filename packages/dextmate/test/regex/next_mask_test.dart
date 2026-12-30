@@ -28,6 +28,17 @@ Node _nodeOf(String pattern) => switch (readOniguruma(pattern).root) {
 };
 
 void main() {
+  test('a mask is the same out of its bytes', () {
+    for (final mask in [
+      NextMask.none(),
+      NextMask.all(),
+      NextMask.of(CharSet.range(0x61, 0x7a))..add(.end),
+      NextMask.of(CharSet.single(0))..add(.other),
+    ]) {
+      expect(NextMask.ofBytes(mask.toBytes()).key, mask.key);
+    }
+  });
+
   test('masks of sets', () {
     for (final set in [
       CharSet([(0, 31), (64, 64)]),
