@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../../base/common/strings.dart' as strings;
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/position.dart';
@@ -26,8 +28,8 @@ class MoveLinesCommand(
   /// Whether the selection ends at the start of the line below those that move.
   bool _movesEndPositionDown = false;
 
-  /// Whether the selection ended in an indentation that is gone.
-  bool _shrinksEnd = false;
+  /// The move, if it is not that of an empty line.
+  _Move? _move;
 
   @override
   bool get insertsAutoWhitespace => false;
@@ -61,7 +63,7 @@ class MoveLinesCommand(
         _languageConfigurationService,
       );
       _isMovingDown ? move.down() : move.up();
-      _shrinksEnd = move.shrinksEnd;
+      _move = move;
     }
     _selectionId = builder.trackSelection(selection);
   }
@@ -100,8 +102,12 @@ class MoveLinesCommand(
     if (_movesEndPositionDown) {
       return result.setEndPosition(result.endLineNumber + 1, 1);
     }
-    if (_shrinksEnd && result.startLineNumber < result.endLineNumber) {
-      return result.setEndPosition(result.endLineNumber, 2);
+    if (_move case final move?
+        when move.shrinksEnd && result.startLineNumber < result.endLineNumber) {
+      return result.setEndPosition(
+        result.endLineNumber,
+        math.max(result.endColumn, 2),
+      );
     }
     return result;
   }
@@ -124,7 +130,8 @@ class _Move(
   );
   late final _indents = AutoIndent(_autoIndent, _languageConfigurationService);
 
-  /// See [MoveLinesCommand._shrinksEnd].
+  /// Whether the last line loses its indentation. A selection that ended in it
+  /// takes the first character then.
   bool shrinksEnd = false;
 
   /// Takes the line below away and inserts it above.
@@ -162,11 +169,11 @@ class _Move(
             _LinesAfterMove(
               _model,
               // The tokens are those of the line with its old indentation.
-              (line) => line == start
+              (line) => line < start || line > movingLine
+                  ? line
+                  : line == start
                   ? movingLine
-                  : line > start && line <= movingLine
-                  ? line - 1
-                  : line,
+                  : line - 1,
               firstLine: start,
               firstText: insertedText,
             ),
@@ -256,11 +263,12 @@ class _Move(
   /// As [_getOffsetAfterEnter], for the nearest line up to [above] that is not
   /// blank: blank lines just inherit the indentation.
   int? _getOffsetBelow(int above, int line) {
-    while (above >= 1 &&
-        strings.lastNonWhitespaceIndex(_model.getLineContent(above)) < 0) {
-      above--;
+    for (var other = above; other >= 1; other--) {
+      if (strings.lastNonWhitespaceIndex(_model.getLineContent(other)) >= 0) {
+        return _getOffsetAfterEnter(other, line);
+      }
     }
-    return above < 1 ? null : _getOffsetAfterEnter(above, line);
+    return null;
   }
 
   /// How much the line [line] has to move if it were typed after an Enter at the end
@@ -316,14 +324,7 @@ class _Move(
         Range(line, 1, line, indentation.length + 1),
         newIndentation,
       );
-      if (line == end &&
-          _selection.endColumn <= indentation.length + 1 &&
-          newIndentation.isEmpty) {
-        // as users select part of the original indent white spaces
-        // when we adjust the indentation of endLine, we should adjust the cursor
-        // position as well.
-        shrinksEnd = true;
-      }
+      if (line == end) shrinksEnd = newIndentation.isEmpty;
     }
   }
 

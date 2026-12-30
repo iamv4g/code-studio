@@ -14,8 +14,8 @@ String generateIndent(
   int tabSize, {
   required bool insertSpaces,
 }) {
-  if (spaceCount <= 0) return '';
+  // Nothing times a negative number is still nothing.
   return insertSpaces
       ? ' ' * spaceCount
-      : '\t' * (spaceCount ~/ tabSize) + ' ' * (spaceCount % tabSize);
+      : '\t' * (spaceCount ~/ tabSize) + ' ' * spaceCount.remainder(tabSize);
 }

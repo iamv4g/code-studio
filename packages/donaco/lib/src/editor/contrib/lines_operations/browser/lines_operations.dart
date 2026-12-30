@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/key_binding.dart';
 import '../../../common/commands/replace_command.dart';
@@ -60,12 +62,8 @@ List<ICommand> _copyLines(
         selections[current].startLineNumber) {
       continue;
     }
-    if (previous < current) {
-      ignored.add(current);
-    } else {
-      ignored.add(previous);
-      previous = current;
-    }
+    ignored.add(math.max(previous, current));
+    previous = math.min(previous, current);
   }
   return [
     for (final i in order)

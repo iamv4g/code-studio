@@ -15,8 +15,8 @@ class CopyLinesCommand(
   final bool _isNoop = false,
 }) implements ICommand {
   String? _selectionId;
-  int _startLineNumberDelta = 0;
-  int _endLineNumberDelta = 0;
+  late int _startLineNumberDelta;
+  late int _endLineNumberDelta;
 
   @override
   bool get insertsAutoWhitespace => false;
@@ -65,7 +65,6 @@ class CopyLinesCommand(
     ICursorStateComputerData helper,
   ) {
     final result = helper.getTrackedSelection(_selectionId!);
-    if (_startLineNumberDelta == 0 && _endLineNumberDelta == 0) return result;
     return .withDirection(
       result.startLineNumber + _startLineNumberDelta,
       _startLineNumberDelta == 0 ? result.startColumn : 1,
