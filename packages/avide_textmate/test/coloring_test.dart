@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:avide_textmate/avide_textmate.dart';
 import 'package:donaco/donaco.dart';
@@ -21,6 +22,8 @@ void main() {
   TextMateColoring createColoring({
     Map<String, String?> grammars = kGrammars,
     Future<String?> Function(String scopeName)? readGrammar,
+    Future<Uint8List?> Function(String scopeName)? readPackedGrammar,
+    void Function(String scopeName, Object error)? onUnusablePack,
     Map<String, List<String>> injections = const {},
     TextMateTheme? theme,
     int maxLineLength = 20000,
@@ -31,6 +34,8 @@ void main() {
         read.add(scopeName);
         return await (readGrammar?.call(scopeName) ?? grammars[scopeName]);
       },
+      readPackedGrammar: readPackedGrammar,
+      onUnusablePack: onUnusablePack,
       injectionsOf: (scopeName) => injections[scopeName] ?? const [],
       theme: theme ?? dark,
       onError: (error, _) => errors.add(error),
@@ -80,6 +85,40 @@ void main() {
     await settle();
     expect(model.colorsOf(1), '1 #ff00ff');
     expect(read, hasLength(2));
+  });
+
+  test('takes a grammar as a pack, and the text without one', () async {
+    final unusable = <String>[];
+    createColoring(
+      readPackedGrammar: (scopeName) async {
+        final pack = packGrammar(kGrammars[scopeName]!);
+        return scopeName == 'source.toy' ? pack : pack.sublist(1);
+      },
+      onUnusablePack: (scopeName, error) => unusable.add('$scopeName $error'),
+    ).add(kToyLanguage);
+    final model = open('if x<calc>1</calc>');
+    await settle();
+    expect(
+      model.colorsOf(1),
+      'if #0000ff bold,  x<calc> #111111, 1 #ff00ff, </calc> #111111',
+    );
+    expect(read, ['source.calc']);
+    expect(unusable, ['source.calc FormatException: The pack is not whole']);
+    expect(errors, isEmpty);
+  });
+
+  test('says nothing of a pack after the end', () async {
+    final pack = Completer<Uint8List?>();
+    final coloring = createColoring(
+      readPackedGrammar: (_) => pack.future,
+      onUnusablePack: (scopeName, _) => fail(scopeName),
+    )..add(kToyLanguage);
+    open('if');
+    await settle();
+    coloring.dispose();
+    pack.complete(Uint8List(1));
+    await settle();
+    expect(errors, isEmpty);
   });
 
   test('an edit in the middle changes the lines behind it', () async {

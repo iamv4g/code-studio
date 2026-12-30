@@ -6,7 +6,8 @@ class RuleName(
   /// As it stands in the grammar.
   final String? source,
 ) {
-  late final bool _hasCaptures = source?.contains(_capture) ?? false;
+  late final bool _hasCaptures =
+      source != null && source!.contains(r'$') && source!.contains(_capture);
 
   static final _capture = RegExp(r'\$(\d+)|\$\{(\d+):/(downcase|upcase)\}');
 

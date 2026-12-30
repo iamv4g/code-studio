@@ -1,4 +1,5 @@
 test	dart	reason
+packages/dextmate/test/bin/dextmate_test.dart	packages/dextmate/bin/dextmate.dart	Runs the command that packs a grammar, which upstream does not have.
 packages/dextmate/test/regex/oniguruma_test.dart	packages/dextmate/lib/src/regex/machine.dart	Runs the tests of Oniguruma, which are written in C.
 packages/dextmate/test/regex/program_listing_test.dart	packages/dextmate/lib/src/regex/compiler.dart	Reads the programs that the compiler makes, whose length no match shows.
 packages/dextmate/test/tests/json_test.dart	packages/dextmate/lib/src/registry.dart	Tests the reader of JSON, which upstream wrote itself and which is that of Dart here.

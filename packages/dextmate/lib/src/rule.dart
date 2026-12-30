@@ -24,9 +24,15 @@ class ExpressionCache() {
   /// Null if [source] is not valid. VS Code is silent about that, too, but then
   /// finds none of the expressions that it looks for together with this one.
   Expression? of(String source) =>
-      _expressions.putIfAbsent(source, () => _read(source));
+      _expressions.putIfAbsent(source, () => read(source));
 
-  static Expression? _read(String source) {
+  /// Takes what [make] gives as the expression of [source], if that is not known. It
+  /// has to be the same as [of] would make.
+  void offer(String source, Expression? Function() make) =>
+      _expressions.putIfAbsent(source, make);
+
+  /// What [of] gives for a [source] that is not known.
+  static Expression? read(String source) {
     try {
       return Expression(source);
     } on FormatException {
@@ -40,7 +46,7 @@ extension type const RegExpSource._(String text) {
   /// In a grammar `\z` is not the end of a line, because each line ends with a
   /// line break. It only matches where a capture is colored by itself.
   new(String source)
-    : text = source.contains(r'\z')
+    : text = _hasEscape(source, (unit) => unit == 0x7a)
           ? source.replaceAllMapped(
               _escaped,
               (match) => match[0] == r'\z' ? r'$(?!\n)(?<!\n)' : match[0]!,
@@ -51,7 +57,19 @@ extension type const RegExpSource._(String text) {
   static final _backReference = RegExp(r'\\(\d+)');
 
   /// Whether the end of a block has something of its start in it.
-  bool get hasBackReferences => text.contains(_backReference);
+  bool get hasBackReferences =>
+      _hasEscape(text, (unit) => unit >= 0x30 && unit <= 0x39);
+
+  /// Whether a character that [isWanted] stands behind a `\`. This is asked for each
+  /// expression of a grammar, for which a [RegExp] takes several times as long.
+  static bool _hasEscape(String text, bool Function(int unit) isWanted) {
+    for (var i = text.length - 2; i >= 0; i--) {
+      if (text.codeUnitAt(i) == 0x5c && isWanted(text.codeUnitAt(i + 1))) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// With what the groups of [match], the start of the block, have in [line].
   String resolveBackReferences(String line, ScanMatch match) =>
@@ -172,7 +190,10 @@ class GrammarRules._(
   /// Whether [pattern] leads to a rule that can do something.
   bool _isThere(RawRule pattern, RawRule parent) => switch (pattern.include) {
     // Without reading the whole of another grammar.
-    final include? when !include.contains('#') && !include.startsWith(r'$') =>
+    final include?
+        when !include.startsWith('#') &&
+            !include.startsWith(r'$') &&
+            !include.contains('#') =>
       _factory._repository.has(include),
     _ => switch (_targetOf(pattern, parent)) {
       null || Rule(_patterns: _Patterns(isMissing: true)) => false,
@@ -180,23 +201,7 @@ class GrammarRules._(
     },
   };
 
-  /// The names in a `repository` within a rule. Nearly all grammars have none:
-  /// then a name always means the same.
-  late final Set<String> _hiddenNames = () {
-    final result = <String>{};
-    void collect(Object? node) {
-      switch (node) {
-        case final Map<String, Object?> map:
-          result.addAll(RawRule(map).repository?.json.keys ?? const []);
-          map.values.forEach(collect);
-        case final List<Object?> list:
-          list.forEach(collect);
-      }
-    }
-
-    grammar.json.values.forEach(collect);
-    return result;
-  }();
+  late final Set<String> _hiddenNames = grammar.hiddenNames;
 }
 
 /// Among which names the includes of a rule look, where that is not always the
