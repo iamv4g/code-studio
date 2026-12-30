@@ -204,10 +204,11 @@ class LinesEditor(
                 viewModel.selections.any(
                   (selection) => _model
                       .getLineContent(selection.positionLineNumber)
-                      .contains(RegExp(r'[\ud800-\udfff]')),
+                      .contains(RegExp(r'[\ud800-\udfff\u0300-\u036f]')),
                 ):
-          // Upstream breaks a character of two units, and a line break of two into
-          // two of them. lines_commands_test.dart has these cases.
+          // Upstream breaks a character of two units, such as the lower case of İ,
+          // and a line break of two into two of them. lines_commands_test.dart has
+          // these cases.
           break;
         case [final String id, final arguments]:
           execute(id, arguments);
