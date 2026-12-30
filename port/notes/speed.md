@@ -1653,4 +1653,19 @@ To indent or outdent many selected lines takes 1.6 times as long on the web. Tha
 
 `textmate_typing`, 100000 lines of the code of `textmate_lines` with its grammar and theme. `donaco` with `avide_textmate` stands beside the editor core of VS Code with vscode-textmate and the wasm. It measures a letter, `/*` that makes the rest of the page a comment, Enter with a letter, a paste of 84 lines with its undo, the opening, the tokens and brackets of all lines, and another theme for the page in view and for all lines. After each key it reads what a view reads. A theme is read anew for each change.
 
-The table follows: no machine was free for proper rounds yet.
+On 2026-12-30 with `c7579525`, Apple M1, Node 24, 5 runs in turn, the opening 15, load 2 to 5.
+
+| | Upstream, Node | Port, AOT | Port, web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| Open and show the start, ms | 75.8 | 54.5 | 75.9 | 0.72 | 1.00 |
+| Get all tokens and the brackets, ms | 2065 | 419 | 671 | 0.20 | 0.32 |
+| Type a letter, µs | 140 | 37.8 | 77.1 | 0.27 | 0.55 |
+| Begin a comment, for each of its two keys, µs | 539 | 131 | 237 | 0.24 | 0.44 |
+| Enter and a letter, for each key, µs | 362 | 42.8 | 84.6 | 0.12 | 0.23 |
+| Paste 84 lines and undo, µs | 2629 | 412 | 731 | 0.16 | 0.28 |
+| Another theme, the page in view, µs | 1496 | 334 | 411 | 0.22 | 0.27 |
+| Another theme, all lines, ms | 1964 | 333 | 587 | 0.17 | 0.30 |
+
+- The runs of a row differ by up to 9%, but for one of the page with another theme, which took 22% longer than the others ahead of time.
+- **The opening on the web is as fast as upstream with Node 24, and was not with Node 26:** 1.13 on an Apple M1 Pro, 72 and 64 ms, 5 runs beside other work. The same text without a letter outside of ASCII was not tried there. Most of this time goes into the tree of the brackets for the whole file, see "Open". The search for letters from right to left was 5% of it before it went through the expression at once.
+- **Another theme for all lines** takes a third of a second, spread over the pauses of the program. The page in view has its colors at once. So nothing was done to keep the scopes of the lines, which would cost memory all the time.
