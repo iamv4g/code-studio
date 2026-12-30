@@ -637,5 +637,19 @@ void main() {
       expect(strings.nextCharLength('\u1100', 0), 1);
       expect(strings.prevCharLength('\u1100', 2), 2);
     });
+
+    test('trims the characters that trim of JavaScript removes', () {
+      expect(
+        [
+          for (var charCode = 0; charCode < 0x10000; charCode++)
+            if (strings.isTrimmed(charCode)) charCode,
+        ],
+        [
+          ...[0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680],
+          for (var charCode = 0x2000; charCode <= 0x200A; charCode++) charCode,
+          ...[0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF],
+        ],
+      );
+    });
   });
 }

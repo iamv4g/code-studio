@@ -1596,11 +1596,11 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected: transpose | 3668.5 | 2799.6 | 3923.3 | 0.76 | 1.07 |
 | 100000 lines, 10000 selected: trimTrailingWhitespace | 4740083.3 | 4452714.3 | 5252666.7 | 0.94 | 1.11 |
 
-To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The other rows that are behind there, by 4 to 15%, make 1000 edits, or replace 10000 lines, and take 0.5 to 2 ms more. What takes the time was not looked for.
+To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
 
 The rows from `deleteLines` on are from a second run. Both are single runs while the machine had other work: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
 
-To reverse all of 100000 lines takes 47 ms more ahead of time, with undo, and to delete their duplicates 7 ms. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
+To reverse all of 100000 lines takes 47 ms more ahead of time, with undo, and to delete their duplicates 7 ms; on the web it is 54 and 36 ms. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
 
 ### Providers for a text
 

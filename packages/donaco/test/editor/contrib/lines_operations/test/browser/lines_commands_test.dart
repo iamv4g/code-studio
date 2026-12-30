@@ -341,6 +341,42 @@ void main() {
     expect(selections, const [Selection(3, 1, 3, 1), Selection(3, 3, 3, 3)]);
   });
 
+  test('what is selected does not turn around when lines are joined', () {
+    // Upstream counts the white space that goes away.
+    for (final (text, selection, joined, expected) in const [
+      (
+        'hello\n        world',
+        Selection(1, 3, 2, 1),
+        'hello world',
+        Selection(1, 3, 1, 7),
+      ),
+      (
+        'hello\n        world',
+        Selection(1, 3, 2, 10),
+        'hello world',
+        Selection(1, 3, 1, 8),
+      ),
+      (
+        'hello\n    \nx',
+        Selection(1, 3, 2, 1),
+        'hello\nx',
+        Selection(1, 3, 1, 6),
+      ),
+      (
+        'hello   \n world',
+        Selection(1, 9, 2, 1),
+        'hello world',
+        Selection(1, 7, 1, 7),
+      ),
+    ]) {
+      final (value, selections) = run(LinesCommands.joinLines, text, [
+        selection,
+      ]);
+      expect(value, joined);
+      expect(selections, [expected]);
+    }
+  });
+
   test('white space at the end of joined lines, wherever it comes from', () {
     for (final (text, joined, column) in [
       ('a \u00a0\t\n  b', 'a b', 3),

@@ -8,7 +8,7 @@ import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorO
 import { ISingleEditOperation } from '../../upstream/src/vs/editor/common/core/editOperation.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
-import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { Selection, SelectionDirection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { ICommand } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
@@ -61,7 +61,7 @@ function blocksOf(selections: Selection[], isEndLeftOut: boolean): { selection: 
 
 // What VS Code gets wrong with these actions, and what the port does; port/notes/cursor.md has the cases, "Lines". Upstream
 // gets the selections in a form in which it is right, or its cursors are put where the text went.
-const selectionsFor: Record<string, (selections: Selection[]) => Selection[]> = {
+const selectionsFor: Record<string, (selections: Selection[], model: TextModel) => Selection[]> = {
 	'editor.action.removeDuplicateLines': selections => blocksOf(selections, false).map(block => block.selection),
 	'editor.action.reverseLines': selections => blocksOf(selections, true).map(block => block.selection),
 	'editor.action.deleteLines': selections => {
@@ -74,7 +74,7 @@ const selectionsFor: Record<string, (selections: Selection[]) => Selection[]> = 
 		let end = 0;
 		return blocks.map(block => ({ ...block, endLineNumber: end = Math.max(end, block.endLineNumber) })) as unknown as Selection[];
 	},
-	'editor.action.joinLines': selections => {
+	'editor.action.joinLines': (selections, model) => {
 		const result: Selection[] = [];
 		for (const selection of selections.sort(Range.compareRangesUsingStarts)) {
 			const previous = result.at(-1);
@@ -88,7 +88,12 @@ const selectionsFor: Record<string, (selections: Selection[]) => Selection[]> = 
 				result.push(selection);
 			}
 		}
-		return result;
+		return result.map(selection => {
+			// An end in the white space that goes away is where the text begins.
+			const { endLineNumber: line, endColumn } = selection;
+			const firstColumn = model.getLineFirstNonWhitespaceColumn(line) || model.getLineMaxColumn(line);
+			return selection.isSingleLine() || endColumn >= firstColumn ? selection : Selection.fromPositions(selection.getStartPosition(), new Position(line, firstColumn));
+		});
 	},
 };
 
@@ -121,7 +126,7 @@ export function createLinesEditor(model: TextModel, configuration: IEditorConfig
 		getModel: () => model,
 		getSelections: () => {
 			const selections = viewModel.getSelections();
-			return selectionsFor[running]?.(selections) ?? selections;
+			return selectionsFor[running]?.(selections, model) ?? selections;
 		},
 		getSelection: () => viewModel.getSelection(),
 		getOption: (option: EditorOption) => configuration.options.get(option),
@@ -148,6 +153,10 @@ export function createLinesEditor(model: TextModel, configuration: IEditorConfig
 			if (cursors && source === 'editor.action.removeDuplicateLines') {
 				const blocks = blocksOf(viewModel.getSelections(), false);
 				cursors = viewModel.getSelections().map((_, i) => cursors![blocks.findIndex(block => block.members.includes(i))]);
+			}
+			if (cursors && source === 'editor.action.joinLines') {
+				// So is a start in it.
+				cursors = cursors.map(cursor => cursor.getDirection() === SelectionDirection.RTL ? Selection.fromPositions(cursor.getPosition()) : cursor);
 			}
 			if (cursors && source === 'editor.action.reverseLines') {
 				const blocks = blocksOf(viewModel.getSelections(), true);

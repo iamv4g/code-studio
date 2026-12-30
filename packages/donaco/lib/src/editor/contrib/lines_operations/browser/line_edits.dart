@@ -333,18 +333,20 @@ EditsWithCursors joinLines(ITextModel model, List<Selection> selections) {
       }
       edits.add(.new(range: range, text: joined.toString()));
       final line = startLineNumber - deletedLines;
-      final cursor = selection.isEmpty
-          ? Selection.fromPositions(Position(line, joined.lastJoint + 1))
-          : Selection(
-              line,
-              startColumn,
-              line,
-              selection.isSingleLine
-                  ? endColumn
-                  : joined.length -
-                        model.getLineLength(endLineNumber) +
-                        endColumn,
-            );
+      final Selection cursor;
+      if (selection.isEmpty) {
+        cursor = .fromPositions(Position(line, joined.lastJoint + 1));
+      } else {
+        // An end in the white space that goes away is where the text begins.
+        var end = endColumn;
+        if (!selection.isSingleLine) {
+          final maxColumn = model.getLineMaxColumn(lastLine);
+          final first = model.getLineFirstNonWhitespaceColumn(lastLine);
+          end = math.max(end, first == 0 ? maxColumn : first);
+          end += joined.length + 1 - maxColumn;
+        }
+        cursor = .new(line, math.min(startColumn, end), line, end);
+      }
       if (range.intersectRanges(primary) != null) {
         primaryCursor = cursor;
       } else {
