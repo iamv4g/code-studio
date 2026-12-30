@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../base/common/async.dart';
 import '../../../base/common/errors.dart';
 import '../../../base/common/js_number.dart';
@@ -16,6 +18,167 @@ import 'fixed_array.dart';
 
 const _kCheapTokenizationLengthLimit = 2048;
 
+/// The time for the tokens that lines get before they are painted for the first time.
+///
+/// It is a part of the time that passes: what one call has taken too much is missing in
+/// the next ones. So neither many calls nor slow lines can hold up picture after picture.
+/// But nobody knows beforehand how long a line takes, and one that is slower than those
+/// before it takes the time that it takes.
+class TokenizationBudget({
+  /// Makes the watch that says what a call takes.
+  Stopwatch Function() createWatch = Stopwatch.new,
+}) {
+  /// The most that a call may take, in microseconds.
+  static const _most = 2000.0;
+
+  /// The part of the time that all calls may take together.
+  static const _share = 0.25;
+
+  /// The most that can be missing: a pause of the machine in the middle of a line is not
+  /// the time of the line.
+  static const _mostDebt = 1000000.0;
+
+  /// What each line counts beside its characters.
+  static const _lineCost = 16;
+
+  final Stopwatch _watch = createWatch()..start();
+
+  /// What there is, in microseconds, at the time [_countedAt].
+  double _left = _most;
+  late int _countedAt = _watch.elapsedMicroseconds;
+
+  /// Whether the call has to end when the time is over.
+  bool get isLimited => _isLimited;
+  late bool _isLimited;
+
+  /// How long a character takes, in microseconds, by the last calls.
+  ///
+  /// It goes up at once and down in steps. While there is no time for any line nothing is
+  /// measured, so that it also goes down with the time that passes, as far as
+  /// [_firstCost]. Otherwise a pause of the machine in the middle of a line could be the
+  /// end of all calls.
+  double _characterCost = _firstCost;
+  late int _measuredAt;
+
+  /// Before the first call. It is more than with most grammars on a slow machine.
+  static const _firstCost = 0.5;
+
+  /// The lines of this call, and when the first one began. What comes before them, such as
+  /// the search for the state at their start, says nothing about them.
+  late int _characters;
+  late int _beganAt;
+
+  /// The line that is worked on, and when it began.
+  late int _lineCharacters;
+  late int _lineBeganAt;
+
+  /// What a character cost in the slowest line that took [_most] or more. Those that are
+  /// fast do not make it any faster.
+  late double _slowest;
+
+  /// What was not measured yet: a clock can be too coarse for one call.
+  int _charactersBefore = 0;
+  int _timeBefore = 0;
+
+  /// A shorter time says little about what a character costs.
+  static const _leastTime = 200;
+
+  /// The time in which the cost of a character goes down by half.
+  static const _halfLife = 1000000;
+
+  /// Whether the last call has to be made again without a limit.
+  bool get hasLeftOut => _isUsedUp || _isInexact;
+  late bool _isUsedUp;
+
+  /// Whether the last call took a short way.
+  bool get isInexact => _isInexact;
+  late bool _isInexact;
+
+  /// Says that a call took a short way, which leaves something for a call without a
+  /// limit. Unlike the end of the time it does not end this one.
+  void takeShortWay() => _isInexact = true;
+
+  /// Calls [tokenize], which asks [allows] before each line. Without [isLimited] it may
+  /// do all, and this only learns how long it takes.
+  void spend(void Function() tokenize, {bool isLimited = true}) {
+    final start = _watch.elapsedMicroseconds;
+    _left = math.min(_most, _left + (start - _countedAt) * _share);
+    _countedAt = start;
+    if (_characterCost > _firstCost) {
+      final halves = (start - _measuredAt) / _halfLife;
+      _characterCost = math.max(
+        _firstCost,
+        _characterCost * math.pow(0.5, halves),
+      );
+    }
+    _measuredAt = start;
+    _characters = 0;
+    _slowest = 0;
+    _isLimited = isLimited;
+    _isUsedUp = false;
+    _isInexact = false;
+    tokenize();
+    final end = _watch.elapsedMicroseconds;
+    if (isLimited) {
+      _left = math.max(-_mostDebt, _left - (end - start));
+      _countedAt = end;
+    }
+    if (_characters > 0) {
+      _endLine(end);
+      _learn(_characters, end - _beganAt);
+    }
+  }
+
+  void _endLine(int now) {
+    final time = now - _lineBeganAt;
+    if (time >= _most) {
+      _slowest = math.max(_slowest, time / _lineCharacters);
+    }
+  }
+
+  void _learn(int characters, int time) {
+    _charactersBefore += characters;
+    _timeBefore += time;
+    if (_timeBefore < _leastTime) {
+      return;
+    }
+    final cost = math.max(_slowest, _timeBefore / _charactersBefore);
+    _characterCost = math.max(cost, (_characterCost + cost) / 2);
+    _charactersBefore = 0;
+    _timeBefore = 0;
+  }
+
+  /// Whether there is time for a line with [length] characters. If not, there is none
+  /// for the rest of the call either.
+  bool allows(int length) {
+    final characters = length + _lineCost;
+    if (!_hasTime(characters)) {
+      return false;
+    }
+    final now = _watch.elapsedMicroseconds;
+    if (_characters == 0) {
+      _beganAt = now;
+    } else {
+      _endLine(now);
+    }
+    _lineBeganAt = now;
+    _lineCharacters = characters;
+    _characters += characters;
+    return true;
+  }
+
+  /// Whether there is time to look at one more line without its tokens.
+  bool get allowsLook => _hasTime(0);
+
+  bool _hasTime(int characters) {
+    if (_isLimited && !_isUsedUp) {
+      final time = _watch.elapsedMicroseconds - _countedAt;
+      _isUsedUp = time + characters * _characterCost >= _left;
+    }
+    return !_isUsedUp;
+  }
+}
+
 /// Tokenizes the lines of a text model, and knows which of them have to be
 /// tokenized again after a change.
 class TokenizerWithStateStore(
@@ -33,14 +196,16 @@ class TokenizerWithStateStore(
       lineNumber == 1 ? _initialState : store.getEndState(lineNumber - 1);
 
   /// Tokenizes the lines up to [lineNumber] that need it, and adds their tokens
-  /// to [builder].
+  /// to [builder], as far as the [budget] goes.
   void updateTokensUntilLine(
     ContiguousMultilineTokensBuilder builder,
-    int lineNumber,
-  ) {
+    int lineNumber, {
+    TokenizationBudget? budget,
+  }) {
     for (
       var line = store.firstInvalidEndStateLineNumberOrMax;
-      line <= lineNumber;
+      line <= lineNumber &&
+          (budget?.allows(textModel.getLineLength(line)) ?? true);
       line = store.firstInvalidEndStateLineNumberOrMax
     ) {
       final result = _tokenize(
@@ -114,11 +279,15 @@ class TokenizerWithStateStore(
   ///
   /// Returns whether they are guessed, because the lines before are not
   /// tokenized yet. Those are not kept: the states stay as they are.
+  ///
+  /// With a [budget] that is limited only as many lines get some as it has time for, and
+  /// those with guessed ones keep them.
   bool tokenizeHeuristically(
     ContiguousMultilineTokensBuilder builder,
     int startLineNumber,
-    int endLineNumber,
-  ) {
+    int endLineNumber, {
+    TokenizationBudget? budget,
+  }) {
     final firstInvalid = store.firstInvalidEndStateLineNumberOrMax;
     if (endLineNumber <= firstInvalid) {
       // nothing to do
@@ -126,27 +295,117 @@ class TokenizerWithStateStore(
     }
     if (startLineNumber <= firstInvalid) {
       // tokenization has reached the viewport start...
-      updateTokensUntilLine(builder, endLineNumber);
+      updateTokensUntilLine(builder, endLineNumber, budget: budget);
       return false;
     }
 
-    var state = _guessStartState(startLineNumber);
+    if (budget != null && budget.isLimited) {
+      _guessWithin(budget, builder, startLineNumber, endLineNumber);
+      return true;
+    }
+    final startState = _guessStartState(startLineNumber)!;
+    var state = startState;
     for (var line = startLineNumber; line <= endLineNumber; line++) {
+      budget?.allows(textModel.getLineLength(line)); // Only counts.
       final result = _tokenize(textModel.getLineContent(line), state);
       builder.add(line, result.tokens);
       state = result.endState;
     }
+    _guessed = (
+      from: startLineNumber,
+      to: endLineNumber,
+      startState: startState,
+      endState: state,
+      isInexact: false,
+    );
     return true;
   }
 
-  IState _guessStartState(int lineNumber) {
+  /// The lines that have guessed tokens, one after the other, with the states before the
+  /// first and at the end of the last one. It is inexact if not all lines before were
+  /// looked at that a guess without a limit looks at, or if the ones above end in another
+  /// state than the one with which those below began.
+  ({int from, int to, IState startState, IState endState, bool isInexact})?
+  _guessed;
+
+  /// Has to be called when the text changes.
+  void forgetGuesses() => _guessed = null;
+
+  /// Guesses the tokens of the lines from [from] to [to] that have none yet.
+  void _guessWithin(
+    TokenizationBudget budget,
+    ContiguousMultilineTokensBuilder builder,
+    int from,
+    int to,
+  ) {
+    final guessed = _guessed;
+    // Below those that are there it goes on, above them it ends where they begin.
+    final goesOn =
+        guessed != null && from >= guessed.from && from <= guessed.to + 1;
+    final endsThere =
+        !goesOn &&
+        guessed != null &&
+        to >= guessed.from - 1 &&
+        to <= guessed.to;
+    var line = goesOn ? guessed.to + 1 : from;
+    final last = endsThere ? guessed.from - 1 : to;
+    if ((goesOn || endsThere) && guessed.isInexact) {
+      budget.takeShortWay();
+    }
+    if (line > last) {
+      return;
+    }
+    var state = goesOn ? guessed.endState : _guessStartState(from, budget);
+    if (state == null) {
+      return;
+    }
+    final startState = goesOn ? guessed.startState : state;
+    final first = goesOn ? guessed.from : from;
+    for (
+      ;
+      line <= last && budget.allows(textModel.getLineLength(line));
+      line++
+    ) {
+      final result = _tokenize(textModel.getLineContent(line), state!);
+      builder.add(line, result.tokens);
+      state = result.endState;
+    }
+    if (endsThere && line > last) {
+      if (!state!.equals(guessed.startState)) {
+        // As with the start of a comment among the new ones. Those below are wrong then.
+        budget.takeShortWay();
+      }
+      _guessed = (
+        from: first,
+        to: guessed.to,
+        startState: startState,
+        endState: guessed.endState,
+        isInexact: budget.isInexact,
+      );
+    } else if (line > first) {
+      _guessed = (
+        from: first,
+        to: line - 1,
+        startState: startState,
+        endState: state!,
+        isInexact: budget.isInexact,
+      );
+    }
+  }
+
+  /// Returns null if the [budget] has no time for it.
+  IState? _guessStartState(int lineNumber, [TokenizationBudget? budget]) {
     final (:likelyRelevantLines, :initialState) = findLikelyRelevantLines(
       textModel,
       lineNumber,
       this,
+      budget,
     );
     var state = initialState ?? _initialState;
     for (final line in likelyRelevantLines) {
+      if (budget != null && !budget.allows(line.length)) {
+        return null;
+      }
       state = _tokenize(line, state, hasEol: false).endState;
     }
     return state;
@@ -178,23 +437,36 @@ class TokenizerWithStateStore(
   }
 }
 
+/// How many lines are looked at for a guess that has to be there at once. In a file whose
+/// lines all have some indentation there would be no end before its first line.
+const _kLinesWithBudget = 1000;
+
 /// Returns lines before [lineNumber] that say most about the state at its
 /// start: those with less indentation than all after them, up to the first one
-/// without any or with a state that [store] knows.
+/// without any or with a state that [store] knows. With a [budget] it goes only
+/// [_kLinesWithBudget] lines back, gives what it found up to there, and tells the budget.
 ({List<String> likelyRelevantLines, IState? initialState})
 findLikelyRelevantLines(
   ITextModel model,
   int lineNumber, [
   TokenizerWithStateStore? store,
+  TokenizationBudget? budget,
 ]) {
   var nonWhitespaceColumn = model.getLineFirstNonWhitespaceColumn(lineNumber);
   final lines = <String>[];
   IState? initialState;
   for (
     var line = lineNumber - 1;
-    nonWhitespaceColumn > 1 && line >= 1 && initialState == null;
+    nonWhitespaceColumn > 1 &&
+        line >= 1 &&
+        initialState == null &&
+        (budget?.allowsLook ?? true);
     line--
   ) {
+    if (budget != null && line < lineNumber - _kLinesWithBudget) {
+      budget.takeShortWay();
+      break;
+    }
     final column = model.getLineFirstNonWhitespaceColumn(line);
     // Ignore lines full of whitespace, where it is 0
     if (column != 0 && column < nonWhitespaceColumn) {
