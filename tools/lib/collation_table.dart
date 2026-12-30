@@ -104,6 +104,8 @@ String writeCollationTable({required String keys, required String characters}) {
   final byCharacter = {for (final (character, e) in single) character: e};
   final swapped = <int, List<int>>{};
   final contractions = _Numbers();
+  // `collation.dart` looks for the longest one step by step.
+  final together = {for (final (characters, _) in entries) '$characters'};
   last = 0;
   for (final (characters, elements) in entries) {
     if (characters.length == 1) continue;
@@ -113,6 +115,10 @@ String writeCollationTable({required String keys, required String characters}) {
             '${[...byCharacter[second]!, ...byCharacter[first]!]}') {
       (swapped[first] ??= []).add(second);
       continue;
+    }
+    final beginning = characters.sublist(0, characters.length - 1);
+    if (beginning.length > 1 && !together.contains('$beginning')) {
+      throw StateError('$characters is there, but not $beginning.');
     }
     contractions.add(characters.length);
     characters.forEach(contractions.add);
