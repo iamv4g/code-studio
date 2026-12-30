@@ -16,6 +16,7 @@ import { LineNumbersOverlay } from '../../upstream/src/vs/editor/browser/viewPar
 import { RenderLineInput } from '../../upstream/src/vs/editor/common/viewLayout/viewLineRenderer.js';
 import { InlineDecorationType } from '../../upstream/src/vs/editor/common/viewModel/inlineDecorations.js';
 import { SelectionsOverlay } from '../../upstream/src/vs/editor/browser/viewParts/selections/selections.js';
+import { isHighContrast } from '../../upstream/src/vs/platform/theme/common/theme.js';
 import { ViewLine } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLine.js';
 import { ViewLines } from '../../upstream/src/vs/editor/browser/viewParts/viewLines/viewLines.js';
 import { DecorationsOverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/overviewRuler/decorationsOverviewRuler.js';
@@ -23,6 +24,7 @@ import { OverviewRuler } from '../../upstream/src/vs/editor/browser/viewParts/ov
 import { WhitespaceOverlay } from '../../upstream/src/vs/editor/browser/viewParts/whitespace/whitespace.js';
 import { CodeEditorWidget } from '../../upstream/src/vs/editor/browser/widget/codeEditor/codeEditorWidget.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
@@ -416,10 +418,26 @@ columns._ensureMaxLineWidth = function (width) {
 // A limit for the length of a line cuts the indentation of a wrapped line too. VS Code
 // draws that in full, see port/notes/view_model.md, so that the button and the end of
 // the line are further to the right.
+//
+// With a theme of high contrast it puts the selected text into an element of its own. If
+// a selection ends between a letter and its accent, that parts the two, and Chrome has the
+// end behind the letter. While they are in one element it is in front of it, as in the port.
 const { renderLine } = ViewLine.prototype;
 ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, viewportData, sb) {
 	const limit = this['_options'].stopRenderingLineAfter;
-	const { getViewLineRenderingData } = viewportData;
+	const { getViewLineRenderingData, selections } = viewportData;
+	const endsHere = isHighContrast(this['_options'].themeType) && selections.some(it => !it.isEmpty() && (it.startLineNumber === lineNumber || it.endLineNumber === lineNumber));
+	if (endsHere) {
+		const { content } = getViewLineRenderingData.call(viewportData, lineNumber);
+		const inFrontOfLetter = ({ lineNumber: line, column }: Position) => {
+			while (line === lineNumber && column > 1 && /[\u0300-\u036f]/.test(content.charAt(column - 1))) {
+				column--;
+			}
+			return new Position(line, column);
+		};
+		const whole = selections.map(it => Selection.fromPositions(inFrontOfLetter(it.getStartPosition()), inFrontOfLetter(it.getEndPosition())));
+		Object.assign(viewportData, { selections: whole });
+	}
 	viewportData.getViewLineRenderingData = number => {
 		const data = getViewLineRenderingData.call(viewportData, number);
 		return limit === -1 || data.minColumn <= limit + 1 ? data
@@ -429,6 +447,7 @@ ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, view
 		return renderLine.call(this, lineNumber, deltaTop, lineHeight, viewportData, sb);
 	} finally {
 		viewportData.getViewLineRenderingData = getViewLineRenderingData;
+		Object.assign(viewportData, { selections });
 	}
 };
 
@@ -452,6 +471,10 @@ cursors._onCursorPositionChanged = function (...args) {
 	onCursorPositionChanged.apply(this, args);
 	this._updateBlinking();
 };
+
+// A cursor blinks by the clock of the machine, and a slow one would read it while it is
+// hidden. In the page no cursor blinks.
+(ViewCursors as unknown as { BLINK_INTERVAL: number }).BLINK_INTERVAL = 2 ** 30;
 
 // VS Code takes the selected parts of a line in the order in which the cursors came,
 // and leaves out the signs in front of the first of them. With the minimap that is
@@ -682,11 +705,22 @@ function isOnePiece(line: HTMLElement, isAscii: boolean): boolean {
 // In the first and the last line in view VS Code takes the corners of a selection from the
 // picture before, and what it paints for one covers the corner of another selection that
 // begins there. The port only looks at what is selected, see port/notes/view.md.
-interface Corners { _enrichVisibleRangesWithStyle(viewport: unknown, ranges: unknown, previousFrame: unknown): void }
+//
+// Where the piece of a selection has no width, as in a row at whose end it begins, VS Code
+// still fills the angles towards the row beside it. The port paints nothing, and so does
+// the page.
+interface CornerRange { width: number; startStyle?: object; endStyle?: object }
+interface Corners { _enrichVisibleRangesWithStyle(viewport: unknown, lines: { ranges: CornerRange[] }[], previousFrame: unknown): void }
 const selections = SelectionsOverlay.prototype as unknown as Corners;
 const findCorners = selections._enrichVisibleRangesWithStyle;
-selections._enrichVisibleRangesWithStyle = function (viewport, ranges) {
-	findCorners.call(this, viewport, ranges, null);
+selections._enrichVisibleRangesWithStyle = function (viewport, lines) {
+	findCorners.call(this, viewport, lines, null);
+	const flat = { top: 2, bottom: 2 };
+	for (const range of lines.flatMap(line => line.ranges)) {
+		if (range.width === 0) {
+			Object.assign(range, { startStyle: flat, endStyle: flat });
+		}
+	}
 };
 
 // A browser scrolls to the element that gets the focus. That of the input stands at
@@ -1590,9 +1624,14 @@ async function answer(input: Input): Promise<unknown> {
 		widgets?.followWidth();
 		// Everything again: a change of the scroll position while VS Code renders is
 		// forgotten when it has rendered, and a line that came into view is missing
-		// until the next scroll.
-		editor.render(true);
-		other?.render(true);
+		// until the next scroll. When this render changes the position in its turn, VS Code
+		// no longer knows the line at the top either, so it goes on until the position stays.
+		for (const it of other ? [editor, other] : [editor]) {
+			for (let i = 0, top = NaN; i < 4 && top !== it.getScrollTop(); i++) {
+				top = it.getScrollTop();
+				it.render(true);
+			}
+		}
 		const layout = editor.getLayoutInfo();
 		const box = element.getBoundingClientRect();
 		const lines = linesOf(element);
