@@ -48,7 +48,7 @@ class RenderLineInput({
   required final bool fontLigatures,
 
   /// Only given when [renderWhitespace] is [RenderWhitespace.selection].
-  /// Selections do not overlap.
+  /// They come in any order and can overlap.
   required List<OffsetRange>? selectionsOnLine,
   required final EditorTextDirection? textDirection,
   required final double verticalScrollbarSize,

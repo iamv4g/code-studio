@@ -60,7 +60,8 @@ class WhitespaceScenario extends Scenario {
             const [' ', ': int', '\t', 'x ', '  '][rng.below(5)],
           ],
       ],
-      // Those of an editor do not overlap, and none has the order of the text.
+      // They do not overlap here, as upstream then misses some, and none has the order
+      // of the text.
       'selections': [for (var i = rng.below(5); i > 0; i--) rng.below(1000000)],
       'isReversed': rng.below(2) == 0,
       'scrollTop': rng.below(3) == 0 ? rng.below(300) : 0,
