@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/common/languages/supports/tokenization.dart';
 import 'package:donaco/src/editor/common/model.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
+import 'package:donaco/src/editor/common/model/text_model_tokens.dart';
 import 'package:donaco/src/editor/common/model/tokens/annotations.dart';
+import 'package:donaco/src/editor/common/model/tokens/tokenizer_syntax_token_backend.dart';
 import 'package:donaco/src/editor/common/text_model_events.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens.dart';
 import 'package:donaco/src/editor/common/tokens/contiguous_multiline_tokens_builder.dart';
@@ -671,6 +676,397 @@ void main() {
       });
     });
 
+    group('that scrolls', () {
+      /// How long a line takes, in microseconds.
+      late int lineTime;
+
+      setUp(() {
+        lineTime = 1;
+        final previous = TokenizerSyntaxTokenBackend.createBudget;
+        addTearDown(() => TokenizerSyntaxTokenBackend.createBudget = previous);
+        TokenizerSyntaxTokenBackend.createBudget = () => TokenizationBudget(
+          createWatch: () => _CallWatch(support, () => lineTime),
+        );
+      });
+
+      Future<void> nextTurn() => Future.delayed(Duration.zero);
+
+      test('gets them before the next picture, once for all it did', () async {
+        final model = create('a\n/*\nc\nd\ne');
+        final view = model.onBeforeAttached();
+        show(view, 1, 2, stabilized: false);
+        show(view, 2, 3, stabilized: false);
+        // Not while who scrolls is still at it.
+        expect(takeLog(), isEmpty);
+        await Future.microtask(() {});
+        expect(takeLog(), ['tokens 2-3']);
+        support.takeLines();
+
+        show(view, 3, 4, stabilized: false);
+        await Future.microtask(() {});
+        expect(support.takeLines(), ['d']);
+        // Nothing is left for later.
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(support.takeLines(), isEmpty);
+        model.onBeforeDetached(view);
+      });
+
+      test(
+        'gets only what takes no time, and the rest after a while',
+        () async {
+          final model = create('a\nb\nc\nd');
+          final view = model.onBeforeAttached();
+          lineTime = 5000;
+          show(view, 1, 4, stabilized: false);
+          await Future.microtask(() {});
+          expect(support.takeLines(), ['a']);
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          expect(support.takeLines(), ['b', 'c', 'd']);
+          model.onBeforeDetached(view);
+        },
+      );
+
+      test('gets the rest also if who hears of a part shows more', () async {
+        final model = create('a\nb\nc\nd\ne\nf');
+        final view = model.onBeforeAttached();
+        final other = model.onBeforeAttached();
+        lineTime = 5000;
+        var isShown = false;
+        hear(model.onDidChangeTokens, (_) {
+          if (!isShown) {
+            isShown = true;
+            show(other, 1, 1);
+          }
+        });
+        show(view, 1, 4, stabilized: false);
+        await nextTurn();
+        expect(isShown, isTrue);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(support.takeLines(), ['a', 'b', 'c', 'd']);
+        model
+          ..onBeforeDetached(view)
+          ..onBeforeDetached(other);
+      });
+
+      test('stands still if the language goes away meanwhile', () async {
+        final model = create('a\nb\nc');
+        final view = model.onBeforeAttached();
+        show(view, 1, 2, stabilized: false);
+        model.setLanguage('plain');
+        await nextTurn();
+        model.setLanguage('test');
+        expect(support.takeLines(), ['a', 'b']);
+        model.onBeforeDetached(view);
+      });
+
+      test('changes a guess when a comment begins above it', () async {
+        final model = create(
+          ([for (var i = 1; i <= 100; i++) 'x']..[46] = '/*').join('\n'),
+        );
+        final view = model.onBeforeAttached();
+        String at(int line) => _show(model.tokenization.getLineTokens(line));
+        show(view, 50, 60, stabilized: false);
+        await nextTurn();
+        final other = at(50);
+        show(view, 45, 55, stabilized: false);
+        await nextTurn();
+        expect(at(49), isNot(other));
+        expect(at(50), other);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect([at(50), at(55)], everyElement(at(49)));
+        // Now all of them fit.
+        support.takeLines();
+        show(view, 44, 54, stabilized: false);
+        await nextTurn();
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(support.takeLines(), hasLength(lessThan(5)));
+        model.onBeforeDetached(view);
+      });
+
+      test('gets the rest also if it goes back meanwhile', () async {
+        final model = create(
+          ([for (var i = 1; i <= 100; i++) 'x']..[46] = '/*').join('\n'),
+        );
+        final view = model.onBeforeAttached();
+        String at(int line) => _show(model.tokenization.getLineTokens(line));
+        show(view, 50, 60, stabilized: false);
+        await nextTurn();
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        // There is time for some of the lines only.
+        lineTime = 250;
+        show(view, 45, 62, stabilized: false);
+        await nextTurn();
+        expect(at(50), isNot(at(60)));
+        show(view, 50, 60, stabilized: false);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(at(50), at(60));
+        model.onBeforeDetached(view);
+      });
+
+      test('gets the tokens of each part between folded lines', () async {
+        final model = create('a\nb\nc\nd\ne\nf');
+        final view = model.onBeforeAttached()
+          ..setVisibleLines(const [
+            (startLineNumber: 2, endLineNumber: 2),
+            (startLineNumber: 5, endLineNumber: 6),
+          ], stabilized: false);
+        await nextTurn();
+        expect(takeLog(), ['tokens 2-2', 'tokens 5-6']);
+        lineTime = 5000;
+        support.takeLines();
+        view.setVisibleLines(const [
+          (startLineNumber: 3, endLineNumber: 4),
+          (startLineNumber: 6, endLineNumber: 6),
+        ], stabilized: false);
+        await nextTurn();
+        expect(support.takeLines(), ['c']);
+        model.onBeforeDetached(view);
+      });
+
+      test(
+        'gets none when it is gone, stands still or shows the same',
+        () async {
+          final model = create('a\nb\nc');
+          final view = model.onBeforeAttached();
+          show(view, 2, 2, stabilized: false);
+          show(view, 3, 3);
+          expect(support.takeLines(), ['c']);
+          await nextTurn();
+          expect(support.takeLines(), isEmpty);
+
+          show(view, 3, 3, stabilized: false);
+          await nextTurn();
+          expect(support.takeLines(), isEmpty);
+
+          show(view, 2, 2, stabilized: false);
+          model.onBeforeDetached(view);
+          await nextTurn();
+          expect(support.takeLines(), isEmpty);
+        },
+      );
+
+      test('leaves nothing for later when there is nothing to do', () async {
+        var count = 0;
+        void showCounted(IAttachedView view, int from, int to) => runZoned(
+          () => show(view, from, to, stabilized: false),
+          zoneSpecification: ZoneSpecification(
+            createTimer: (_, parent, zone, delay, callback) {
+              count++;
+              return parent.createTimer(zone, delay, callback);
+            },
+            scheduleMicrotask: (_, parent, zone, callback) {
+              count++;
+              parent.scheduleMicrotask(zone, callback);
+            },
+          ),
+        );
+        final plain = create('a\nb', languageId: 'plain');
+        final plainView = plain.onBeforeAttached();
+        showCounted(plainView, 1, 2);
+        expect(count, 0);
+        plain.onBeforeDetached(plainView);
+
+        final model = create('a\nb\nc');
+        final view = model.onBeforeAttached();
+        showCounted(view, 1, 2);
+        expect(count, 2);
+        await nextTurn();
+        // As after a letter was typed
+        showCounted(view, 1, 2);
+        expect(count, 2);
+        // The timer only starts anew.
+        showCounted(view, 2, 3);
+        showCounted(view, 3, 3);
+        expect(count, 5);
+        showCounted(view, 1, 2);
+        await nextTurn();
+        // And back again at once
+        showCounted(view, 2, 3);
+        showCounted(view, 1, 2);
+        support.takeLines();
+        await nextTurn();
+        expect(support.takeLines(), isEmpty);
+        model.onBeforeDetached(view);
+      });
+
+      test('gets its tokens when there is a tokenizer', () async {
+        final model = create('a\nb\nc', languageId: 'later');
+        final view = model.onBeforeAttached();
+        show(view, 2, 3, stabilized: false);
+        await nextTurn();
+        expect(support.takeLines(), isEmpty);
+        addTearDown(tokenizationRegistry.register('later', support).dispose);
+        expect(support.takeLines(), ['b', 'c']);
+        model.onBeforeDetached(view);
+      });
+
+      test('gets a guess that comes from far away after a while', () async {
+        final model = create(
+          ['/*', for (var i = 0; i < 1500; i++) '  x'].join('\n'),
+        );
+        final view = model.onBeforeAttached();
+        String tokens(int line) =>
+            _show(model.tokenization.getLineTokens(line));
+        show(view, 1400, 1405, stabilized: false);
+        await nextTurn();
+        // What was looked at does not say that this is a comment.
+        expect(tokens(1402), '0:other');
+        show(view, 1402, 1407, stabilized: false);
+        await nextTurn();
+        expect(tokens(1407), '0:other');
+        // Above it, and then only where it was known before
+        for (final (from, to) in [(1399, 1403), (1401, 1406)]) {
+          show(view, from, to, stabilized: false);
+          await nextTurn();
+          expect(tokens(from), '0:other');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(tokens(1402), '0:comment');
+        // It is known now.
+        show(view, 1403, 1410, stabilized: false);
+        support.takeLines();
+        await nextTurn();
+        expect(tokens(1410), '0:comment');
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(support.takeLines(), hasLength(4));
+        model.onBeforeDetached(view);
+      });
+
+      test('gets for each part what there is time for', () async {
+        final model = create(
+          ['/*', for (var i = 0; i < 1500; i++) '  x', '', 'a', 'b'].join('\n'),
+        );
+        final view = model.onBeforeAttached();
+        String tokens(int line) =>
+            _show(model.tokenization.getLineTokens(line));
+        // The state is found for the second part only.
+        view.setVisibleLines(const [
+          (startLineNumber: 1400, endLineNumber: 1402),
+          (startLineNumber: 1503, endLineNumber: 1504),
+        ], stabilized: false);
+        await nextTurn();
+        expect(tokens(1401), '0:other');
+        expect(takeLog(), ['tokens 1400-1402', 'tokens 1503-1504']);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(tokens(1401), '0:comment');
+        model.onBeforeDetached(view);
+      });
+
+      test('gets them after a language without a tokenizer', () async {
+        final model = create(
+          ['/*', for (var i = 0; i < 90; i++) ' x'].join('\n'),
+        );
+        final view = model.onBeforeAttached();
+        show(view, 50, 55, stabilized: false);
+        await nextTurn();
+        model.setLanguage('plain');
+        show(view, 70, 75, stabilized: false);
+        await nextTurn();
+        model.setLanguage('test');
+        expect(_show(model.tokenization.getLineTokens(72)), '0:comment');
+        show(view, 50, 55, stabilized: false);
+        await nextTurn();
+        expect(_show(model.tokenization.getLineTokens(52)), '0:comment');
+        model.onBeforeDetached(view);
+      });
+
+      test('can go while it hears of them', () async {
+        final model = create('a\nb\nc\nd\ne\nf');
+        final view = model.onBeforeAttached();
+        hear(model.onDidChangeTokens, (_) => model.dispose());
+        view.setVisibleLines(const [
+          (startLineNumber: 2, endLineNumber: 2),
+          (startLineNumber: 5, endLineNumber: 6),
+        ], stabilized: false);
+        await nextTurn();
+        expect(model.isDisposed, isTrue);
+      });
+
+      test('gets those of the new text after a change', () async {
+        final model = create('a\nb\nc\nd');
+        final view = model.onBeforeAttached();
+        show(view, 3, 4, stabilized: false);
+        await nextTurn();
+        model.applyEdits(const [
+          SingleEditOperation(range: Range(3, 1, 3, 1), text: 'x\ny'),
+        ]);
+        support.takeLines();
+        show(view, 3, 5, stabilized: false);
+        await nextTurn();
+        expect(support.takeLines(), ['x', 'yc', 'd']);
+        model.onBeforeDetached(view);
+      });
+
+      test(
+        'has in the end the tokens of a text that nobody scrolled',
+        () async {
+          final random = Random(1);
+          const parts = ['/*', '*/', '//', 'a', ' b', ''];
+          String createLine() =>
+              [for (var i = 0; i < 3; i++) parts[random.nextInt(parts.length)]]
+                  .join();
+          List<String> readAll(TextModel model) => [
+            for (var line = 1; line <= model.lineCount; line++)
+              _show(model.tokenization.getLineTokens(line)),
+          ];
+          for (var round = 0; round < 20; round++) {
+            final text = [for (var i = 0; i < 80; i++) createLine()].join('\n');
+            final expected = create(text)..tokenization.forceTokenization(80);
+            final model = create(text);
+            // For some of the lines the state before them is known, for others it is a
+            // guess, and for some there is no time.
+            final known = random.nextInt(80) + 1;
+            model.tokenization.forceTokenization(known);
+            final view = model.onBeforeAttached();
+            for (var i = 0; i < 10; i++) {
+              final from = random.nextInt(70) + 1;
+              lineTime = random.nextInt(3) > 0 ? 1 : 5000;
+              show(view, from, from + 9, stabilized: false);
+              await nextTurn();
+              if (from <= known) {
+                expect(
+                  readAll(model).take(known),
+                  readAll(expected).take(known),
+                  reason: text,
+                );
+              }
+              if (random.nextInt(4) == 0) {
+                final edit = SingleEditOperation.insert(
+                  Position(random.nextInt(80) + 1, 1),
+                  createLine(),
+                );
+                model.applyEdits([edit]);
+                expected.applyEdits([edit]);
+                expected.tokenization.forceTokenization(80);
+                model.tokenization.forceTokenization(known);
+              }
+            }
+            runIdle();
+            expect(
+              model.tokenization.backgroundTokenizationState.name,
+              'completed',
+            );
+            expect(readAll(model), readAll(expected), reason: text);
+            model.onBeforeDetached(view);
+          }
+        },
+      );
+
+      test('can scroll again when it hears of them', () async {
+        final model = create('a\nb\nc\nd');
+        final view = model.onBeforeAttached();
+        late final IDisposable subscription;
+        subscription = model.onDidChangeTokens.listen((_) {
+          subscription.dispose();
+          show(view, 4, 4, stabilized: false);
+        });
+        show(view, 2, 2, stabilized: false);
+        await nextTurn();
+        expect(support.takeLines(), ['b', 'd']);
+        model.onBeforeDetached(view);
+      });
+    });
+
     test('gets them again when the tokens begin again', () {
       final model = create('a\nb\nc\nd');
       final views = [model.onBeforeAttached(), model.onBeforeAttached()];
@@ -988,4 +1384,24 @@ class _BrokenTokenizer extends CommentTokenizer {
 class _Cancel(final void Function() _cancel) implements IDisposable {
   @override
   void dispose() => _cancel();
+}
+
+/// A watch that only goes on when a line is tokenized.
+class _CallWatch(final CommentTokenizer _tokenizer, final int Function() _cost)
+    implements Stopwatch {
+  int _calls = 0;
+  int _elapsed = 0;
+
+  @override
+  void start() {}
+
+  @override
+  int get elapsedMicroseconds {
+    _elapsed += (_tokenizer.calls - _calls) * _cost();
+    _calls = _tokenizer.calls;
+    return _elapsed;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

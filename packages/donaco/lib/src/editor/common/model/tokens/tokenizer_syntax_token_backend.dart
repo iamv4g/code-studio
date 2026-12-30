@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:meta/meta.dart';
+
 import '../../../../base/common/errors.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../core/position.dart';
@@ -47,7 +49,11 @@ class TokenizerSyntaxTokenBackend(
         }
         var handler = _attachedViewHandlers.get(view);
         if (handler == null) {
-          handler = AttachedViewHandler(_refreshRanges);
+          handler = AttachedViewHandler(
+            _refreshRanges,
+            refreshTokensQuickly: _refreshRangesQuickly,
+            hasTokenizer: () => _tokenizer != null,
+          );
           _attachedViewHandlers.set(view, handler);
         }
         handler.handleStateChange(state);
@@ -190,6 +196,7 @@ class TokenizerSyntaxTokenBackend(
     if (event.isEolChange || tokenizer == null) {
       return;
     }
+    tokenizer.forgetGuesses();
     for (final ModelContentChange(:range, :lines) in event.changes) {
       final (:eolCount, :firstLineLength, lastLineLength: _, eol: _) = lines;
       final line = range.startLineNumber;
@@ -259,25 +266,50 @@ class TokenizerSyntaxTokenBackend(
 
   void _refreshRanges(List<LineRange> ranges) {
     for (final range in ranges) {
-      _refreshRange(range.startLineNumber, range.endLineNumberExclusive - 1);
+      _refreshRange(range, isLimited: false);
     }
   }
 
-  void _refreshRange(int startLineNumber, int endLineNumber) {
+  /// Returns whether nothing is left for [_refreshRanges].
+  bool _refreshRangesQuickly(List<LineRange> ranges) {
+    var isDone = true;
+    for (final range in ranges) {
+      isDone = _refreshRange(range, isLimited: true) && isDone;
+    }
+    return isDone;
+  }
+
+  /// The time for the lines in view while they scroll.
+  final TokenizationBudget _budget = createBudget();
+
+  @visibleForTesting
+  static TokenizationBudget Function() createBudget = TokenizationBudget.new;
+
+  /// Returns whether nothing is left for a call without a limit.
+  bool _refreshRange(LineRange range, {required bool isLimited}) {
     final tokenizer = _tokenizer;
-    if (tokenizer == null) {
-      return;
+    // Who heard of the tokens of the range before can have disposed of the text.
+    if (tokenizer == null || store.isDisposed) {
+      return true;
     }
 
     final lineCount = textModel.lineCount;
     final builder = ContiguousMultilineTokensBuilder();
-    final areHeuristic = tokenizer.tokenizeHeuristically(
-      builder,
-      startLineNumber.clamp(1, lineCount),
-      math.min(lineCount, endLineNumber),
+    late final bool areHeuristic;
+    _budget.spend(
+      isLimited: isLimited,
+      () => areHeuristic = tokenizer.tokenizeHeuristically(
+        builder,
+        range.startLineNumber.clamp(1, lineCount),
+        math.min(lineCount, range.endLineNumberExclusive - 1),
+        budget: _budget,
+      ),
     );
+    // Before the event, whose listeners can use the budget too.
+    final isDone = !_budget.hasLeftOut;
     _setTokens(builder.finalize(), areHeuristic: areHeuristic);
     _defaultBackgroundTokenizer?.checkFinished();
+    return isDone;
   }
 
   @override
