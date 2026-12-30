@@ -13,11 +13,14 @@ void main() {
     TwoLanguages.names.first,
     const TwoLanguagesTokenizer(),
   );
-  for (final (lines, isVietnamese) in [
-    (100, false),
-    (100000, false),
-    (100000, true),
+  for (final (lines, language) in [
+    (100, ''),
+    (100000, ''),
+    (100000, 'Vietnamese'),
+    (10000, 'Han'),
   ]) {
+    final isVietnamese = language == 'Vietnamese';
+    final isHan = language == 'Han';
     final service = TwoLanguages([
       indentationLanguages[0],
       indentationLanguages[1],
@@ -25,7 +28,11 @@ void main() {
     final model = createModel(
       [
         for (var i = 0; i < lines; i += 5) ...[
-          if (isVietnamese) ...[
+          if (isHan)
+            // They differ only behind a long beginning.
+            for (var j = i; j < i + 5; j++)
+              '中' * 200 + '${j * 7919 % 10007}'.split('').map(_hanDigit).join()
+          else if (isVietnamese) ...[
             'Đường phố ở Huế f$i,',
             '    Tiếng Việt_có dấu ${i * 7919 % 10007}',
             '        trường học gần-nhà, ĐẸP lắm $i',
@@ -59,6 +66,7 @@ void main() {
       ];
       for (final id in _ids) {
         if (isVietnamese && !RegExp('transformTo|sort').hasMatch(id)) continue;
+        if (isHan && !id.contains('sort')) continue;
         measure('$lines lines, $name: ${id.split('.').last}', 1, (_) {
           viewModel.setSelections(kProgramSource, start, .notSet);
           editor.execute(id);
@@ -69,10 +77,12 @@ void main() {
 
     if (isVietnamese) {
       rows('10000 selected in Vietnamese', 1, selected: 10000);
+    } else if (isHan) {
+      rows('5000 selected in Han', 1, selected: 5000);
     } else {
       rows('1 cursor', 1);
     }
-    if (lines > 5000 && !isVietnamese) {
+    if (lines > 5000 && language.isEmpty) {
       rows('1000 cursors', 1000);
       rows('10000 selected', 1, selected: 10000);
     }
@@ -81,6 +91,9 @@ void main() {
     model.dispose();
   }
 }
+
+/// Characters that Node and VS Code have in the same order.
+String _hanDigit(String digit) => '一丁七万丈三上下不与'[int.parse(digit)];
 
 const _ids = [
   'editor.action.copyLinesDownAction',
