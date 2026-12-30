@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'char_code.dart';
+import 'platform.dart';
 import 'strings_data.dart';
 import 'uint.dart';
 
@@ -445,6 +446,9 @@ final RegExp _containsRtl = RegExp(
 /// Returns true if [str] contains any Unicode character that is classified as
 /// "R" or "AL".
 bool containsRtl(String str) {
+  // V8 finds where a match can begin faster than a loop. The VM does not, and other
+  // browsers were not measured.
+  if (kIsDart2js) return _containsRtl.hasMatch(str);
   for (var i = 0; i < str.length; i++) {
     // Most texts have none of the code units with which a match can begin, and
     // need no expression.

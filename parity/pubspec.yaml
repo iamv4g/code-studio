@@ -5,6 +5,7 @@ environment:
   sdk: ^3.14.0
 resolution: workspace
 dependencies:
+  avide_textmate: any
   donaco: any
   dextmate: any
 dev_dependencies:

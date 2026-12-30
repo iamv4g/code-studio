@@ -160,9 +160,19 @@ class const _Services()
   @override
   void requestRichLanguageFeatures(String languageId) {}
 
+  /// No text waits for a tokenizer here.
+  @override
+  bool hasRequestedRichLanguageFeatures(String languageId) => false;
+
+  @override
+  bool isRegisteredLanguageId(String languageId) => true;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+/// The languages of all texts here, of which there is one.
+const ILanguageService kCodeLanguages = _Services();
 
 /// The brackets and the rules for the indentation are those of TypeScript.
 class _Configurations() implements ILanguageConfigurationService {

@@ -9,7 +9,7 @@ A port of the VS Code editor (Monaco) from TypeScript to Dart, and a native code
 | [`donaco`](packages/donaco) | The editor core in pure Dart: text model, cursors, view model, logic of editor features | Started |
 | [`fonaco`](packages/fonaco) | The Flutter view: painting, text input, mouse, scrolling | Started, no view yet |
 | [`dextmate`](packages/dextmate) | Coloring by TextMate grammars in pure Dart: the scopes of a line and what a theme makes of them | Complete, without a cache |
-| [`avide_textmate`](packages/avide_textmate) | Joins the two: colors the texts of `donaco` by the grammars and themes that an app brings | Started |
+| [`avide_textmate`](packages/avide_textmate) | Joins the two: colors the texts of `donaco` by the grammars and themes that an app brings | Colors texts by grammars and themes, with languages within others. The fonts that a theme gives to tokens are not shown yet ([#333](https://github.com/iamv4g/code-studio/issues/333)) |
 | [`jonaco`](packages/jonaco) | The [Jaspr](https://jaspr.site) view, drawing with the DOM | Placeholder, after `fonaco` |
 | `code_studio` | The desktop app | Planned |
 
