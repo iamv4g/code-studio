@@ -1003,10 +1003,10 @@ ViewLayout.prototype.deltaScrollNow = function (left, top) {
 	this.setScrollPosition({ scrollLeft, scrollTop }, ScrollType.Immediate);
 };
 
-// A finger rests here before it leaves, so that the text does not go on. VS Code still
-// scrolls once more then, by nothing, and forgets the place that it was asked for before the
-// text became narrower. The port goes on only after a finger that moves, see
-// port/notes/view.md.
+// A drag ends here with movements by nothing, so that the text does not go on. VS Code then
+// still scrolls once more, by nothing, and forgets the place that it was asked for before
+// the text became narrower. The port goes on only after a finger that was moving when it
+// left, see port/notes/view.md.
 (Gesture.prototype as unknown as { inertia(): void }).inertia = () => { };
 
 function runFrame(): void {
