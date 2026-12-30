@@ -3,17 +3,22 @@ import 'dart:math' as math;
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/key_binding.dart';
 import '../../../common/commands/replace_command.dart';
+import '../../../common/commands/trim_trailing_whitespace_command.dart';
 import '../../../common/core/range.dart';
+import '../../../common/core/selection.dart';
 import '../../../common/cursor/cursor_type_edit_operations.dart';
 import '../../../common/cursor/cursor_type_operations.dart';
 import '../../../common/editor_common.dart';
+import '../../../common/model.dart';
 import 'copy_lines_command.dart';
+import 'line_edits.dart' as line_edits;
+import 'line_edits.dart' show EditsWithCursors, transposeLetters;
 import 'move_lines_command.dart';
 
 /// Changes the lines of the cursors, as a step of its own to undo.
 class const LinesCommand._(
   super.id,
-  final List<ICommand> Function(ICommandEditor editor) _getCommands, {
+  final List<ICommand?> Function(ICommandEditor editor) _getCommands, {
 
   /// Whether what is typed afterwards is another step to undo.
   final bool _endsUndoStep = true,
@@ -28,6 +33,79 @@ class const LinesCommand._(
       ..pushUndoStop()
       ..executeCommands(id, _getCommands(editor));
     if (_endsUndoStep) editor.pushUndoStop();
+  }
+}
+
+/// Changes the lines of the cursors by edits, as a step of its own to undo.
+class const LineEditsCommand._(
+  super.id,
+  final EditsWithCursors? Function(ITextModel model, List<Selection> selections)
+  _getEdits, {
+
+  /// Whether the view scrolls to where the cursors are afterwards.
+  final bool _revealsCursors = false,
+}) extends SimpleEditorCommand {
+  @override
+  bool isEnabled(ICommandEditor editor) =>
+      !editor.viewModel.cursorConfig.readOnly;
+
+  @override
+  void run(ICommandEditor editor, void arguments, String source) {
+    final viewModel = editor.viewModel;
+    if (_getEdits(viewModel.model, viewModel.selections) case (
+      :final edits,
+      :final selections,
+    )) {
+      editor
+        ..pushUndoStop()
+        ..executeEdits(id, edits, selections);
+      if (_revealsCursors) {
+        viewModel.revealAllCursors(kProgramSource, horizontally: true);
+      }
+      editor.pushUndoStop();
+    }
+  }
+}
+
+/// Deletes the white space at the end of all lines.
+///
+/// Its argument is whether the cursors stay where they are, with what is before
+/// them; the settings write it as `{"reason": "auto-save"}`.
+class const TrimTrailingWhitespaceEditorCommand._(super.id)
+    extends EditorCommand<bool> {
+  @override
+  bool isEnabled(ICommandEditor editor) =>
+      !editor.viewModel.cursorConfig.readOnly;
+
+  @override
+  ({bool arguments}) parseArguments(Object? json) => (
+    arguments: switch (json) {
+      {'reason': 'auto-save'} => true,
+      _ => false,
+    },
+  );
+
+  @override
+  void run(ICommandEditor editor, bool arguments, String source) {
+    final selections = editor.viewModel.selections;
+    // VS Code has it on, so that it is on without the setting.
+    final trimsStrings = switch (editor.getSetting(
+      'files.trimTrailingWhitespaceInRegexAndStrings',
+    )) {
+      null => true,
+      final value => isTruthy(value),
+    };
+    editor
+      ..pushUndoStop()
+      ..executeCommands(id, [
+        TrimTrailingWhitespaceCommand(selections.first, [
+          if (arguments)
+            for (final selection in selections) selection.position,
+        ], trimInRegexesAndStrings: trimsStrings),
+        // One command does it for all of the cursors.
+        for (final _ in selections.skip(1)) null,
+      ])
+      ..pushUndoStop();
   }
 }
 
@@ -122,7 +200,10 @@ List<ICommand> _insertLineBefore(ICommandEditor editor) =>
 List<ICommand> _insertLineAfter(ICommandEditor editor) =>
     _enterOperation(editor).insertLineAfter(editor.viewModel.selections);
 
-/// The commands that copy, move and indent whole lines.
+List<ICommand?> _transpose(ICommandEditor editor) =>
+    transposeLetters(editor.viewModel.model, editor.viewModel.selections);
+
+/// The commands for whole lines, and for what is beside a cursor in its line.
 abstract final class LinesCommands {
   static const copyLinesUp = LinesCommand._(
     'editor.action.copyLinesUpAction',
@@ -164,8 +245,42 @@ abstract final class LinesCommands {
     _insertLineAfter,
     endsUndoStep: false,
   );
+  static const deleteLines = LineEditsCommand._(
+    'editor.action.deleteLines',
+    line_edits.deleteLines,
+    revealsCursors: true,
+  );
+  static const deleteAllLeft = LineEditsCommand._(
+    'deleteAllLeft',
+    line_edits.deleteAllLeft,
+  );
+  static const deleteAllRight = LineEditsCommand._(
+    'deleteAllRight',
+    line_edits.deleteAllRight,
+  );
+  static const joinLines = LineEditsCommand._(
+    'editor.action.joinLines',
+    line_edits.joinLines,
+  );
 
-  static const all = [
+  /// Without a selection of several lines it is all of the text, as for the next.
+  static const reverseLines = LineEditsCommand._(
+    'editor.action.reverseLines',
+    line_edits.reverseLines,
+  );
+  static const deleteDuplicateLines = LineEditsCommand._(
+    'editor.action.removeDuplicateLines',
+    line_edits.deleteDuplicateLines,
+  );
+  static const transposeLetters = LinesCommand._(
+    'editor.action.transpose',
+    _transpose,
+  );
+  static const trimTrailingWhitespace = TrimTrailingWhitespaceEditorCommand._(
+    'editor.action.trimTrailingWhitespace',
+  );
+
+  static const all = <EditorCommand<Object?>>[
     copyLinesUp,
     copyLinesDown,
     duplicateSelection,
@@ -175,6 +290,14 @@ abstract final class LinesCommands {
     outdentLines,
     insertLineBefore,
     insertLineAfter,
+    deleteLines,
+    deleteAllLeft,
+    deleteAllRight,
+    joinLines,
+    reverseLines,
+    deleteDuplicateLines,
+    transposeLetters,
+    trimTrailingWhitespace,
   ];
 
   static const keyBindings = [
@@ -202,5 +325,26 @@ abstract final class LinesCommands {
     KeyBinding(insertLineAfter, [
       .new(.enter, ctrlCmd: true),
     ], weight: KeyBindingWeight.editorContrib),
+    KeyBinding(deleteLines, [
+      .new(.keyK, ctrlCmd: true, shift: true),
+    ], weight: KeyBindingWeight.editorContrib),
+    KeyBinding(
+      deleteAllLeft,
+      [],
+      mac: [.new(.backspace, ctrlCmd: true)],
+      weight: KeyBindingWeight.editorContrib,
+    ),
+    KeyBinding(
+      deleteAllRight,
+      [],
+      mac: [.new(.keyK, winCtrl: true), .new(.delete, ctrlCmd: true)],
+      weight: KeyBindingWeight.editorContrib,
+    ),
+    KeyBinding(
+      joinLines,
+      [],
+      mac: [.new(.keyJ, winCtrl: true)],
+      weight: KeyBindingWeight.editorContrib,
+    ),
   ];
 }

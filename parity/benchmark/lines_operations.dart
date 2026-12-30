@@ -73,6 +73,14 @@ const _ids = [
   'editor.action.indentLines',
   'editor.action.outdentLines',
   'editor.action.insertLineAfter',
+  'editor.action.deleteLines',
+  'deleteAllLeft',
+  'deleteAllRight',
+  'editor.action.joinLines',
+  'editor.action.reverseLines',
+  'editor.action.removeDuplicateLines',
+  'editor.action.transpose',
+  'editor.action.trimTrailingWhitespace',
 ];
 
 extension on String {

@@ -5,14 +5,19 @@ import { ICodeEditor } from '../../upstream/src/vs/editor/browser/editorBrowser.
 import { EditorAction, EditorExtensionsRegistry } from '../../upstream/src/vs/editor/browser/editorExtensions.js';
 import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config/editorConfiguration.js';
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
-import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { ISingleEditOperation } from '../../upstream/src/vs/editor/common/core/editOperation.js';
+import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
+import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
+import { Selection, SelectionDirection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { ICommand } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { EditSources } from '../../upstream/src/vs/editor/common/textModelEditSource.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import '../../upstream/src/vs/editor/contrib/linesOperations/browser/linesOperations.js';
+import { IConfigurationService } from '../../upstream/src/vs/platform/configuration/common/configuration.js';
 import { ServicesAccessor } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { describeSelection } from './cursors.js';
 import { createModel, createViewModel } from './cursorSetup.js';
@@ -28,34 +33,155 @@ interface Input {
 	insertSpaces: boolean;
 	options: Record<string, unknown>;
 	tokenized: number;
+	trimsStrings?: boolean;
 	steps: [string, any][];
 }
 
 const actions = new Map<string, EditorAction>([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action]));
 
+/** Selections with a line in common as one, and which of them are in it. The edits of upstream overlap for these. */
+function blocksOf(selections: Selection[], isEndLeftOut: boolean): { selection: Selection; members: number[] }[] {
+	const blocks: { selection: Selection; members: number[]; end: number }[] = [];
+	const order = selections.map((_, i) => i).sort((a, b) => Range.compareRangesUsingStarts(selections[a], selections[b]));
+	for (const i of order) {
+		const selection = selections[i];
+		const end = selection.endLineNumber - (isEndLeftOut && !selection.isSingleLine() && selection.endColumn === 1 ? 1 : 0);
+		const last = blocks.at(-1);
+		if (last && last.end >= selection.startLineNumber) {
+			const isLater = last.selection.getEndPosition().isBefore(selection.getEndPosition());
+			last.selection = Selection.fromPositions(last.selection.getStartPosition(), isLater ? selection.getEndPosition() : last.selection.getEndPosition());
+			last.members.push(i);
+			last.end = Math.max(last.end, end);
+		} else {
+			blocks.push({ selection, members: [i], end });
+		}
+	}
+	return blocks;
+}
+
+// What VS Code gets wrong with these actions, and what the port does; port/notes/cursor.md has the cases, "Lines". Upstream
+// gets the selections in a form in which it is right, or its cursors are put where the text went.
+const selectionsFor: Record<string, (selections: Selection[], model: TextModel) => Selection[]> = {
+	'editor.action.removeDuplicateLines': selections => blocksOf(selections, false).map(block => block.selection),
+	'editor.action.reverseLines': selections => blocksOf(selections, true).map(block => block.selection),
+	'editor.action.deleteLines': selections => {
+		// One inside of another ends the other one there.
+		const blocks = selections.map(selection => ({
+			startLineNumber: selection.startLineNumber,
+			endLineNumber: selection.endLineNumber - (selection.isSingleLine() || selection.endColumn > 1 ? 0 : 1),
+			positionColumn: selection.positionColumn,
+		})).sort((a, b) => a.startLineNumber - b.startLineNumber || a.endLineNumber - b.endLineNumber);
+		let end = 0;
+		return blocks.map(block => ({ ...block, endLineNumber: end = Math.max(end, block.endLineNumber) })) as unknown as Selection[];
+	},
+	'editor.action.joinLines': (selections, model) => {
+		const result: Selection[] = [];
+		for (const selection of selections.sort(Range.compareRangesUsingStarts)) {
+			const previous = result.at(-1);
+			// The edits of two overlap if one within a line is followed by one in the next line.
+			const lastLine = previous && previous.endLineNumber + (previous.isSingleLine() ? 1 : 0);
+			if (previous && selection.startLineNumber <= lastLine! && !(previous.isEmpty() && selection.startLineNumber === previous.endLineNumber)) {
+				result.pop();
+				const end = previous.getEndPosition().isBefore(selection.getEndPosition()) ? selection.getEndPosition() : previous.getEndPosition();
+				result.push(Selection.fromPositions(previous.getStartPosition(), end));
+			} else {
+				result.push(selection);
+			}
+		}
+		return result.map(selection => {
+			// An end in the white space that goes away is where the text begins.
+			const { endLineNumber: line, endColumn } = selection;
+			const firstColumn = model.getLineFirstNonWhitespaceColumn(line) || model.getLineMaxColumn(line);
+			return selection.isSingleLine() || endColumn >= firstColumn ? selection : Selection.fromPositions(selection.getStartPosition(), new Position(line, firstColumn));
+		});
+	},
+};
+
+/** Where `position` is after `ranges` were deleted, which are sorted and do not touch. */
+function moveWithDeleted(position: Position, ranges: Range[]): Position {
+	let { lineNumber, column } = position;
+	for (const range of ranges.filter(range => range.getEndPosition().isBeforeOrEqual(position)).reverse()) {
+		if (range.endLineNumber === lineNumber) {
+			column += range.startColumn - range.endColumn;
+		}
+		lineNumber -= range.endLineNumber - range.startLineNumber;
+		if (range.endLineNumber === position.lineNumber) {
+			position = range.getStartPosition();
+		}
+	}
+	return new Position(lineNumber, column);
+}
+
 /** Runs an action by its id in an editor that has only what the actions ask for. The benchmark uses it too. */
-export function createLinesEditor(model: TextModel, configuration: IEditorConfiguration, viewModel: ViewModel, service: ILanguageConfigurationService): (id: string, args?: unknown) => void {
+export function createLinesEditor(model: TextModel, configuration: IEditorConfiguration, viewModel: ViewModel, service: ILanguageConfigurationService, trimsStrings = true): (id: string, args?: unknown) => void {
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
 	const pushUndoStop = () => {
 		if (!isReadOnly) {
 			model.pushStackElement();
 		}
 	};
+	let running = '';
 	const editor = {
 		hasModel: () => true,
 		getModel: () => model,
-		getSelections: () => viewModel.getSelections(),
+		getSelections: () => {
+			const selections = viewModel.getSelections();
+			return selectionsFor[running]?.(selections, model) ?? selections;
+		},
 		getSelection: () => viewModel.getSelection(),
 		getOption: (option: EditorOption) => configuration.options.get(option),
 		_getViewModel: () => viewModel,
 		pushUndoStop,
-		executeCommands: (source: string, commands: ICommand[]) => viewModel.executeCommands(commands, source),
+		executeCommands: (source: string, commands: ICommand[]) => {
+			if (source === 'editor.action.transpose') {
+				// The first commands are not those of the first cursors if one of them has a selection, which gets lost.
+				const rest = commands.slice();
+				commands = viewModel.getSelections().map(selection => {
+					const isAtEnd = selection.getPosition().equals(model.getFullModelRange().getEndPosition());
+					return selection.isEmpty() && !isAtEnd ? rest.shift()! : null;
+				}) as ICommand[];
+			}
+			viewModel.executeCommands(commands, source);
+		},
+		executeEdits: (source: string, edits: ISingleEditOperation[], cursors?: Selection[]) => {
+			if (cursors && source.startsWith('deleteAll')) {
+				const ranges = edits.map(edit => Range.lift(edit.range));
+				const primary = viewModel.getSelection();
+				const isPrimary = (range: Range) => range.intersectRanges(primary) !== null;
+				cursors = [...ranges.filter(isPrimary).slice(-1), ...ranges.filter(range => !isPrimary(range))].map(range => Selection.fromPositions(moveWithDeleted(range.getStartPosition(), ranges.filter(other => other !== range))));
+			}
+			if (cursors && source === 'editor.action.removeDuplicateLines') {
+				const blocks = blocksOf(viewModel.getSelections(), false);
+				cursors = viewModel.getSelections().map((_, i) => cursors![blocks.findIndex(block => block.members.includes(i))]);
+			}
+			if (cursors && source === 'editor.action.joinLines') {
+				// So is a start in it.
+				cursors = cursors.map(cursor => cursor.getDirection() === SelectionDirection.RTL ? Selection.fromPositions(cursor.getPosition()) : cursor);
+			}
+			if (cursors && source === 'editor.action.reverseLines') {
+				const blocks = blocksOf(viewModel.getSelections(), true);
+				cursors = viewModel.getSelections().map((selection, i) => {
+					const { startLineNumber: start, endLineNumber: end } = edits[blocks.findIndex(block => block.members.includes(i))].range;
+					const moved = (line: number) => line <= end ? end - line + start : line;
+					return new Selection(moved(selection.selectionStartLineNumber), selection.selectionStartColumn, moved(selection.positionLineNumber), selection.positionColumn);
+				});
+			}
+			viewModel.executeEdits(source, edits, () => cursors ?? null, EditSources.unknown({ name: source }));
+		},
+		revealAllCursors: (horizontally: boolean) => viewModel.revealAllCursors('api', horizontally),
 	} as unknown as ICodeEditor;
-	const accessor = { get: (id: unknown) => id === ILanguageConfigurationService ? service : undefined } as unknown as ServicesAccessor;
+	const accessor = {
+		get: (id: unknown) => id === IConfigurationService ? { getValue: () => trimsStrings } : id === ILanguageConfigurationService ? service : undefined,
+	} as unknown as ServicesAccessor;
 	return (id, args) => {
 		// The precondition of each of them.
 		if (!isReadOnly) {
-			actions.get(id)!.run(accessor, editor, args ?? {});
+			running = id;
+			try {
+				actions.get(id)!.run(accessor, editor, args ?? {});
+			} finally {
+				running = '';
+			}
 		}
 	};
 }
@@ -68,7 +194,7 @@ export function linesOperations(input: Input): unknown {
 	const { tabSize, indentSize, insertSpaces } = input;
 	const model = createModel(input.lines.join(input.eol), service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 	const { configuration, viewModel } = createViewModel(model, input.options, service);
-	const execute = createLinesEditor(model, configuration, viewModel, service);
+	const execute = createLinesEditor(model, configuration, viewModel, service, input.trimsStrings);
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
 
 	const errors: string[] = [];
@@ -90,6 +216,10 @@ export function linesOperations(input: Input): unknown {
 					case 'type': viewModel.type(argument, 'keyboard'); break;
 					case 'undo': if (!isReadOnly) { model.undo(); } break;
 					case 'redo': if (!isReadOnly) { model.redo(); } break;
+					case 'editor.action.transpose':
+						// Upstream breaks a character of two units, and a line break of two into two of them.
+						if (viewModel.getSelections().some(({ positionLineNumber: line }) => /[\ud800-\udfff]/.test(model.getLineContent(line)) || model.getEOL() !== '\n')) { break; }
+					// falls through
 					default:
 						execute(kind, argument);
 				}

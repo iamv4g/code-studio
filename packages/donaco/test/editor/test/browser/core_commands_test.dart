@@ -949,6 +949,16 @@ class _SmoothEditor(@override final ViewModel viewModel)
   @override
   void executeCommands(String source, List<ICommand?> commands) {}
   @override
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]) => throw UnimplementedError();
+
+  @override
+  Object? getSetting(String name) => null;
+
+  @override
   Future<void> useClipboard(ClipboardAction action) =>
       throw UnimplementedError();
 }

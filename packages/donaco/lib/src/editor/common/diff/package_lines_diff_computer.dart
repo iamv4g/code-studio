@@ -1,10 +1,10 @@
+import '../../../base/common/strings.dart';
 import '../core/position.dart';
 import '../core/range.dart';
 import '../core/ranges/line_range.dart';
 import '../core/text/abstract_text.dart';
 import 'default_lines_diff_computer/algorithms/diff_algorithm.dart';
 import 'default_lines_diff_computer/default_lines_diff_computer.dart';
-import 'default_lines_diff_computer/utils.dart';
 import 'lines_diff_computer.dart';
 import 'range_mapping.dart';
 

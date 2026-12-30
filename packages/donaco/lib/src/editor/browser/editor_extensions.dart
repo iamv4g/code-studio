@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../../base/common/lifecycle.dart';
+import '../common/core/edit_operation.dart';
+import '../common/core/selection.dart';
 import '../common/editor_common.dart';
 import '../common/view_model.dart';
 import 'controller/edit_context/clipboard_utils.dart';
@@ -18,6 +20,19 @@ abstract interface class ICommandEditor {
   /// Runs one command for each cursor; null does nothing. [source] says who
   /// asks for it. Does nothing if the editor is read-only.
   void executeCommands(String source, List<ICommand?> commands);
+
+  /// Makes [edits], which the user can undo. The cursors go with the text, unless
+  /// [selections] says where they are afterwards. Does nothing if the editor is
+  /// read-only.
+  void executeEdits(
+    String source,
+    List<SingleEditOperation> edits, [
+    List<Selection>? selections,
+  ]);
+
+  /// The value of the setting [name] of the application for this text, or null if
+  /// there is none. It can be any value of JSON.
+  Object? getSetting(String name);
 
   /// Has a screen reader say [message] when it is free.
   void announce(String message);

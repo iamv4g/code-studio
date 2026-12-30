@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import '../../../../base/common/arrays_find.dart';
 import '../../../../base/common/char_code.dart';
+import '../../../../base/common/strings.dart';
 import '../../core/position.dart';
 import '../../core/range.dart';
 import '../../core/ranges/offset_range.dart';
 import 'algorithms/diff_algorithm.dart';
-import 'utils.dart';
 
 /// The characters of a part of some lines, with a line feed between two lines.
 class LinesSliceCharSequence._(

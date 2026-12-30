@@ -1,9 +1,13 @@
 import '../../../base/common/event.dart';
+import '../../../base/common/uri.dart';
 
 /// Where a value of the configuration is asked for.
 class const ConfigurationOverrides({
   /// The id of the language whose own settings win over the common ones.
   final String? overrideIdentifier,
+
+  /// The text whose folder can have settings of its own.
+  final ResourceUri? resource,
 });
 
 /// What changed in the configuration.

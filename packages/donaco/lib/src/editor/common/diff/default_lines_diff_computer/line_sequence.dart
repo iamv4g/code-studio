@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../../../base/common/strings.dart';
 import '../../core/ranges/offset_range.dart';
 import 'algorithms/diff_algorithm.dart';
 import 'utils.dart';
