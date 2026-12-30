@@ -793,6 +793,25 @@ void main() {
       },
     );
 
+    test(
+      'has left something out when lines above a guess end in another state',
+      () {
+        final tokenizer = create(
+          createModel('${numbered(1, 9)}\n/*\n${numbered(11, 20)}'),
+        );
+        final budget = budgetFor(1);
+        bool hasLeftOut(int from, int to) =>
+            refresh(tokenizer, budget, from, to).hasLeftOut;
+        expect(hasLeftOut(13, 15), isFalse);
+        expect(hasLeftOut(12, 14), isFalse);
+        expect(hasLeftOut(9, 12), isTrue);
+        expect(hasLeftOut(9, 12), isTrue);
+        refresh(tokenizer, budget, 9, 15, isLimited: false);
+        expect(hasLeftOut(9, 15), isFalse);
+        expect(hasLeftOut(8, 14), isFalse);
+      },
+    );
+
     test('can have no time for the state of a guess', () {
       final model = createModel(
         '${[for (var i = 0; i < 40; i++) '${' ' * i}$i'].join('\n')}\n',
