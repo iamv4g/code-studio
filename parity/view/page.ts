@@ -738,6 +738,20 @@ const style = document.createElement('style');
 style.textContent = '.monaco-editor .scroll-decoration, .asks-for-text [widgetId] { pointer-events: none; }';
 document.head.appendChild(style);
 
+// A space whose sign is part of the text is drawn as two characters, the second without a
+// width. On the right half of the space the browser gives the place between them, which
+// VS Code takes for the left side of the space, see port/notes/view.md. Here it is the right
+// side, which is nearer.
+const caretRangeFromPoint = document.caretRangeFromPoint;
+document.caretRangeFromPoint = function (x, y) {
+	const range = caretRangeFromPoint.call(this, x, y);
+	const { startContainer: text, startOffset: offset } = range ?? {};
+	if (range && text?.parentElement?.matches('.mtkw, .mtkz') && offset! > 0 && text.textContent![offset!] === '\u200c') {
+		range.setStart(text, offset! + 1);
+	}
+	return range;
+};
+
 // In the one row of pixels below a zone behind the last line the browser gives a letter
 // above the zone, the end of the text or, below some texts, nothing. The port always
 // gives the end, as VS Code does a pixel further down.
@@ -801,18 +815,6 @@ hits.createMouseTargetFromHitTestPosition = function (context, request, span, po
 			const isInFront = request.mouseContentHorizontalOffset - leftOf(startColumn) <= leftOf(endColumn) - request.mouseContentHorizontalOffset;
 			const injectedText = viewModel.getInjectedTextAt(new Position(startLineNumber, isInFront ? startColumn : endColumn));
 			return { ...target, detail: { mightBeForeignElement: !!injectedText, injectedText } };
-		}
-		// A space whose sign is part of the text is drawn as two characters. On its right
-		// half the browser gives the place between them, which VS Code takes for the left
-		// side. Where the space begins an injected text behind another one, it then
-		// answers with that one, on which the mouse is not.
-		const isSpace = startLineNumber === target.range.endLineNumber && viewModel.getLineContent(startLineNumber).slice(startColumn - 1, endColumn - 1) === ' ';
-		if (isSpace && span.matches('.mtkw, .mtkz')) {
-			const [before, own] = [startColumn, endColumn].map(column => viewModel.getInjectedTextAt(new Position(startLineNumber, column)));
-			const [left, right] = [startColumn, endColumn].map(column => context.visibleRangeForPosition(startLineNumber, column).left);
-			if (before && own && before.options !== own.options && request.mouseContentHorizontalOffset > (left + right) / 2) {
-				return { ...target, detail: { mightBeForeignElement: true, injectedText: own } };
-			}
 		}
 	}
 	return target;
@@ -1440,42 +1442,11 @@ function isAtHiddenLine(editor: IStandaloneCodeEditor, y: number): boolean {
 	return rowInLine < 5 && y < height && middle >= height - horizontalScrollbarHeight;
 }
 
-/**
- * Whether the mouse is where VS Code draws a space as two characters, as its sign is
- * part of the text, and where the space ends an injected text or stands beside one. It
- * then finds the place between the two on the right half of the space, and takes the
- * mouse for at its left side. See port/notes/view.md.
- */
-function isOnSignBesideInjected(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
-	const viewModel = editor._getViewModel()!;
-	const { viewLayout } = viewModel;
-	const line = viewLayout.getLineNumberAtVerticalOffset(viewLayout.getCurrentScrollTop() + y);
-	const text = viewModel.getLineContent(line);
-	const { _viewLines: lines } = (editor as unknown as { _modelData: { view: { _viewLines: ViewLines } } })._modelData.view;
-	const leftOf = (column: number) => lines.visibleRangeForPosition(new Position(line, column))?.left ?? NaN;
-	const hasInjected = (column: number) => viewModel.getInjectedTextAt(new Position(line, column)) !== null;
-	const isInside = (column: number) => viewModel.normalizePosition(new Position(line, column), PositionAffinity.None).column !== column;
-	const origin = editor.getLayoutInfo().contentLeft - viewLayout.getCurrentScrollLeft();
-	const box = editor.getContainerDomNode().getBoundingClientRect();
-	const { _visibleLines: visible } = lines as unknown as { _visibleLines: { getVisibleLine(line: number): { getDomNode(): HTMLElement } } };
-	const hasSign = (left: number) => [...visible.getVisibleLine(line).getDomNode().querySelectorAll('.mtkw, .mtkz')]
-		.flatMap(it => [...it.getClientRects()])
-		.some(it => it.left < box.left + left && box.left + left < it.right);
-	return text.split('').some((char, i) => {
-		if (char !== ' ' || isInside(i + 2) || !hasInjected(i + 1) && !hasInjected(i + 2)) {
-			return false;
-		}
-		const end = origin + leftOf(i + 2);
-		const middle = (origin + leftOf(i + 1) + end) / 2;
-		return middle - 1 <= x && x <= end + 1 && hasSign((middle + end) / 2);
-	});
-}
-
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
 	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
 	// Whether a scrollbar is seen depends on the time, and the minimap is not ported. In the margin there is never one.
-	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
+	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y);
 }
 
 /**
@@ -1500,7 +1471,7 @@ function isDragCompared(editor: IStandaloneCodeEditor, x: number, y: number): bo
 	const isOnMinimap = minimapLeft <= x && x < minimapLeft + minimapWidth;
 	const isOnRightScrollbar = width - verticalScrollbarWidth <= x && x <= width;
 	const isOnLowerScrollbar = height - horizontalScrollbarHeight <= y && y <= height;
-	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y) && !isOnSignBesideInjected(editor, x, y);
+	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y);
 }
 
 /** What VS Code finds under the mouse when it is moved to a place. */

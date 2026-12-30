@@ -2210,6 +2210,82 @@ final List<Map<String, Object?>> knownViewInputs = [
     'places': <Object?>[],
     'points': <Object?>[],
   },
+  // Columns are selected down to the edge, where the mouse is on the right half of a space
+  // that ends an injected text and whose sign is part of the text.
+  {
+    'text': 'ab\n' * 20 + 'ab',
+    'width': 500,
+    'height': 124,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 31,
+      'folding': false,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          for (var line = 6; line <= 21; line++)
+            {
+              'at': [line, 2],
+              'text': 'cd ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, y) in const [
+            ('down', 1000, 10),
+            ('move', 0, 150),
+            ('frame', 100, 150),
+            ('up', 20, 10),
+          ])
+            {'kind': kind, 'after': after, 'x': 119, 'y': y, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse is on such spaces in, in front of and behind injected texts.
+  {
+    'text': 'a  b\t\nab',
+    'width': 500,
+    'height': 124,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 31,
+      'folding': false,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final (column, text) in const [
+            (2, ' c  d '),
+            (3, ' ef '),
+            (6, '  '),
+          ])
+            {
+              'at': [1, column],
+              'text': text,
+            },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 86; x < 270; x++) [x, 10],
+    ],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

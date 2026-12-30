@@ -1161,50 +1161,6 @@ bool _isAtHiddenLine(TestEditor editor, num y) {
       middle >= height - horizontalScrollbarHeight;
 }
 
-/// Whether the mouse is on the right half of a space whose sign is part of the text,
-/// and which ends an injected text or stands beside one. `isOnSignBesideInjected` of
-/// `parity/view/page.ts` does the same.
-bool _isOnSignBesideInjected(TestEditor editor, num x, num y) {
-  final TestEditor(:layout, :viewModel, :view) = editor;
-  final line = layout.getLineNumberAtVerticalOffset(
-    layout.currentScrollTop + y.toDouble(),
-  );
-  final input = view.lines.getLineInput(line);
-  if (input == null) {
-    return false;
-  }
-  num leftOf(int column) =>
-      view.lines.visibleRangeForPosition(Position(line, column))?.left ??
-      double.nan;
-  bool hasInjected(int column) =>
-      viewModel.getInjectedTextAt(Position(line, column)) != null;
-  bool isInside(int column) =>
-      viewModel.normalizePosition(Position(line, column), .none).column !=
-      column;
-  final place = x - view.layoutInfo.contentLeft + layout.currentScrollLeft;
-  final RenderedLine(:parts, :characterMapping) = input.render();
-  // Not `findWhitespace`, which is for the signs behind the text: only here a single
-  // space in front of a tab has one with `boundary`.
-  bool hasSign(int column) =>
-      parts[characterMapping.getPartPosition(column).partIndex].className
-          .split(' ')
-          .any(const {'mtkw', 'mtkz'}.contains);
-  for (var i = 0; i < characterMapping.length - 1; i++) {
-    if (input.lineContent[i] != ' ' ||
-        isInside(i + 2) ||
-        !hasInjected(i + 1) && !hasInjected(i + 2) ||
-        !hasSign(i + 1)) {
-      continue;
-    }
-    final end = leftOf(i + 2);
-    final middle = (leftOf(i + 1) + end) / 2;
-    if (middle - 1 <= place && place <= end + 1) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /// Whether both sides can tell what is under the mouse.
 bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
@@ -1224,8 +1180,7 @@ bool _isCompared(TestEditor editor, num x, num y) {
           ) &&
       y < height - horizontalScrollbarHeight &&
       !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
-      !_isAtHiddenLine(editor, y) &&
-      !_isOnSignBesideInjected(editor, x, y);
+      !_isAtHiddenLine(editor, y);
 }
 
 /// The same for a drag. Past an edge it is only asked where the mouse is to the
@@ -1245,8 +1200,7 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
   return !isOnLowerScrollbar &&
       !(isOnMinimap && y >= 0) &&
       !(isOnRightScrollbar && y > height) &&
-      !_isAtHiddenLine(editor, y) &&
-      !_isOnSignBesideInjected(editor, x, y);
+      !_isAtHiddenLine(editor, y);
 }
 
 /// A place of the view in the text.
