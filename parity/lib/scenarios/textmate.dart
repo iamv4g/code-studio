@@ -190,8 +190,7 @@ class _Generator(
         final scope = _scopes[_index + 1];
         return {'include': rng.below(2) == 0 ? scope : '$scope#r0'};
       }
-      // There is no rule `r5`.
-      return {'include': '#r${after + 1 + rng.below(_rules - after)}'};
+      return {'include': _ruleOrMissing(after + 1 + rng.below(_rules - after))};
     }
     return {
       'include': switch (rng.below(8)) {
@@ -199,10 +198,15 @@ class _Generator(
         2 => r'$base',
         3 => _pick(rng, _scopes),
         4 => '${_pick(rng, _scopes)}#r${rng.below(_rules)}',
-        _ => '#r${rng.below(_rules + 1)}',
+        _ => _ruleOrMissing(rng.below(_rules + 1)),
       },
     };
   }
+
+  /// The rule with this [number], or what is not there: a rule, or a whole grammar.
+  String _ruleOrMissing(int number) => number < _rules
+      ? '#r$number'
+      : _pick(rng, const ['#r$_rules', 'gone', 'gone#r0']);
 
   _Json _rule(int depth, {required int? after}) {
     final kind = depth == 0 ? 0 : rng.below(12);
