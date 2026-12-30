@@ -1044,7 +1044,7 @@ void main() {
         options: EditorOptions(lineNumbersMinChars: 40),
       );
       // The margin is wider than the editor.
-      expect(shown.editor.view.contentArea.width, lessThan(0));
+      expect(shown.editor.view.layoutInfo.contentWidth, isNegative);
       shown
         ..add(overflowing(3, column: 12))
         ..scrollTo(left: 300);

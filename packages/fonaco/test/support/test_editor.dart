@@ -129,9 +129,16 @@ class TestEditor(
 
   ViewLayout get layout => viewModel.viewLayout;
 
+  /// The size of the part in which the text is seen.
   Size get size {
     final (top: _, left: _, :width, :height) = layout.currentViewport;
     return Size(width.toDouble(), height.toDouble());
+  }
+
+  /// The size of the editor, with which its layers are painted.
+  Size get outerSize {
+    final EditorEnvironment(:width, :height) = configuration.environment;
+    return Size(width, height);
   }
 
   /// Whether something wants to be called before the next frame.
@@ -191,8 +198,7 @@ class TestEditor(
       );
     }
     view.render();
-    final EditorEnvironment(:width, :height) = configuration.environment;
-    final size = Size(width, height);
+    final size = outerSize;
     return _picture(size, (canvas) {
       for (final layer in view.layers) {
         layer.paint(canvas, size);
@@ -202,8 +208,7 @@ class TestEditor(
 
   /// What only [layer] of the view paints, with [scale] pixels for a logical one.
   Future<TestPicture> drawLayer(EditorLayer layer, {double scale = 1}) {
-    final EditorEnvironment(:width, :height) = configuration.environment;
-    final size = Size(width, height);
+    final size = outerSize;
     return _picture(size * scale, (canvas) {
       canvas.scale(scale);
       layer.paint(canvas, size);
@@ -212,8 +217,7 @@ class TestEditor(
 
   /// What only [part] of a view paints, with [scale] pixels for a logical one.
   Future<TestPicture> drawPart(ViewPart part, {double scale = 1}) {
-    final EditorEnvironment(:width, :height) = configuration.environment;
-    final size = Size(width, height);
+    final size = outerSize;
     return _picture(size * scale, (canvas) {
       canvas.scale(scale);
       part.paint(canvas, size);

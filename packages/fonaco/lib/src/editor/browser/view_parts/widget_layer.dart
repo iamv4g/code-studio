@@ -512,9 +512,11 @@ abstract class RenderWidgetLayer<T extends Object>(
           if (child.part == part) child,
       ];
       final clip = _clips[part] ??= LayerHandle();
-      clip.layer = children.isEmpty
+      // The margin can be wider than the editor, and the text can be without room.
+      final seen = getAreaOf(part).intersect(Offset.zero & size);
+      clip.layer = children.isEmpty || seen.isEmpty
           ? null
-          : context.pushClipRect(needsCompositing, offset, getAreaOf(part), (
+          : context.pushClipRect(needsCompositing, offset, seen, (
               context,
               offset,
             ) {
