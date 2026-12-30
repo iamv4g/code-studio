@@ -46,6 +46,7 @@ import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
+import { linesOperations } from './linesOperations.js';
 import { lineRangeMapping } from './lineRangeMapping.js';
 import { linesSliceCharSequence } from './linesSliceCharSequence.js';
 import { sequenceOptimizations } from './sequenceOptimizations.js';
@@ -169,6 +170,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineEdit,
 	lineProjection,
 	linesLayout,
+	linesOperations,
 	lineRange,
 	lineRangeMapping,
 	linesSliceCharSequence,

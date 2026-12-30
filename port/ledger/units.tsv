@@ -300,7 +300,7 @@ src/vs/editor/common/diff/rangeMapping.ts	donaco	verified	428	packages/donaco/li
 src/vs/editor/common/diff/verifyLinesDiff.ts	donaco	verified	35	packages/donaco/lib/src/editor/common/diff/verify_lines_diff.dart	packages/donaco/test/editor/test/node/diffing/verify_lines_diff_test.dart	
 src/vs/editor/common/editorAction.ts	donaco	todo	33			
 src/vs/editor/common/editorCommon.ts	donaco	partial	783	packages/donaco/lib/src/editor/common/editor_common.dart	packages/donaco/test/editor/test/common/cursor/command_executor_test.dart;packages/donaco/test/editor/test/common/controller/cursor_collection_test.dart	Only ICommand with what it uses, ScrollType and the sources of a change. Open: the rest, for the units that need it
-src/vs/editor/common/editorContextKeys.ts	donaco	todo	101			
+src/vs/editor/common/editorContextKeys.ts	donaco	todo	101			isEnabled of a command, and when and whileInWidget of KeyBinding, take the place of the keys that a contribution asks for; port/notes/cursor.md. Open until the last contribution that reads it is ported
 src/vs/editor/common/editorFeatures.ts	donaco	todo	29			
 src/vs/editor/common/editorTheme.ts	donaco	verified	34	packages/donaco/lib/src/editor/common/editor_theme.dart	packages/donaco/test/editor/test/common/editor_theme_test.dart	
 src/vs/editor/common/encodedTokenAttributes.ts	donaco	verified	193	packages/donaco/lib/src/editor/common/encoded_token_attributes.dart	packages/donaco/test/editor/test/common/encoded_token_attributes_test.dart;packages/donaco/test/editor/test/common/core/line_tokens_test.dart	
@@ -570,7 +570,7 @@ src/vs/editor/contrib/hover/browser/resizableContentWidget.ts	tbd	todo	108
 src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplace.ts	tbd	todo	179			
 src/vs/editor/contrib/inPlaceReplace/browser/inPlaceReplaceCommand.ts	tbd	todo	48			
 src/vs/editor/contrib/indentation/browser/indentation.ts	tbd	todo	653			
-src/vs/editor/contrib/indentation/common/indentUtils.ts	tbd	todo	36			
+src/vs/editor/contrib/indentation/common/indentUtils.ts	donaco	verified	36	packages/donaco/lib/src/editor/contrib/indentation/common/indent_utils.dart	packages/donaco/test/editor/contrib/indentation/test/common/indent_utils_test.dart;packages/donaco/test/editor/contrib/lines_operations/test/browser/move_lines_command_test.dart	Also the scenario linesOperations
 src/vs/editor/contrib/indentation/common/indentation.ts	tbd	todo	126			
 src/vs/editor/contrib/inlayHints/browser/inlayHints.ts	tbd	todo	171			
 src/vs/editor/contrib/inlayHints/browser/inlayHintsContribution.ts	tbd	todo	12			
@@ -636,9 +636,9 @@ src/vs/editor/contrib/inlineProgress/browser/inlineProgress.ts	tbd	todo	171
 src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLine.ts	tbd	todo	38			
 src/vs/editor/contrib/insertFinalNewLine/browser/insertFinalNewLineCommand.ts	tbd	todo	46			
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	tbd	todo	49			
-src/vs/editor/contrib/linesOperations/browser/copyLinesCommand.ts	tbd	todo	94			
-src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	tbd	todo	1416			
-src/vs/editor/contrib/linesOperations/browser/moveLinesCommand.ts	tbd	todo	421			
+src/vs/editor/contrib/linesOperations/browser/copyLinesCommand.ts	donaco	verified	94	packages/donaco/lib/src/editor/contrib/lines_operations/browser/copy_lines_command.dart	packages/donaco/test/editor/contrib/lines_operations/test/browser/copy_lines_command_test.dart;packages/donaco/test/editor/contrib/lines_operations/test/browser/lines_commands_test.dart	Also the scenario linesOperations
+src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	donaco	partial	1416	packages/donaco/lib/src/editor/contrib/lines_operations/browser/lines_operations.dart	packages/donaco/test/editor/contrib/lines_operations/test/browser/copy_lines_command_test.dart;packages/donaco/test/editor/contrib/lines_operations/test/browser/lines_commands_test.dart;packages/donaco/test/editor/contrib/lines_operations/test/browser/lines_operations_test.dart	The commands that copy, move and indent lines and insert one; port/notes/cursor.md. Open: those that delete, join, reverse, sort and trim lines or change the case, with their tests in linesOperations.test.ts, and the keys with a sign or with two parts
+src/vs/editor/contrib/linesOperations/browser/moveLinesCommand.ts	donaco	verified	421	packages/donaco/lib/src/editor/contrib/lines_operations/browser/move_lines_command.dart	packages/donaco/test/editor/contrib/lines_operations/test/browser/lines_commands_test.dart;packages/donaco/test/editor/contrib/lines_operations/test/browser/move_lines_command_test.dart	Also the scenario linesOperations
 src/vs/editor/contrib/linesOperations/browser/sortLinesCommand.ts	tbd	todo	112			
 src/vs/editor/contrib/linkedEditing/browser/linkedEditing.ts	tbd	todo	480			
 src/vs/editor/contrib/links/browser/getLinks.ts	tbd	todo	197			
