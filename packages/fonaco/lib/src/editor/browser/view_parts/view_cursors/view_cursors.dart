@@ -328,7 +328,7 @@ class ViewCursors(
       room: Rect.fromLTWH(
         contentLeft.toDouble(),
         0,
-        math.max(0, contentWidth).toDouble(),
+        contentWidth.toDouble(),
         height.toDouble(),
       ),
       hasSideBorders: type.isHighContrast && !selections.first.isEmpty,

@@ -4,6 +4,7 @@ library;
 import 'dart:ui' as ui;
 
 import 'package:donaco/donaco.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view/placed_paint.dart';
@@ -250,6 +251,14 @@ void main() {
         if (ink.isNotEmpty) {
           beside[kind] = ink;
         }
+        // Without room nothing is made for them.
+        expect(
+          tester.layers.whereType<ClipRectLayer>(),
+          kind == 'zone' || kind == 'content' || shape.$1.isEmpty
+              ? isEmpty
+              : hasLength(1),
+          reason: kind,
+        );
       }
       expect(beside, isEmpty);
     });
@@ -268,6 +277,30 @@ void main() {
       expect(_inkAround(await _picture(tester), shape.$1), isEmpty);
     });
   }
+
+  testWidgets('a screen reader finds no widget of the margin beside the '
+      'editor', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final shown = ShownEditor(
+      tester,
+      zoneMarginBuilder: (_, _) =>
+          Semantics(label: 'beside a zone', child: const SizedBox.expand()),
+    );
+    shown.editor.view.zones.changeZones(
+      (change) => change.add(ViewZone(afterLineNumber: 1)),
+    );
+    await setWindow(tester);
+    await shown.show(at: _kPlace);
+    await narrow(tester, shown, _narrow['a wide margin']!);
+    final node = tester.getSemantics(find.bySemanticsLabel('beside a zone'));
+    var place = node.rect;
+    for (SemanticsNode? it = node; it != null; it = it.parent) {
+      place = MatrixUtils.transformRect(it.transform ?? .identity(), place);
+    }
+    expect(place.left, _kPlace.dx);
+    expect(place.right, _kPlace.dx + 400);
+    semantics.dispose();
+  });
 
   for (final usesAtlas in const [true, false]) {
     final letters = usesAtlas ? 'the atlas' : 'paragraphs';
@@ -318,6 +351,7 @@ void main() {
       (Size(400, 0), noArrows),
       (Size(400, 0), arrows),
       (Size(400, 10), arrows),
+      (Size(400, 3), noArrows),
       (Size(0, 240), noArrows),
       (Size(2, 3), noArrows),
     ]) {
