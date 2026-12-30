@@ -53,7 +53,7 @@ To compare with the graphics (`BlendMode.difference`, all differences added up i
 
 `flutter test` runs `glyph_atlas_test.dart`, `glyph_sheet_test.dart`, `glyph_pairs_test.dart` and `placed_paint_test.dart` on Linux, macOS and Windows in the jobs that exist. They compare whole pictures with and without the atlas: 36 sizes and scales, each kind of parent, lines that overlap, other fonts, themes, zoom, and more letters than there is room for. At most 1 of 255 is different, where a pixel is rounded once more.
 
-That engine is not the one of an application. `packages/fonaco/test/app_pixels.dart` makes the same comparison in one, with the fonts of the system. By it: on Windows 160 of 160 cases equal, byte for byte, before the last change of how the images are checked. For the version of the trial that had all that is above but the pairs: on Linux with Impeller 128 of 128, on macOS with Metal 192, and with Skia, CanvasKit and Skwasm at most 1 of 255.
+That engine is not the one of an application. `packages/fonaco/test/app_pixels.dart` makes the same comparison in one, with the fonts of the system. By it: on Windows 160 of 160 cases are equal, byte for byte. On macOS with Metal all 192 are right: 68 are equal, and in the others at most 40 color values are different, by 1 of 255. For the version of the trial that had all that is above but the pairs: on Linux with Impeller 128 of 128 equal, and with Skia, CanvasKit and Skwasm at most 1 of 255.
 
 **Run it again after a change of what is drawn from the atlas, and after an update of Flutter.** No job does it, as it needs a window and graphics. `APP` is a new directory outside of the repository:
 
@@ -83,6 +83,8 @@ So a whole window of Flutter most likely stays as it was, with the atlas or with
 In a browser it was tried, with the trial, on 2026-12-29: a page lost all its WebGL contexts and got back those that it still used (`WEBGL_lose_context`, CanvasKit and Skwasm). Before, meanwhile and after further scrolling the text was as without the atlas, at most 1 of 255 beside it.
 
 ## What is worse than without it
+
+The layer of the text looks at its place in each frame (`PlacedLayer.alwaysNeedsAddToScene`). So the layers around the editor are given to the engine again in each frame of anything else in the window, and not kept from the frame before. At rest there is no frame. What it costs with an animation beside the editor is not measured.
 
 The numbers are in [speed.md](speed.md), "Text from an atlas of glyphs".
 

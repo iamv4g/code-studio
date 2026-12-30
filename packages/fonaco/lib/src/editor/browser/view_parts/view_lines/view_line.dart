@@ -141,6 +141,13 @@ class ViewLine() implements IVisibleLine {
     ?..paint(canvas, origin, from: from, to: to, atlas: atlas)
     ..release(from: from, to: to);
 
+  /// See [LineText.prepareParagraphs].
+  bool prepareParagraphs({
+    required double from,
+    required double to,
+    required bool Function() mayGoOn,
+  }) => _text?.prepareParagraphs(from: from, to: to, mayGoOn: mayGoOn) ?? true;
+
   @override
   void dispose() => clear();
 }

@@ -2648,6 +2648,13 @@ void main() {
   group('ViewLine', () {
     setUp(() => line = ViewLine());
 
+    test('one that could not be made waits for nothing', () {
+      // Else the text would ask for one picture after another.
+      expect(
+        line.prepareParagraphs(from: 0, to: 9, mayGoOn: () => false),
+        isTrue,
+      );
+    });
     tearDown(() => line.dispose());
 
     test('has no width as long as it has no text', () {

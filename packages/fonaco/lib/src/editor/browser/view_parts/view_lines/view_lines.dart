@@ -275,7 +275,7 @@ class ViewLines(
     final top = bigNumbersDelta - _layout.currentScrollTop;
     final scrollLeft = _layout.currentScrollLeft;
     final boxWidth = _layout.scrollWidth.toDouble();
-    final atlas = _beginWithAtlas(canvas, picture);
+    final atlas = _beginWithAtlas(canvas, size, picture);
     for (final (i, offset) in relativeVerticalOffset.indexed) {
       final lineNumber = startLineNumber + i;
       final line = _lines[lineNumber];
@@ -299,13 +299,52 @@ class ViewLines(
 
   /// Returns what plain text comes from in [picture], or null if all of it has to be
   /// paragraphs.
-  GlyphAtlas? _beginWithAtlas(Canvas canvas, TextPicture picture) {
+  GlyphAtlas? _beginWithAtlas(Canvas canvas, Size size, TextPicture picture) {
+    final TextPicture(:place, :draftPlace) = picture;
     final atlas = _currentAtlas;
     if (atlas == null) {
       return null;
     }
     picture.atlasScale = atlas.scale;
+    if (place == null && draftPlace == null) {
+      return null;
+    }
+    picture.isDraft =
+        !atlas.canDrawAt(place) &&
+        atlas.canDrawAt(draftPlace) &&
+        !_prepareParagraphs(_viewport!.lines, size);
     return atlas.begin(canvas, picture) ? atlas : null;
+  }
+
+  /// Makes some of the paragraphs that the atlas has spared until now. All at once
+  /// would be the work of several pictures, just when something begins to move. Returns
+  /// whether all are there.
+  bool _prepareParagraphs(PartialViewLinesViewportData lines, Size size) {
+    final boxWidth = _layout.scrollWidth.toDouble();
+    final watch = Stopwatch()..start();
+    // At least one, so that it comes to an end on a slow machine too
+    var isFirst = true;
+    bool mayGoOn() {
+      final result = isFirst || watch.elapsed < GlyphAtlas.draftTime;
+      isFirst = false;
+      return result;
+    }
+
+    for (var i = 0; i < lines.relativeVerticalOffset.length; i++) {
+      final line = _lines[lines.startLineNumber + i];
+      if (line == null) {
+        continue;
+      }
+      final left = line.leftIn(boxWidth) - _layout.currentScrollLeft;
+      if (!line.prepareParagraphs(
+        from: -left,
+        to: size.width - left,
+        mayGoOn: mayGoOn,
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// What draws the characters. Another one after a change of how they look.
