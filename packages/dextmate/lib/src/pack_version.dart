@@ -3,4 +3,4 @@
 
 /// Belongs to one state of this library. A pack from another one is not used. It is a
 /// number of 32 bits in hexadecimal digits.
-const kPackVersion = '62dbcaf7';
+const kPackVersion = 'bbd34d1a';
