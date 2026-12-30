@@ -270,6 +270,35 @@ void main() {
       );
     });
 
+    test('is there at once in the lines that an editor shows', () async {
+      final coloring = createColoring()..add(kToyLanguage);
+      final model = open('if\nif');
+      await settle();
+      final view = model.onBeforeAttached()
+        ..setVisibleLines([
+          (startLineNumber: 1, endLineNumber: 2),
+        ], stabilized: true);
+      addTearDown(() => model.onBeforeDetached(view));
+      expect(model.colorsOf(2, isForced: false), 'if #0000ff bold');
+      coloring.theme = light;
+      expect(model.colorsOf(1, isForced: false), 'if #abcdef');
+      expect(model.colorsOf(2, isForced: false), 'if #abcdef');
+    });
+
+    test('that is the same one changes nothing', () async {
+      final coloring = createColoring()..add(kToyLanguage);
+      final model = open('if');
+      await settle();
+      var changes = 0;
+      final listener = tokenizationRegistry.onDidChange.listen(
+        (_) => changes++,
+      );
+      addTearDown(listener.dispose);
+      coloring.theme = dark;
+      expect(changes, 0);
+      expect(model.colorsOf(1), 'if #0000ff bold');
+    });
+
     test('counts for a grammar that comes later', () async {
       final ready = Completer<String>();
       final coloring = createColoring(readGrammar: (_) => ready.future)
@@ -397,7 +426,47 @@ void main() {
         model.colorsOf(1),
         'if #0000ff bold,  <calc> #111111, 1 #111111, </calc> #111111',
       );
+      await settle();
       expect(errors.single, isA<FormatException>());
+    });
+
+    test('is included and cannot be read leaves both without', () async {
+      createColoring(
+        readGrammar: (scopeName) async => scopeName == 'source.calc'
+            ? throw StateError('no file')
+            : kGrammars[scopeName],
+      ).add(kToyLanguage);
+      final model = open('if');
+      await settle();
+      expect(errors.single, isA<StateError>());
+      expect(model.tokenization.hasTokens, isFalse);
+    });
+
+    test('shows its error only in a line tells it after the line', () async {
+      late final ITextModel other;
+      var isTold = false;
+      final coloring = TextMateColoring(
+        languages: services.languages,
+        readGrammar: (scopeName) async =>
+            scopeName == 'source.calc' ? '{"patterns": [}' : kToy,
+        theme: dark,
+        onError: (_, _) {
+          isTold = true;
+          other.tokenization.forceTokenization(1);
+        },
+      )..add(kToyLanguage);
+      addTearDown(coloring.dispose);
+      other = open('"');
+      final model = open('x');
+      await settle();
+      model.replace(const Range(1, 1, 1, 2), '<calc>1</calc> if "s"');
+      expect(
+        model.colorsOf(1),
+        endsWith('</calc>  #111111, if #0000ff bold,   #111111, "s" #ff0000'),
+      );
+      expect(isTold, isFalse);
+      await settle();
+      expect(isTold, isTrue);
     });
 
     test('failed can be tried again', () async {
@@ -417,6 +486,16 @@ void main() {
       expect(model.colorsOf(1), 'if #0000ff bold');
       expect(errors, hasLength(1));
     });
+  });
+
+  test('a language that nobody has registered has no colors', () async {
+    createColoring().add(
+      const TextMateLanguage('later', scopeName: 'source.toy'),
+    );
+    final model = open('if')..setLanguage('later');
+    await settle();
+    expect(read, isEmpty);
+    expect(model.tokenization.hasTokens, isFalse);
   });
 
   test('takes in the rules of grammars that are injected', () async {
@@ -494,6 +573,33 @@ void main() {
       model.colorsOf(1);
       expect(model.tokenization.hasTokens, isFalse);
       expect(tokenizationRegistry.get('toy'), isNull);
+    });
+
+    test('of the last one does not bring back the one before', () async {
+      final coloring = createColoring()..add(kToyLanguage);
+      final last = coloring.add(kToyLanguage);
+      final model = open('if');
+      await settle();
+      expect(model.colorsOf(1), 'if #0000ff bold');
+      last.dispose();
+      model.colorsOf(1);
+      expect(model.tokenization.hasTokens, isFalse);
+    });
+
+    test('of all is the end also for what comes after it', () async {
+      final first = createColoring()..dispose();
+      createColoring().add(kToyLanguage);
+      final model = open('if');
+      await settle();
+      first
+        ..theme = themeOf(const [])
+        ..add(const TextMateLanguage('calc', scopeName: 'source.calc'));
+      expect(model.colorsOf(1), 'if #0000ff bold');
+      read.clear();
+      final other = open('1', language: 'calc');
+      await settle();
+      expect(read, isEmpty);
+      expect(other.tokenization.hasTokens, isFalse);
     });
 
     for (final (name, isAll) in [('a language', false), ('all', true)]) {

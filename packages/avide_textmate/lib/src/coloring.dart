@@ -49,9 +49,9 @@ class TextMateColoring({
   List<String> Function(String scopeName)? injectionsOf,
   required var TextMateTheme _theme,
 
-  /// Is told when a grammar cannot be read or is not valid. A language without its
-  /// grammar stays without colors, and one that only includes it goes on without its
-  /// rules.
+  /// Is told of each error of a grammar. If one cannot be read, all languages that need
+  /// it stay without colors. One that is not valid is only left out where another one
+  /// includes it.
   final void Function(Object error, StackTrace stackTrace) _onError =
       onUnexpectedError,
 
@@ -62,7 +62,13 @@ class TextMateColoring({
     _grammars = dextmate.GrammarRegistry(
       read: readGrammar,
       injectionsOf: injectionsOf,
-      onInvalid: (error) => _report(error, .current),
+      onInvalid: (error) {
+        final stackTrace = StackTrace.current;
+        // This can be in the middle of a line, where nobody may ask for tokens.
+        scheduleMicrotask(() {
+          if (!store.isDisposed) _onError(error, stackTrace);
+        });
+      },
     );
     tokenizationRegistry.setColorMap(_theme.colorMap);
   }
@@ -76,7 +82,9 @@ class TextMateColoring({
   /// How the code looks. After a change all texts get their colors anew.
   TextMateTheme get theme => _theme;
   set theme(TextMateTheme value) {
+    if (identical(value, _theme)) return;
     _theme = value;
+    if (store.isDisposed) return;
     _supports.forEach(
       (support, language) => support.encoder = _encoderFor(language),
     );
@@ -87,8 +95,13 @@ class TextMateColoring({
   /// Colors the texts in [language] until the result is disposed of. The texts can be
   /// open already.
   ///
-  /// The languages within this one count if they are registered when its grammar is read.
+  /// If a language is added twice, only the last one counts, also after its end.
+  ///
+  /// The language has to be registered when a text asks for its colors. Those within it
+  /// count if they are registered when its grammar is read. After the end of the coloring
+  /// this does nothing.
   IDisposable add(TextMateLanguage language) {
+    if (store.isDisposed) return Disposable.none;
     final grammar = _LazyGrammar(this, language);
     final registration = tokenizationRegistry.registerFactory(
       language.id,
@@ -97,20 +110,18 @@ class TextMateColoring({
     if (_languages.hasRequestedRichLanguageFeatures(language.id)) {
       unawaited(tokenizationRegistry.getOrCreate(language.id));
     }
-    return registerDisposable(
+    late final IDisposable added;
+    return added = registerDisposable(
       toDisposable(() {
         grammar.dispose();
         registration.dispose();
+        store.deleteAndLeak(added);
       }),
     );
   }
 
   dextmate.TokenEncoder _encoderFor(dextmate.GrammarConfiguration language) =>
       dextmate.TokenEncoder(_theme.tokenTheme, language);
-
-  void _report(Object error, StackTrace stackTrace) {
-    if (!store.isDisposed) _onError(error, stackTrace);
-  }
 }
 
 /// Reads the grammar of a language when the first text needs it.
@@ -129,6 +140,8 @@ class _LazyGrammar(
 
   @override
   Future<ITokenizationSupport?> get tokenizationSupport async {
+    final languages = _coloring._languages;
+    if (!languages.isRegisteredLanguageId(_language.id)) return null;
     final dextmate.Grammar? grammar;
     try {
       grammar = await _coloring._grammars.load(_language.scopeName);
@@ -138,7 +151,6 @@ class _LazyGrammar(
     }
     if (grammar == null || _isDisposed) return null;
 
-    final languages = _coloring._languages;
     final codec = languages.languageIdCodec;
     final languageId = codec.encodeLanguageId(_language.id);
     final configuration = dextmate.GrammarConfiguration(

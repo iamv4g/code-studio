@@ -81,6 +81,56 @@ void main() {
     expect(theme.colorMap, hasLength(3));
   });
 
+  test('a color has one number, however it is written', () {
+    final theme = TextMateTheme(
+      [
+        {
+          'tokenColors': [
+            _rule('a', '#ABC'),
+            _rule('b', '#aabbcc'),
+            _rule('c', '#AABBCCff'),
+            _rule('d', '#abcF'),
+          ],
+        },
+      ],
+      foreground: color('#010101'),
+      background: color('#020202'),
+    );
+    expect(theme.colorMap, hasLength(4));
+    expect(theme.colorMap.last.formatHex(), '#aabbcc');
+  });
+
+  test('what is no color gives none, and the rest of its rule counts', () {
+    for (final wrong in ['red', '#ab', '#abcde', '#abcdefa', '#abcdefg', '']) {
+      expect(
+        _colors([
+          {
+            'tokenColors': [_rule('a', wrong), _rule('b', '#bb0000')],
+          },
+        ]),
+        [null, '#bb0000ff', ...around],
+        reason: wrong,
+      );
+    }
+    final bold = TextMateTheme(
+      [
+        {
+          'tokenColors': [
+            {
+              'scope': 'a',
+              'settings': {'foreground': 1, 'fontStyle': 'bold'},
+            },
+          ],
+        },
+      ],
+      foreground: color('#010101'),
+      background: color('#020202'),
+    );
+    final style = bold.tokenTheme.rulesFor('a').first.style;
+    expect(style.fontStyle, isNot(bold.tokenTheme.defaults.fontStyle));
+    expect(style.foreground, 0);
+  });
+
   test('what has no scope does not count, and neither what is no rule', () {
     expect(
       _colors([

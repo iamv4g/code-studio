@@ -32,15 +32,35 @@ class TextMateTheme {
   static Iterable<Object?> _rulesOf(Map<String, Object?> file) =>
       switch (file) {
         {'settings': final List<Object?> rules} ||
-        {'tokenColors': final List<Object?> rules} => rules.where(_hasScope),
+        {'tokenColors': final List<Object?> rules} => [
+          for (final rule in rules)
+            if (rule case {
+              'scope': String(isEmpty: false) || List<Object?>(),
+              'settings': final Map<String, Object?> settings,
+            })
+              {
+                ...rule,
+                'settings': {
+                  ...settings,
+                  'foreground': _colorOf(settings['foreground']),
+                  'background': _colorOf(settings['background']),
+                },
+              },
+        ],
         _ => const [],
       };
 
-  static bool _hasScope(Object? rule) => switch (rule) {
-    {'scope': final String scope} => scope.isNotEmpty,
-    {'scope': List<Object?>()} => true,
-    _ => false,
-  };
+  static final _hexColor = RegExp(
+    r'^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$',
+    caseSensitive: false,
+  );
+
+  /// Writes the same color always in the same way, so that it gets one number. What is
+  /// no color counts as none.
+  static String? _colorOf(Object? color) =>
+      color is String && _hexColor.hasMatch(color)
+      ? EditorColor.fromHex(color).formatHexA(compact: true)
+      : null;
 
   @internal
   final TokenTheme tokenTheme;
