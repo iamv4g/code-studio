@@ -38,8 +38,8 @@ extension WhitespaceSigns on RenderLineInput {
       case .all:
         addFrom(0, end);
       case .selection:
-        // Two selections that touch at an injected text can both have a part of it
-        // when the line is wrapped inside it.
+        // Selections can overlap: with `multiCursorMergeOverlapping` off, or when they
+        // touch at an injected text and the line is wrapped inside it.
         var next = 0;
         for (final OffsetRange(:start, :endExclusive) in selected) {
           addFrom(math.max(start, next), math.min(endExclusive, end));

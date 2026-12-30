@@ -98,7 +98,7 @@ Where it differs:
 - **`DomPosition` is `PartPosition`**, and `getDomPosition` is `getPartPosition`: a part need not be an element of a page.
 - **`ForeignElementType` is two flags**, `hasForeignElementsBefore` and `hasForeignElementsAfter`.
 - **The lists of the caller stay as they are.** Upstream sorts the selections in place.
-- **Each character asks for one selection at most upstream**, so that empty selections before it could hide the next. The view gives only those that have characters, and the result is the same for them.
+- **Each character asks for one selection at most upstream**, so that empty selections before it could hide the next. The view gives only those that have characters, and the result is the same for them as long as they do not overlap. Where three or more do, upstream can miss a selected space, and here each has its sign, see [view.md](view.md).
 
 ## Decorations
 
