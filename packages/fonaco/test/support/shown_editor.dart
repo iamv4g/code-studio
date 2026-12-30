@@ -13,7 +13,7 @@ import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dar
 import 'test_editor.dart';
 import 'test_input.dart';
 
-/// An editor in the corner of the window, 400 by 240 pixels, with lines of 24 pixels and
+/// An editor in the corner of the window, at first 400 by 240 pixels, with lines of 24 pixels and
 /// characters of 12. Its widgets are shown by the builders.
 class ShownEditor(
   final WidgetTester _tester, {
@@ -28,6 +28,8 @@ class ShownEditor(
   /// Whether there is an [Overlay], as in each application.
   final bool hasWindow = false,
 }) {
+  Size size = const Size(400, 240);
+
   final TestEditor editor = TestEditor(
     text ?? List.filled(1000, 'x' * 100).join('\n'),
     options: options,
@@ -76,9 +78,8 @@ class ShownEditor(
                   view: editor.view,
                   keyBindings: kTestKeyBindings,
                   focusNode: textFocus,
-                  child: SizedBox(
-                    width: 400,
-                    height: 240,
+                  child: SizedBox.fromSize(
+                    size: size,
                     child: around(
                       EditorViewport(
                         key: key,

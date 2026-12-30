@@ -654,7 +654,7 @@ class _TextPicture(final TestEditor _editor) {
       return places;
     }
     final canvas = _TextPlaces();
-    _editor.view.textLayer.paint(canvas, _editor.size);
+    _editor.view.textLayer.paint(canvas, _editor.outerSize);
     return _places = canvas.places;
   }
 }
@@ -1383,7 +1383,10 @@ _Json _lineOf(
   final isCovered =
       contentWidth <= 0 ||
       contentLeft >= editor.configuration.environment.width;
-  if (text != '' && !(isCovered && rows.isEmpty)) {
+  if (isCovered && rows.isNotEmpty) {
+    return {'left': 'painted without room for it', 'text': text};
+  }
+  if (text != '' && !isCovered) {
     if (rows.isEmpty) {
       return {'top': null, 'height': height, 'text': text};
     }
@@ -1688,7 +1691,7 @@ List<Object?>? _rulerOf(TestEditor editor) {
     return null;
   }
   final canvas = _BoxCanvas();
-  editor.view.overviewRulerLayer.paint(canvas, editor.size);
+  editor.view.overviewRulerLayer.paint(canvas, editor.outerSize);
   final EditorLayoutInfo(:width, :contentWidth, :overviewRuler) = options.get(
     .layoutInfo,
   );

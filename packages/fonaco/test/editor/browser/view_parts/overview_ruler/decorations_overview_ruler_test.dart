@@ -136,7 +136,7 @@ void main() {
       create(options: options);
       editor.view.render();
       final canvas = _BoxCanvas();
-      editor.view.overviewRulerLayer.paint(canvas, editor.size);
+      editor.view.overviewRulerLayer.paint(canvas, editor.outerSize);
       expect(canvas.clip, const Rect.fromLTWH(0, 0, 28, 480));
 
       create(
@@ -151,7 +151,7 @@ void main() {
       expect(editor.view.overviewRuler.marks, isEmpty);
       expect((await draw()).inkIn(_kAll), isNull);
       final empty = _BoxCanvas();
-      editor.view.overviewRulerLayer.paint(empty, editor.size);
+      editor.view.overviewRulerLayer.paint(empty, editor.outerSize);
       expect(empty.clip?.isEmpty, isTrue);
     });
 
@@ -195,7 +195,7 @@ void main() {
       create(pixelRatio: 1.25);
       editor.view.render();
       final canvas = _BoxCanvas();
-      editor.view.overviewRulerLayer.paint(canvas, editor.size);
+      editor.view.overviewRulerLayer.paint(canvas, editor.outerSize);
       // Of 386 that is 482.5.
       expect(canvas.corner, const Offset(483 / 1.25, 0));
     });
@@ -274,7 +274,7 @@ void main() {
       );
       editor.view.render();
       final canvas = _BoxCanvas();
-      editor.view.overviewRulerLayer.paint(canvas, editor.size);
+      editor.view.overviewRulerLayer.paint(canvas, editor.outerSize);
       final FontInfo(:pixelRatio) = editor.configuration.options.get(.fontInfo);
       final width = 14 * pixelRatio, height = 240 * pixelRatio;
       expect(canvas.boxes, [
