@@ -16,37 +16,52 @@ class const FaultTimes(final Map<String, int> _seconds) {
   });
 
   /// Makes the table from the [logs] of the parts, as GitHub gives them: each
-  /// line begins with its time. A file that a part did not finish is left out
-  /// there. The [source] stands in the first line.
+  /// line begins with its time. Of a file that a part did not finish it takes the
+  /// faults up to the last line that says how many were tried. The [source] stands
+  /// in the first line.
   ///
   /// It has only the files that take longer or shorter than others by five
   /// minutes and more, for all their faults together.
   static String tableOf(Iterable<String> logs, {required String source}) {
     final times = <String, ({int faults, double seconds})>{};
+    void add(String file, int faults, int withRow, Duration time) {
+      final before = times[file] ?? (faults: 0, seconds: 0);
+      times[file] = (
+        faults: before.faults + faults - withRow,
+        seconds:
+            before.seconds +
+            time.inMilliseconds / 1000 -
+            withRow * _secondsWithRow(file),
+      );
+    }
+
     for (final log in logs) {
       DateTime? begin;
+      // The file that is not finished, and how far it has come.
+      var file = '';
+      (int, Duration)? tried;
       for (final line in log.split('\n')) {
         final match = _line.firstMatch(line);
         if (match == null) continue;
         final time = DateTime.parse(match[1]!);
         final text = match[2]!;
-        if (_command.hasMatch(text)) begin ??= time;
+        if (_begin.firstMatch(text) case final match?) {
+          (begin, file, tried) = (time, match[1]!, null);
+        }
+        if (_progress.firstMatch(text) case final match? when begin != null) {
+          tried = (int.parse(match[1]!), time.difference(begin));
+        }
         final result = _result.firstMatch(text);
         if (result == null || begin == null) continue;
         final [faults, survived, unexplained] = [
           for (var i = 2; i <= 4; i++) int.parse(result[i]!),
         ];
         final withRow = survived - unexplained;
-        final before = times[result[1]!] ?? (faults: 0, seconds: 0);
-        times[result[1]!] = (
-          faults: before.faults + faults - withRow,
-          seconds:
-              before.seconds +
-              time.difference(begin).inMilliseconds / 1000 -
-              withRow * _secondsWithRow,
-        );
-        begin = time;
+        add(result[1]!, faults, withRow, time.difference(begin));
+        (begin, tried) = (time, null);
       }
+      // Which of them have a row is not known here.
+      if (tried case (final faults, final time)) add(file, faults, 0, time);
     }
     return [
       '# The seconds for a fault of a file, where they are far from '
@@ -60,9 +75,10 @@ class const FaultTimes(final Map<String, int> _seconds) {
   }
 
   static final _line = RegExp(r'^\uFEFF?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*?)\r?$');
-  static final _command = RegExp(
-    r'^##\[group\]Run dart run tools/mutate\.dart',
-  );
+
+  /// The time before the first file is for the inputs without a fault.
+  static final _begin = RegExp(r'^(packages/\S+): begins\.$');
+  static final _progress = RegExp(r'^  (\d+) of \d+ tried,');
   static final _result = RegExp(
     r'^(packages/\S+): (\d+) faults, .* (\d+) survived \((\d+) unexplained\)\.$',
   );
@@ -72,12 +88,14 @@ class const FaultTimes(final Map<String, int> _seconds) {
   static const _usualSeconds = 11;
 
   /// Those for a fault with a row in `equivalent_mutants.tsv`. It survives, so
-  /// that it runs every test file and all stored inputs. With this number the
-  /// times of the same run fit best.
-  static const _secondsWithRow = 240;
+  /// that it runs every test file and all stored inputs of the scenarios that call
+  /// its function. Those of `donaco` are many. With these numbers the times of the
+  /// nightly run of 2026-12-30 fit well; it was the second one with `--called`.
+  static int _secondsWithRow(String file) =>
+      file.startsWith('packages/donaco/') ? 140 : 45;
 
   /// The seconds that a fault of [file] takes, about. [hasRow] says whether it
   /// has one in `equivalent_mutants.tsv`.
   int secondsFor(String file, {required bool hasRow}) =>
-      hasRow ? _secondsWithRow : max(1, _seconds[file] ?? _usualSeconds);
+      hasRow ? _secondsWithRow(file) : max(1, _seconds[file] ?? _usualSeconds);
 }

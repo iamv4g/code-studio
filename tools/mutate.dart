@@ -2,11 +2,12 @@
 ///
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
-/// order is by cost. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A file of `dextmate` is tried only with the
-/// scenarios for that package. A file of `avide_textmate` is tried only with its
-/// tests, and one of `fonaco` too, by `flutter test`, because no scenario and no
-/// test of `donaco` reaches them. A fault nothing notices is a survivor: add a test, or explain in
+/// order is by cost, so that the tests can come first with `--called`. A file of
+/// our own, which has no row, is tried with the test at the same place under
+/// `test/`. A file of `dextmate` is tried only with the scenarios for that package.
+/// A file of `avide_textmate` is tried only with its tests, and one of `fonaco`
+/// too, by `flutter test`, because no scenario and no test of `donaco` reaches
+/// them. A fault nothing notices is a survivor: add a test, or explain in
 /// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
@@ -45,7 +46,8 @@
 /// With `--called`, as in the nightly run, it tries a fault in the body of a
 /// function only with the inputs of the scenarios that call this function, see
 /// `tools/lib/reach.dart`. If none does, only the tests can notice the fault, as
-/// without the option. A fault outside of a body is tried with all scenarios.
+/// without the option. A fault outside of a body is tried with all scenarios, and
+/// before them with the tests of the file when those take less time.
 ///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
@@ -526,6 +528,18 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
     _allInputs: limit(allInputs.time),
   };
 
+  // Then the tests find many faults that would cost all scenarios before.
+  final areTestsQuick =
+      unit.testPaths.fold(
+        Duration.zero,
+        (sum, test) => workers.first.durations.containsKey(test)
+            ? sum + _slowest(workers, test)
+            : sum,
+      ) <
+      (workers.first.durations.containsKey(_firstInputs)
+          ? _slowest(workers, _firstInputs)
+          : Duration.zero);
+
   final outcomes = <Mutant, _Outcome>{};
   final queue = mutants.reversed.toList();
   final progress = Timer.periodic(const Duration(minutes: 5), (_) {
@@ -539,13 +553,14 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
       () async {
         while (queue.isNotEmpty) {
           final mutant = queue.removeLast();
+          final reach = allInputs.reach;
+          final called = reach?.scenariosFor(unit.dart, mutant.offset);
           final outcome = outcomes[mutant] = await worker.attempt(
             unit,
             mutant.apply(source),
             limits: limits,
-            scenarios:
-                allInputs.reach?.scenariosFor(unit.dart, mutant.offset) ??
-                _scenariosOf(unit),
+            scenarios: called ?? _scenariosOf(unit),
+            testsFirst: reach != null && called == null && areTestsQuick,
           );
           if (worker.caughtBy case final by?) {
             onCaught(
@@ -589,7 +604,7 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   final open = withoutExplained(unit.dart, survivors, explained);
   stdout.writeln(
     '${unit.dart}: ${mutants.length} faults, ${count(_Outcome.parity)} found '
-    'by parity, ${count(_Outcome.tests)} only by tests, '
+    'by parity, ${count(_Outcome.tests)} by tests, '
     '${count(_Outcome.timeout)} timed out, ${count(_Outcome.invalid)} did not '
     'compile, ${survivors.length} survived (${open.length} unexplained).',
   );
@@ -682,6 +697,7 @@ class _Worker {
     String source, {
     required Map<String, Duration> limits,
     required Set<String>? scenarios,
+    required bool testsFirst,
   }) async {
     caughtBy = null;
     return await tryFirstSteps(
@@ -689,6 +705,7 @@ class _Worker {
           source,
           limits: limits,
           scenarios: scenarios,
+          testsFirst: testsFirst,
         ) ??
         (_needsFlutter(unit)
             ? null
@@ -736,12 +753,14 @@ class _Worker {
     return _replay(_allInputs, all, scenarios: scenarios);
   }
 
-  /// Tries the steps before all stored inputs.
+  /// Tries the steps before all stored inputs, those of the core with
+  /// [testsFirst] in the other order.
   Future<_Outcome?> tryFirstSteps(
     Unit unit,
     String source, {
     required Map<String, Duration> limits,
     Set<String>? scenarios,
+    bool testsFirst = false,
   }) async {
     _limits = limits;
     durations.clear();
@@ -753,16 +772,20 @@ class _Worker {
     // The core imports nothing of the view, so that neither a scenario nor a test
     // of the core notices a fault there.
     if (!_needsFlutter(unit)) {
-      final early = await _replay(
+      Future<_Outcome?> replay() => _replay(
         _firstInputs,
         quick,
         first: _lastScenario ?? '',
         scenarios: scenarios,
       );
-      if (early != null) return early;
-      for (final test in core) {
-        final failure = await _run(test, [test], _Outcome.tests);
-        if (failure != null) return failure;
+      final steps = [
+        if (!testsFirst) replay,
+        for (final test in core) () => _run(test, [test], _Outcome.tests),
+        if (testsFirst) replay,
+      ];
+      for (final step in steps) {
+        final outcome = await step();
+        if (outcome != null) return outcome;
       }
     }
     // Without the name of a file `flutter test` would run all of them.

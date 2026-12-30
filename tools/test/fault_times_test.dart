@@ -83,31 +83,40 @@ void main() {
 
   test('the table comes from the logs of the parts', () {
     String result(String file, int faults, int survived, int unexplained) =>
-        '$file: $faults faults, 9 found by parity, 9 only by tests, 0 timed out, '
+        '$file: $faults faults, 9 found by parity, 9 by tests, 0 timed out, '
         '0 did not compile, $survived survived ($unexplained unexplained).';
     String log(List<(String, String)> lines) =>
         [for (final (time, text) in lines) '2026-12-28T${time}Z $text\r']
             .join('\n');
-    const command = '##[group]Run dart run tools/mutate.dart "--part=1/2"';
     final table = FaultTimes.tableOf([
       log([
         ('01:00:00.0000000', result('packages/before.dart', 9, 0, 0)),
-        ('01:10:00.0000000', command),
-        ('01:10:01.0000000', 'packages/z.dart: begins.'),
+        ('01:02:00.0000000', 'The step "all stored inputs" takes 480 s.'),
+        // What came before belongs to no file.
+        ('01:10:00.0000000', 'packages/z.dart: begins.'),
         ('01:15:00.0000000', '  40 of 100 tried, the last at line 7'),
         ('01:50:00.0000000', result('packages/z.dart', 100, 0, 0)),
         // As long as others
         ('02:08:20.0000000', result('packages/usual.dart', 100, 0, 0)),
-        // The one with a row takes 4 minutes, the others 1 second each.
-        ('02:14:00.0000000', result('packages/a.dart', 101, 2, 1)),
-        ('02:20:00.0000000', '  survived: packages/open.dart:7 f: 1 => 2 #1'),
+        // The one with a row takes 45 seconds, the others 1 second each.
+        ('02:10:45.0000000', result('packages/a.dart', 101, 2, 1)),
+        // Of many scenarios, with a row: 140 seconds.
+        ('02:14:45.0000000', result('packages/donaco/b.dart', 101, 1, 0)),
+        ('02:20:00.0000000', 'packages/open.dart: begins.'),
+        ('02:21:00.0000000', '  survived: packages/open.dart:7 f: 1 => 2 #1'),
+        ('02:25:00.0000000', '  5 of 90 tried, the last at line 7'),
+        // Stopped here, with 10 faults in 10 minutes.
+        ('02:30:00.0000000', '  10 of 90 tried, the last at line 9'),
+        ('02:34:00.0000000', '##[error]The operation was canceled.'),
       ]),
       // Another part of a file; the times count together.
-      '\uFEFF${log([('05:00:00.0000000', command), ('05:10:00.0000000', result('packages/z.dart', 100, 0, 0))])}',
+      '\uFEFF${log([('05:00:00.0000000', 'packages/z.dart: begins.'), ('05:10:00.0000000', result('packages/z.dart', 100, 0, 0))])}',
     ], source: 'From a test.');
     expect(table.split('\n'), [
       allOf(startsWith('# '), endsWith(' From a test.')),
       'packages/a.dart\t1',
+      'packages/donaco/b.dart\t1',
+      'packages/open.dart\t60',
       'packages/z.dart\t15',
       '',
     ]);

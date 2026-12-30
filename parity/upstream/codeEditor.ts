@@ -241,10 +241,15 @@ export function codeEditor(input: Input): unknown {
 		const _onWillChangeModel = editor['_onWillChangeModel'] as any;
 		const { fire } = _onWillChangeModel;
 		const shown = () => editor.getModel()?.uri ?? null;
+		const isGone = (uri: unknown) => texts.some(text => text.isDisposed() && String(text.uri) === String(uri));
 		// The rule of the port: when a listener shows yet another text before, or disposes of the one that is shown, the next
-		// event names what is shown now. Nothing happens if that is the wanted one already.
+		// event names what is shown now. Nothing happens if that is the wanted one already. When it disposes of the wanted
+		// one, the editor has no text then; upstream lets go of the old one and throws.
 		_onWillChangeModel.fire = (e: { oldModelUrl: unknown; newModelUrl: unknown }) => {
 			fire.call(_onWillChangeModel, e);
+			if (isGone(e.newModelUrl)) {
+				e.newModelUrl = null;
+			}
 			if (hasEnded || String(shown()) === String(e.newModelUrl)) {
 				throw new Settled();
 			}
@@ -254,6 +259,11 @@ export function codeEditor(input: Input): unknown {
 			if (model !== editor.getModel()) {
 				editor['_endComposition']('keyboard');
 			}
+			// Who hears of that end can dispose of the new one too.
+			if (model?.isDisposed()) {
+				model = null;
+				isLost = true;
+			}
 			try {
 				if (!hasEnded) {
 					setModel.call(editor, model);
@@ -262,6 +272,21 @@ export function codeEditor(input: Input): unknown {
 				if (!(error instanceof Settled)) {
 					throw error;
 				}
+			} finally {
+				isLost = false;
+			}
+		};
+		// The rule of the port: the focus stays when the text goes. The steps take it away before, but not when a listener
+		// disposes of the text that comes: then `setModel` takes it next.
+		let staysFocused = false;
+		let isLost = false;
+		const textFocus = editor['_editorTextFocus'];
+		const { setValue } = textFocus;
+		textFocus.setValue = hasFocus => {
+			if (staysFocused) {
+				staysFocused = false;
+			} else {
+				setValue.call(textFocus, hasFocus);
 			}
 		};
 		// The rule of the port: what another text changes in the options is told after that text.
@@ -273,8 +298,10 @@ export function codeEditor(input: Input): unknown {
 		editor['_attachModel'] = model => {
 			held.push([]);
 			isAttaching = true;
+			staysFocused = isLost || !!model?.isDisposed();
+			isLost = false;
 			try {
-				_attachModel.call(editor, model);
+				_attachModel.call(editor, staysFocused ? null : model);
 			} finally {
 				isAttaching = false;
 			}
