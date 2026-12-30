@@ -83,6 +83,10 @@ void main() {
       expect(source.hasBackReferences, isTrue);
       expect(source.resolveBackReferences('a*', match), r'a\*|||a\*|');
       expect(RegExpSource(r'\w\k<a>').hasBackReferences, isFalse);
+      expect(RegExpSource(r'\0').hasBackReferences, isTrue);
+      expect(RegExpSource(r'\9').hasBackReferences, isTrue);
+      // What stands beside the digits.
+      expect(RegExpSource(r'\/\:').hasBackReferences, isFalse);
     });
   });
 

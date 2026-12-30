@@ -36,6 +36,23 @@ void main() {
     });
   });
 
+  test('has the names that rules hide', () {
+    const grammar = RawGrammar({
+      'repository': {
+        'a': {
+          'repository': {'b': <String, Object?>{}},
+          'patterns': [
+            {
+              'repository': {'c': 1},
+            },
+          ],
+        },
+      },
+    });
+    expect(grammar.hiddenNames, {'b', 'c'});
+    expect(const RawGrammar({}).hiddenNames, isEmpty);
+  });
+
   test('an inner repository hides names', () {
     const outer = RawRepository({
       'a': {'match': '1'},

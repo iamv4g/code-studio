@@ -62,6 +62,19 @@ const _kInstructions = {
   Op.checkCalls: ('checkCalls', 'n'),
 };
 
+/// The names of all instructions.
+final Set<String> kInstructionNames = {
+  for (final (name, _) in _kInstructions.values) name,
+};
+
+/// The names of those that [program] has.
+Set<String> instructionsOf(Program program) => {
+  for (final line in listingOf(program).split('\n'))
+    if (line.split(' ') case [_, final name, ...])
+      if (kInstructionNames.contains(name)) name,
+  'fail',
+};
+
 /// The instructions of [program], one in each line, for a reader.
 ///
 /// A target is `@` and the number of an instruction. A register is `r` and its

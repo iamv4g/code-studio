@@ -34,5 +34,6 @@ coloring.dispose(); // and lose them
 ```
 
 - A grammar is read when the first text in its language is opened. A language can also be added later: the texts that are open then get their colors.
+- With `readPackedGrammar` the first lines have their colors sooner. It gives the bytes that `packGrammar` made of a grammar, see the README of [dextmate](../dextmate/README.md). Without a pack that can be used the grammar is read as before.
 - An app has one `TextMateColoring`, because the tokenizers and the colors belong to all editors, as in VS Code.
 - What is different from VS Code is in [port/notes/coloring.md](../../port/notes/coloring.md).
