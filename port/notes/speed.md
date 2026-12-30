@@ -541,6 +541,23 @@ void paint(Canvas canvas, Size size) {
 
 **What was done about it:** plain letters come from images that hold them, see the next section. The numbers above are those without it.
 
+### Keys while a large file gets its colors
+
+On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in profile mode, priority normal, a file of 50000 lines with the grammar of TypeScript through `avide_textmate`. A program of its own opened the text anew, sent Ctrl+End 150 ms later, and the app noted when it had the key. Three rounds in turns, ms:
+
+| From the key to the app that has it | Median | 90% | Longest |
+|---|---:|---:|---:|
+| before, 24 keys | 555 | 632 | 669 |
+| now, 24 keys | 1.8 | 3.9 | 5.8 |
+| without a grammar, 24 keys | 3.0 | 4.4 | 4.5 |
+| before, three such files at the same time, 12 keys | 1224 | 1684 | 1890 |
+| now, three such files, 18 keys | 2.2 | 4.4 | 5.0 |
+
+- **What it was:** no key came before the background had colored the whole file, see [view.md](view.md), "On Windows `setTimeout0` lets the keys and the mouse through".
+- **The background takes longer, but does no more work.** Without input it needs 0.69 to 0.86 s for the file, and 0.57 to 0.76 before: this is the pause for a timer of the window. With a mouse that sends 1000 moves a second it takes 1.1 to 1.5 s. If each step made a pause for that mouse, it would be 2.3 s. With PageDown held down it takes about 2 s, and most of that goes into the pictures.
+- **A timer of the window of 14 ms,** as the engine has one for a scroll of the touchpad, did not come once in the first half second. Now it comes about 10 times. No touchpad was tried.
+- **A letter while nothing gets colors** is not concerned: then nothing starts one timer after the other.
+
 ### Text from an atlas of glyphs
 
 Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Milliseconds for one picture, median of three runs, with the file of many colors: without the atlas, with it, and VS Code. Windows has 90 Hz and the integrated graphics of the section above, the Mac is an M1 Pro with 120 Hz and two pixels for each point. "Key" is from the key event to the end of the drawing, which is not yet the screen, see below.
