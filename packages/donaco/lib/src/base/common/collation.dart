@@ -66,8 +66,12 @@ class Collation() {
     return 0;
   }
 
+  /// Whether what is at [index] is known to count apart from what is before it. So
+  /// does much behind [_kFirstOfTogether], but a long text of Han has no spaces.
   static bool _isAlone(String text, int index) =>
-      index < text.length && text.codeUnitAt(index) < _kFirstOfTogether;
+      index == text.length ||
+      text.codeUnitAt(index) < _kFirstOfTogether ||
+      _isHan(text.codeUnitAt(index));
 }
 
 /// What two texts differ in, from the first that counts to the last.
