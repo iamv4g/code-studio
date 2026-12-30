@@ -274,8 +274,8 @@ export function linesOperations(input: Input): unknown {
 					case 'undo': if (!isReadOnly) { model.undo(); } break;
 					case 'redo': if (!isReadOnly) { model.redo(); } break;
 					case 'editor.action.transpose':
-						// Upstream breaks a character of two units, and a line break of two into two of them.
-						if (viewModel.getSelections().some(({ positionLineNumber: line }) => /[\ud800-\udfff]/.test(model.getLineContent(line)) || model.getEOL() !== '\n')) { break; }
+						// Upstream breaks a character of two units, such as the lower case of İ, and a line break of two into two of them.
+						if (viewModel.getSelections().some(({ positionLineNumber: line }) => /[\ud800-\udfff\u0300-\u036f]/.test(model.getLineContent(line)) || model.getEOL() !== '\n')) { break; }
 					// falls through
 					default:
 						execute(kind, argument);

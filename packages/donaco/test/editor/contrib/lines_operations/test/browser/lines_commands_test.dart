@@ -538,6 +538,8 @@ void main() {
       ('x😀y', 2, '😀xy', 4),
       ('x😀y', 4, 'xy😀', 5),
       ('e\u0302a', 3, 'ae\u0302', 4),
+      // The lower case of İ.
+      ('-i\u0307', 2, 'i\u0307-', 4),
       ('😀', 1, '😀', 3),
     ]) {
       withTestCodeEditor(text, (editor) {
