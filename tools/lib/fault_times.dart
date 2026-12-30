@@ -43,7 +43,7 @@ class const FaultTimes(final Map<String, int> _seconds) {
           seconds:
               before.seconds +
               time.difference(begin).inMilliseconds / 1000 -
-              withRow * _secondsWithRow,
+              withRow * _secondsWithRow(result[1]!),
         );
         begin = time;
       }
@@ -72,12 +72,14 @@ class const FaultTimes(final Map<String, int> _seconds) {
   static const _usualSeconds = 11;
 
   /// Those for a fault with a row in `equivalent_mutants.tsv`. It survives, so
-  /// that it runs every test file and all stored inputs. With this number the
-  /// times of the same run fit best.
-  static const _secondsWithRow = 240;
+  /// that it runs every test file and all stored inputs of the scenarios that call
+  /// its function. Those of `donaco` are many. With these numbers the times of the
+  /// nightly run of 2026-12-30 fit well; it was the second one with `--called`.
+  static int _secondsWithRow(String file) =>
+      file.startsWith('packages/donaco/') ? 140 : 45;
 
   /// The seconds that a fault of [file] takes, about. [hasRow] says whether it
   /// has one in `equivalent_mutants.tsv`.
   int secondsFor(String file, {required bool hasRow}) =>
-      hasRow ? _secondsWithRow : max(1, _seconds[file] ?? _usualSeconds);
+      hasRow ? _secondsWithRow(file) : max(1, _seconds[file] ?? _usualSeconds);
 }

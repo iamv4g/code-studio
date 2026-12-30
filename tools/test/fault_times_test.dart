@@ -83,7 +83,7 @@ void main() {
 
   test('the table comes from the logs of the parts', () {
     String result(String file, int faults, int survived, int unexplained) =>
-        '$file: $faults faults, 9 found by parity, 9 only by tests, 0 timed out, '
+        '$file: $faults faults, 9 found by parity, 9 by tests, 0 timed out, '
         '0 did not compile, $survived survived ($unexplained unexplained).';
     String log(List<(String, String)> lines) =>
         [for (final (time, text) in lines) '2026-12-28T${time}Z $text\r']
@@ -98,8 +98,10 @@ void main() {
         ('01:50:00.0000000', result('packages/z.dart', 100, 0, 0)),
         // As long as others
         ('02:08:20.0000000', result('packages/usual.dart', 100, 0, 0)),
-        // The one with a row takes 4 minutes, the others 1 second each.
-        ('02:14:00.0000000', result('packages/a.dart', 101, 2, 1)),
+        // The one with a row takes 45 seconds, the others 1 second each.
+        ('02:10:45.0000000', result('packages/a.dart', 101, 2, 1)),
+        // Of many scenarios, with a row: 140 seconds.
+        ('02:14:45.0000000', result('packages/donaco/b.dart', 101, 1, 0)),
         ('02:20:00.0000000', '  survived: packages/open.dart:7 f: 1 => 2 #1'),
       ]),
       // Another part of a file; the times count together.
@@ -108,6 +110,7 @@ void main() {
     expect(table.split('\n'), [
       allOf(startsWith('# '), endsWith(' From a test.')),
       'packages/a.dart\t1',
+      'packages/donaco/b.dart\t1',
       'packages/z.dart\t15',
       '',
     ]);
