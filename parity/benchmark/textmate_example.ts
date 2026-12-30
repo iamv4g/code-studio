@@ -300,7 +300,8 @@ const wasm = readFileSync(require.resolve('vscode-oniguruma/release/onig.wasm'))
 await loadWASM(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 const onigLib = { createOnigScanner, createOnigString };
 /** The same as in `textmate_example.dart`. */
-export const newTheme = () => Theme.createFromRawTheme({ settings: JSON.parse(`[
+/** The theme, or the same one with another color for strings. */
+export const newTheme = (isOther = false) => Theme.createFromRawTheme({ settings: JSON.parse(`[
  {"settings": {"foreground": "#111111", "background": "#EEEEEE"}},
  {"scope": "comment, punctuation.definition.comment", "settings": {"foreground": "#222222", "fontStyle": "italic"}},
  {"scope": ["keyword", "storage"], "settings": {"foreground": "#333333"}},
@@ -312,7 +313,7 @@ export const newTheme = () => Theme.createFromRawTheme({ settings: JSON.parse(`[
  {"scope": "string constant.character.escape", "settings": {"foreground": "#999999"}},
  {"scope": "meta.class meta.method keyword.control", "settings": {"fontStyle": "bold"}},
  {"scope": "meta.block variable", "settings": {"foreground": "#AAAAAA"}}
-]`) });
+]`.replace('#777777', isOther ? '#123456' : '#777777')) });
 export const registry = new SyncRegistry(newTheme(), Promise.resolve(onigLib));
 
 export const newGrammar = (language = 0, brackets: BalancedBracketSelectors | null = null) => createGrammar('source.example', JSON.parse(grammarText), language, null, null, brackets, registry, onigLib);

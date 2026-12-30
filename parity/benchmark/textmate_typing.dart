@@ -13,9 +13,16 @@ import 'textmate_example.dart';
 /// grammar colors, from the key to all that a view reads afterwards.
 const _kLineCount = 100000;
 
-TextMateTheme _newTheme() => TextMateTheme(
+/// The theme, or the same one with another color for strings.
+TextMateTheme _newTheme({bool isOther = false}) => TextMateTheme(
   [
-    {'tokenColors': jsonDecode(kExampleTheme)},
+    {
+      'tokenColors': jsonDecode(
+        isOther
+            ? kExampleTheme.replaceFirst('#777777', '#123456')
+            : kExampleTheme,
+      ),
+    },
   ],
   foreground: .fromHex('#111111'),
   background: .fromHex('#EEEEEE'),
@@ -55,7 +62,11 @@ Future<void> main() async {
   check('start', tokenize());
 
   // The end of the line with `let`, in the middle of the file.
-  const line = _kLineCount ~/ 2 ~/ 23 * 23 + 9;
+  final count = kExampleLines.length;
+  final line =
+      _kLineCount ~/ 2 ~/ count * count +
+      kExampleLines.indexWhere((line) => line.contains('let ')) +
+      1;
   final start = Position(line, model.getLineMaxColumn(line));
   final atStart = Selection.fromPositions(start);
   var editor = Editor(model);
@@ -77,6 +88,25 @@ Future<void> main() async {
     keep(editor.show());
   }
 
+  /// All that the tokens of the page around the cursor say, with their colors.
+  int readPage({bool isForced = false}) {
+    if (isForced) model.tokenization.forceTokenization(line + 24);
+    var sum = 0;
+    for (var i = line - 25; i < line + 25; i++) {
+      final tokens = model.tokenization.getLineTokens(i);
+      for (var j = 0; j < tokens.count; j++) {
+        sum +=
+            tokens.getEndOffset(j) +
+            tokens.getMetadata(j) +
+            tokenizationRegistry
+                .colorMap![tokens.getForeground(j).value]
+                .rgba
+                .r;
+      }
+    }
+    return sum;
+  }
+
   void type(List<String> keys) {
     for (final key in keys) {
       editor.type(key);
@@ -89,7 +119,12 @@ Future<void> main() async {
     renew();
     type(keys);
     // The states behind the cursor are part of it.
-    check(label, editor.show() + readView(model, start, all: true));
+    check(
+      label,
+      editor.show() +
+          readView(model, start, all: true) +
+          readPage(isForced: true),
+    );
     undoAll();
     measure(label, keys.length, (_) {
       editor.select(atStart);
@@ -99,15 +134,17 @@ Future<void> main() async {
   }
 
   row('edit: type a letter', 'abcdefghijklmnopqrst'.split(''));
-  // With a comment behind the cursor all lines after it have to be colored again.
+  // A comment behind the cursor colors the rest of the page anew.
   row('edit: begin a comment', const ['/', '*']);
   row('edit: Enter and a letter', const ['\n', 'a', '\n', 'a']);
   if (isWanted('edit')) {
     final copy = '${text.substring(0, text.indexOf('}\nimport') + 1)}\n' * 4;
+    final label = 'edit: paste ${copy.split('\n').length - 1} lines and undo';
     renew();
-    measure('edit: paste ${copy.split('\n').length - 1} lines and undo', 1, (
-      _,
-    ) {
+    editor.paste(copy);
+    check(label, editor.show() + readPage(isForced: true));
+    undoAll();
+    measure(label, 1, (_) {
       editor
         ..select(atStart)
         ..paste(copy);
@@ -127,26 +164,14 @@ Future<void> main() async {
   final view = model.onBeforeAttached();
   final page = [(startLineNumber: line - 25, endLineNumber: line + 24)];
   view.setVisibleLines(page, stabilized: true);
-  int readPage() {
-    var sum = 0;
-    for (var i = line - 25; i < line + 25; i++) {
-      final tokens = model.tokenization.getLineTokens(i);
-      for (var j = 0; j < tokens.count; j++) {
-        sum += tokens.getEndOffset(j) + tokens.getForeground(j).value;
-      }
-    }
-    return sum;
-  }
-
-  final themes = [_newTheme(), _newTheme()];
-  coloring.theme = themes[0];
+  coloring.theme = _newTheme(isOther: true);
   check('theme', readPage());
   measure('theme: another one, the page in view', 1, (i) {
-    coloring.theme = themes[i & 1];
+    coloring.theme = _newTheme(isOther: i.isOdd);
     keep(readPage());
   });
   measure('theme: another one, all lines', 1, (i) {
-    coloring.theme = themes[i & 1];
+    coloring.theme = _newTheme(isOther: i.isOdd);
     model.tokenization.forceTokenization(_kLineCount);
     keep(readPage());
   });

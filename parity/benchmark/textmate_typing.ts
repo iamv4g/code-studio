@@ -62,7 +62,7 @@ measure('file: get all tokens and the brackets', 1, () => keep(tokenize()));
 check('start', tokenize());
 
 // The end of the line with `let`, in the middle of the file.
-const line = Math.floor(lineCount / 2 / 23) * 23 + 9;
+const line = Math.floor(lineCount / 2 / lines.length) * lines.length + lines.findIndex(line => line.includes('let ')) + 1;
 const start = new Position(line, model.getLineMaxColumn(line));
 const atStart = Selection.fromPositions(start);
 let editor = new Editor(model);
@@ -84,6 +84,21 @@ function undoAll(): void {
 	keep(editor.show());
 }
 
+/** All that the tokens of the page around the cursor say, with their colors. */
+function readPage(isForced = false): number {
+	if (isForced) {
+		model.tokenization.forceTokenization(line + 24);
+	}
+	let sum = 0;
+	for (let i = line - 25; i < line + 25; i++) {
+		const tokens = model.tokenization.getLineTokens(i);
+		for (let j = 0; j < tokens.getCount(); j++) {
+			sum += tokens.getEndOffset(j) + tokens.getMetadata(j) + TokenizationRegistry.getColorMap()![tokens.getForeground(j)].rgba.r;
+		}
+	}
+	return sum;
+}
+
 function type(keys: string[]): void {
 	for (const key of keys) {
 		editor.type(key);
@@ -98,7 +113,7 @@ function row(label: string, keys: string[]): void {
 	renew();
 	type(keys);
 	// The states behind the cursor are part of it.
-	check(label, editor.show() + readView(model, start, true));
+	check(label, editor.show() + readView(model, start, true) + readPage(true));
 	undoAll();
 	measure(label, keys.length, () => {
 		editor.select(atStart);
@@ -108,13 +123,17 @@ function row(label: string, keys: string[]): void {
 }
 
 row('edit: type a letter', 'abcdefghijklmnopqrst'.split(''));
-// With a comment behind the cursor all lines after it have to be colored again.
+// A comment behind the cursor colors the rest of the page anew.
 row('edit: begin a comment', ['/', '*']);
 row('edit: Enter and a letter', ['\n', 'a', '\n', 'a']);
 if (isWanted('edit')) {
 	const copy = `${text.substring(0, text.indexOf('}\nimport') + 1)}\n`.repeat(4);
+	const label = `edit: paste ${copy.split('\n').length - 1} lines and undo`;
 	renew();
-	measure(`edit: paste ${copy.split('\n').length - 1} lines and undo`, 1, () => {
+	editor.paste(copy);
+	check(label, editor.show() + readPage(true));
+	undoAll();
+	measure(label, 1, () => {
 		editor.select(atStart);
 		editor.paste(copy);
 		keep(editor.show());
@@ -127,29 +146,19 @@ if (isWanted('theme')) {
 	renew();
 	const view = model.onBeforeAttached();
 	view.setVisibleLines([{ startLineNumber: line - 25, endLineNumber: line + 24 }], true);
-	const readPage = (): number => {
-		let sum = 0;
-		for (let i = line - 25; i < line + 25; i++) {
-			const tokens = model.tokenization.getLineTokens(i);
-			for (let j = 0; j < tokens.getCount(); j++) {
-				sum += tokens.getEndOffset(j) + tokens.getForeground(j);
-			}
-		}
-		return sum;
-	};
-	const setTheme = (): void => {
-		registry.setTheme(newTheme());
+	const setTheme = (isOther: boolean): void => {
+		registry.setTheme(newTheme(isOther));
 		setColors();
 	};
 
-	setTheme();
+	setTheme(true);
 	check('theme', readPage());
-	measure('theme: another one, the page in view', 1, () => {
-		setTheme();
+	measure('theme: another one, the page in view', 1, i => {
+		setTheme(i % 2 === 1);
 		keep(readPage());
 	});
-	measure('theme: another one, all lines', 1, () => {
-		setTheme();
+	measure('theme: another one, all lines', 1, i => {
+		setTheme(i % 2 === 1);
 		model.tokenization.forceTokenization(lineCount);
 		keep(readPage());
 	});
