@@ -469,6 +469,20 @@ void main() {
       expect(isTold, isTrue);
     });
 
+    test('shows its error in a line says nothing after the end', () async {
+      final coloring = createColoring(
+        grammars: {'source.toy': kToy, 'source.calc': '{"patterns": [}'},
+      )..add(kToyLanguage);
+      final model = open('x');
+      await settle();
+      model
+        ..replace(const Range(1, 1, 1, 2), '<calc>1</calc>')
+        ..tokenization.forceTokenization(1);
+      coloring.dispose();
+      await settle();
+      expect(errors, isEmpty);
+    });
+
     test('failed can be tried again', () async {
       var isBroken = true;
       final coloring = createColoring(
@@ -488,14 +502,38 @@ void main() {
     });
   });
 
-  test('a language that nobody has registered has no colors', () async {
-    createColoring().add(
-      const TextMateLanguage('later', scopeName: 'source.toy'),
-    );
-    final model = open('if')..setLanguage('later');
-    await settle();
-    expect(read, isEmpty);
-    expect(model.tokenization.hasTokens, isFalse);
+  group('a language that is not registered', () {
+    const later = TextMateLanguage('later', scopeName: 'source.toy');
+
+    void register() {
+      final registration = services.languages.registerLanguage(
+        const LanguageExtensionPoint(id: 'later'),
+      );
+      addTearDown(registration.dispose);
+    }
+
+    test('has no colors until it is', () async {
+      createColoring().add(later);
+      final model = open('if')..setLanguage('later');
+      await settle();
+      expect(read, isEmpty);
+      expect(model.tokenization.hasTokens, isFalse);
+      register();
+      await settle();
+      expect(model.colorsOf(1), 'if #0000ff bold');
+      expect(model.typesOf(1), 'if other later');
+    });
+
+    test('is not waited for after the end', () async {
+      final added = createColoring().add(later);
+      final model = open('if')..setLanguage('later');
+      await settle();
+      added.dispose();
+      register();
+      await settle();
+      expect(read, isEmpty);
+      expect(model.tokenization.hasTokens, isFalse);
+    });
   });
 
   test('takes in the rules of grammars that are injected', () async {
@@ -583,6 +621,72 @@ void main() {
       expect(model.colorsOf(1), 'if #0000ff bold');
       last.dispose();
       model.colorsOf(1);
+      expect(model.tokenization.hasTokens, isFalse);
+    });
+
+    group('of a language', testOn: 'vm', () {
+      /// Whether nobody holds what [reference] is for.
+      Future<bool> isGone(WeakReference<Object> reference) async {
+        // Only new objects make the garbage collector run.
+        final other = <List<int>>[];
+        for (var i = 0; i < 500 && reference.target != null; i++) {
+          other.add(.filled(200000, i));
+          if (other.length > 60) other.clear();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        return reference.target == null;
+      }
+
+      Future<IDisposable> show(
+        TextMateColoring coloring,
+        TextMateLanguage language,
+      ) async {
+        final added = coloring.add(language);
+        final model = services.createText('if', language: 'toy');
+        await settle();
+        expect(model.colorsOf(1), 'if #0000ff bold');
+        model.dispose();
+        return added;
+      }
+
+      test('lets its tokenizer go', () async {
+        final coloring = createColoring();
+        final added = await show(coloring, kToyLanguage);
+        final tokenizer = WeakReference(tokenizationRegistry.get('toy')!);
+        added.dispose();
+        expect(await isGone(tokenizer), isTrue);
+        // Who still has these two does not hold it.
+        added.dispose();
+        expect(coloring.theme, dark);
+      });
+
+      test('lets all of it go', () async {
+        final coloring = createColoring();
+        Future<WeakReference<Object>> showAndEnd() async {
+          const id = 'toy';
+          // ignore: prefer_const_constructors, a constant is never let go.
+          final language = TextMateLanguage(id, scopeName: 'source.toy');
+          (await show(coloring, language)).dispose();
+          return WeakReference(language);
+        }
+
+        expect(await isGone(await showAndEnd()), isTrue);
+        expect(coloring.theme, dark);
+      });
+    });
+
+    test('of all by a listener while a language is added', () async {
+      final coloring = createColoring()..add(kToyLanguage);
+      final model = open('if');
+      await settle();
+      expect(model.colorsOf(1), 'if #0000ff bold');
+      final listener = tokenizationRegistry.onDidChange.listen(
+        (_) => coloring.dispose(),
+      );
+      addTearDown(listener.dispose);
+      coloring.add(kToyLanguage);
+      await settle();
+      expect(tokenizationRegistry.get('toy'), isNull);
       expect(model.tokenization.hasTokens, isFalse);
     });
 

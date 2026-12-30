@@ -97,9 +97,9 @@ class TextMateColoring({
   ///
   /// If a language is added twice, only the last one counts, also after its end.
   ///
-  /// The language has to be registered when a text asks for its colors. Those within it
-  /// count if they are registered when its grammar is read. After the end of the coloring
-  /// this does nothing.
+  /// A language that is not registered has no colors until it is. Those within it count
+  /// if they are registered when its grammar is read. After the end of the coloring this
+  /// does nothing.
   IDisposable add(TextMateLanguage language) {
     if (store.isDisposed) return Disposable.none;
     final grammar = _LazyGrammar(this, language);
@@ -107,6 +107,12 @@ class TextMateColoring({
       language.id,
       grammar,
     );
+    // A listener can have ended it, because this took the place of another one.
+    if (store.isDisposed) {
+      grammar.dispose();
+      registration.dispose();
+      return Disposable.none;
+    }
     if (_languages.hasRequestedRichLanguageFeatures(language.id)) {
       unawaited(tokenizationRegistry.getOrCreate(language.id));
     }
@@ -135,13 +141,20 @@ class _LazyGrammar(
   @override
   void dispose() {
     _isDisposed = true;
+    _registration.dispose();
     _coloring._supports.remove(_support);
+    _support = null;
   }
+
+  /// Is waited for only once: who asks for the colors of a language gets one answer for
+  /// all time.
+  late final _registration = _Registration(_coloring._languages, _language.id);
 
   @override
   Future<ITokenizationSupport?> get tokenizationSupport async {
     final languages = _coloring._languages;
-    if (!languages.isRegisteredLanguageId(_language.id)) return null;
+    await _registration.isDone;
+    if (_isDisposed) return null;
     final dextmate.Grammar? grammar;
     try {
       grammar = await _coloring._grammars.load(_language.scopeName);
@@ -180,5 +193,33 @@ class _LazyGrammar(
     );
     _coloring._supports[support] = configuration;
     return support;
+  }
+}
+
+/// Waits until a language is registered.
+class _Registration(final ILanguageService _languages, final String _id)
+    implements IDisposable {
+  this {
+    if (_isRegistered) {
+      _done.complete();
+    } else {
+      _listener = _languages.onDidChange.listen((_) {
+        if (_isRegistered) dispose();
+      });
+    }
+  }
+
+  bool get _isRegistered => _languages.isRegisteredLanguageId(_id);
+
+  IDisposable? _listener;
+  final _done = Completer<void>();
+
+  /// Also after [dispose].
+  Future<void> get isDone => _done.future;
+
+  @override
+  void dispose() {
+    _listener?.dispose();
+    if (!_done.isCompleted) _done.complete();
   }
 }
