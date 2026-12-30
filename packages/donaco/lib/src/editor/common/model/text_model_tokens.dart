@@ -322,9 +322,9 @@ class TokenizerWithStateStore(
   }
 
   /// The lines that have guessed tokens, one after the other, with the states before the
-  /// first and at the end of the last one. It is inexact if not all lines before were looked at that a guess
-  /// without a limit looks at, or if the ones above end in another state than the one with
-  /// which those below began.
+  /// first and at the end of the last one. It is inexact if not all lines before were
+  /// looked at that a guess without a limit looks at, or if the ones above end in another
+  /// state than the one with which those below began.
   ({int from, int to, IState startState, IState endState, bool isInexact})?
   _guessed;
 

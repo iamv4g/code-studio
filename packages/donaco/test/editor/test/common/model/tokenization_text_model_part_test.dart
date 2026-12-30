@@ -756,6 +756,15 @@ void main() {
         await nextTurn();
         model.setLanguage('test');
         expect(support.takeLines(), ['a', 'b']);
+
+        // Far ahead, where another call would do the lines again.
+        show(view, 3, 3, stabilized: false);
+        model.setLanguage('plain');
+        await nextTurn();
+        model.setLanguage('test');
+        expect(support.takeLines(), isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(support.takeLines(), isEmpty);
         model.onBeforeDetached(view);
       });
 
