@@ -45,7 +45,9 @@ void main() {
       textDirection: null,
       verticalScrollbarSize: 14,
     );
-    for (final offset in input.findWhitespace(mode, selected: selected)) {
+    final offsets = input.findWhitespace(mode, selected: selected);
+    expect(offsets.toSet(), hasLength(offsets.length), reason: 'drawn twice');
+    for (final offset in offsets) {
       units[offset] = 0x78;
     }
     return String.fromCharCodes(units);
@@ -101,6 +103,17 @@ void main() {
           selected: [OffsetRange(0, 2), OffsetRange(5, 100)],
         ),
         'axb cxdx',
+      );
+    });
+
+    test('there once where selected parts overlap', () {
+      expect(
+        mark(
+          ' a b c d ',
+          .selection,
+          selected: [OffsetRange(0, 5), OffsetRange(1, 3), OffsetRange(2, 7)],
+        ),
+        'xaxbxcxd ',
       );
     });
   });

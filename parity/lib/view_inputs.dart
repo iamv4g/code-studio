@@ -2311,6 +2311,46 @@ final List<Map<String, Object?>> knownViewInputs = [
         for (var y = 75; y < 93; y++) [x, y],
     ],
   },
+  // Two selections that touch at an injected text. When the lines are wrapped at another
+  // place, inside that text, both have its first part, whose spaces have one sign each.
+  {
+    'text': '\n!=  x\t\u2190\n\n\nx',
+    'width': 381,
+    'height': 236,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+      'wordWrap': 'bounded',
+      'wordWrapIndicator': true,
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final column in const [7, 6])
+            {
+              'at': [2, column],
+              'text': ' \u2192 value ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 380, 'x': 92, 'y': 129, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 326, 'y': -77, 'button': 1},
+          {'kind': 'frame', 'after': 100, 'x': 326, 'y': -77, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 326, 'y': -77, 'button': 1},
+        ],
+      },
+      {
+        'options': {'wordWrapColumn': 23},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

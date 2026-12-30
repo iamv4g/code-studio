@@ -12,7 +12,7 @@ extension WhitespaceSigns on RenderLineInput {
   /// The offsets of the spaces and tabs that have a sign with [mode].
   ///
   /// [selected] tells for [RenderWhitespace.selection] what of the line is
-  /// selected, see [SelectedParts.findSelectedParts].
+  /// selected, in the order of the text, see [SelectedParts.findSelectedParts].
   List<int> findWhitespace(
     RenderWhitespace mode, {
     List<OffsetRange> selected = const [],
@@ -38,8 +38,12 @@ extension WhitespaceSigns on RenderLineInput {
       case .all:
         addFrom(0, end);
       case .selection:
+        // Two selections that touch at an injected text can both have a part of it
+        // when the line is wrapped inside it.
+        var next = 0;
         for (final OffsetRange(:start, :endExclusive) in selected) {
-          addFrom(start, math.min(endExclusive, end));
+          addFrom(math.max(start, next), math.min(endExclusive, end));
+          next = math.max(next, endExclusive);
         }
       case .trailing:
         // The line of the text goes on in the next one.
