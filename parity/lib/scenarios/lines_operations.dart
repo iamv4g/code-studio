@@ -29,6 +29,19 @@ class LinesOperationsScenario extends Scenario {
   ];
   static const _ends = ['', '', '', '', ' ', '\t', ' {', '('];
 
+  /// They have more cases than the others, and would come up too rarely among all.
+  static const _wholeLines = [
+    LinesCommands.copyLinesUp,
+    LinesCommands.copyLinesDown,
+    LinesCommands.duplicateSelection,
+    LinesCommands.moveLinesUp,
+    LinesCommands.moveLinesDown,
+    LinesCommands.indentLines,
+    LinesCommands.outdentLines,
+    LinesCommands.insertLineBefore,
+    LinesCommands.insertLineAfter,
+  ];
+
   @override
   Object? generate(Rng rng) {
     T pick<T>(List<T> list) => list[rng.below(list.length)];
@@ -62,6 +75,10 @@ class LinesOperationsScenario extends Scenario {
       if (rng.below(2) == 0) 'trimsStrings': rng.below(4) == 0,
       'steps': [
         for (var i = 1 + rng.below(3); i > 0; i--) ...[
+          if (rng.below(3) > 0) ...[
+            ['select', _selections(rng)],
+            [pick(_wholeLines).id, null],
+          ],
           ['select', _selections(rng)],
           for (var j = 1 + rng.below(2); j > 0; j--)
             switch (pick(LinesCommands.all).id) {
