@@ -1943,7 +1943,9 @@ final List<Map<String, Object?>> knownViewInputs = [
       'places': <Object?>[],
     },
   // The scrollbar of the other editor goes and comes back with lower lines, as the
-  // only long line is just above the view. Then the first editor changes the text.
+  // only long line is just above the view. Then the first editor changes the text in
+  // two edits. The letter has to come first: with the new line alone, both sides jump
+  // to the scroll position from before, whether they know the line at the top or not.
   {
     'text': [
       for (var line = 1; line <= 40; line++) line == 36 ? 'x' * 80 : 'ab',

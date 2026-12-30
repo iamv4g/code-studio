@@ -1620,9 +1620,8 @@ async function answer(input: Input): Promise<unknown> {
 		widgets?.followWidth();
 		// Everything again: a change of the scroll position while VS Code renders is
 		// forgotten when it has rendered, and a line that came into view is missing
-		// until the next scroll. It also forgets which line was at the top, and shows
-		// another place after an edit of the other editor. So this goes on until the
-		// scroll position stays.
+		// until the next scroll. When this render changes the position in its turn, VS Code
+		// no longer knows the line at the top either, so it goes on until the position stays.
 		for (const it of other ? [editor, other] : [editor]) {
 			for (let i = 0, top = NaN; i < 4 && top !== it.getScrollTop(); i++) {
 				top = it.getScrollTop();
