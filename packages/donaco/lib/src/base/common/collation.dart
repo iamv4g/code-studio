@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
@@ -21,76 +22,80 @@ class Collation() {
   _Reader? _first;
   _Reader? _second;
 
+  /// Below 0 if [a] comes first, above 0 if [b] does.
   int compare(String a, String b) {
-    final shorter = a.length < b.length ? a.length : b.length;
-    var start = 0;
-    while (start < shorter && a.codeUnitAt(start) == b.codeUnitAt(start)) {
-      start++;
-    }
+    var start = commonPrefixLength(a, b);
     if (start == a.length && start == b.length) return 0;
+    final shorter = math.min(a.length, b.length);
 
-    var firstDifference = 0;
-    for (var i = start; ; i++) {
-      final unitA = i < a.length ? a.codeUnitAt(i) : -1;
-      final unitB = i < b.length ? b.codeUnitAt(i) : -1;
-      if (unitA >= 0x80 || unitB >= 0x80) break;
-      final weightA = unitA < 0 ? 0 : _asciiWeights[unitA];
-      final weightB = unitB < 0 ? 0 : _asciiWeights[unitB];
-      if (unitA < 0 || unitB < 0) {
-        // The rest may have no weight.
-        if (unitA < 0 && unitB < 0) return firstDifference;
-        if (weightA == 0 && weightB == 0) break;
-        return unitA < 0 ? -1 : 1;
-      }
+    var i = start;
+    var ofLetterCase = 0;
+    for (; i < shorter; i++) {
+      final unitA = a.codeUnitAt(i);
+      final unitB = b.codeUnitAt(i);
+      final weightA = _asciiWeight(unitA);
+      final weightB = _asciiWeight(unitB);
       if (weightA == 0 || weightB == 0) break;
-      if (weightA != weightB) return weightA < weightB ? -1 : 1;
-      if (firstDifference == 0 && unitA != unitB) {
-        // The same letter: a small one is less.
-        firstDifference = unitA > unitB ? -1 : 1;
-      }
+      if (weightA != weightB) return weightA - weightB;
+      // The same letter: a small one is less.
+      if (ofLetterCase == 0) ofLetterCase = unitB - unitA;
+    }
+    if (i == shorter) {
+      if (a.length == b.length) return ofLetterCase;
+      final longer = a.length > shorter ? a : b;
+      if (_asciiWeight(longer.codeUnitAt(i)) != 0) return a.length - b.length;
     }
 
-    // A character can count together with those before it, but not one of ASCII and
-    // no Han character.
-    if (!_isStart(a, start) || !_isStart(b, start)) {
-      do {
-        start--;
-      } while (start > 0 && !_isStart(a, start));
-      if (start < 0) start = 0;
+    // What comes before can count together with it.
+    while (start > 0 && !(_isAlone(a, start) && _isAlone(b, start))) {
+      start--;
     }
     final table = _table ??= _Table();
     final readerA = _first ??= _Reader(table);
     final readerB = _second ??= _Reader(table);
-    for (var level = 0; level < 3; level++) {
+    for (final level in _Level.values) {
       readerA.start(a, start);
       readerB.start(b, start);
       while (true) {
         final weightA = readerA.next(level);
         final weightB = readerB.next(level);
-        if (weightA != weightB) return weightA < weightB ? -1 : 1;
+        if (weightA != weightB) return weightA - weightB;
         if (weightA == 0) break;
       }
     }
     return 0;
   }
 
-  static bool _isStart(String text, int index) {
-    if (index >= text.length) return true;
-    final unit = text.codeUnitAt(index);
-    return unit < 0x80 || unit >= 0x4e00 && unit < 0xa000;
-  }
+  /// Whether what is at [index] is known to count apart from what is before it. So
+  /// does much behind [_kFirstOfTogether], but a long text of Han has no spaces.
+  static bool _isAlone(String text, int index) =>
+      index == text.length ||
+      text.codeUnitAt(index) < _kFirstOfTogether ||
+      _isHan(text.codeUnitAt(index));
 }
+
+/// What two texts differ in, from the first that counts to the last.
+enum _Level { letter, accent, letterCase }
+
+/// The first character that can count together with one before it: the point in the
+/// middle, after an `l`.
+const _kFirstOfTogether = 0xb7;
+
+/// The weight on the first level of a character of ASCII, or 0.
+int _asciiWeight(int unit) => unit < 0x80 ? _asciiWeights[unit] : 0;
 
 /// The weight of each character of ASCII on the first level, or 0. Upper and lower
 /// case of a letter have the same.
 final Uint8List _asciiWeights = () {
-  const signs = '\t\n\v\f\r _-,;:!?.\'"()[]{}@*/\\&#%`^+<=>|~\$0123456789';
+  // The first one has none.
+  const signs = '\x00\t\n\v\f\r _-,;:!?.\'"()[]{}@*/\\&#%`^+<=>|~\$0123456789';
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
   final weights = Uint8List(0x80);
-  for (var i = 0; i < signs.length; i++) {
-    weights[signs.codeUnitAt(i)] = i + 1;
+  for (final (index, unit) in '$signs$letters'.codeUnits.indexed) {
+    weights[unit] = index;
   }
-  for (var i = 0; i < 26; i++) {
-    weights[0x41 + i] = weights[0x61 + i] = signs.length + 1 + i;
+  for (final unit in letters.codeUnits) {
+    weights[unit - 0x20] = weights[unit];
   }
   return weights;
 }();
@@ -110,32 +115,32 @@ class _Reader(final _Table _table) {
   final List<int> _parts = [];
   int _part = 0;
 
-  // Two characters to look up alone before all that, or -1: a vowel that counts after
+  // Two characters to look up alone before all that, or none: a vowel that counts after
   // the consonant behind it, and the parts of a syllable of Hangul after the first.
-  int _second = -1;
-  int _third = -1;
+  int _second = kNoCodePoint;
+  int _third = kNoCodePoint;
 
   void start(String text, int index) {
     _text = text;
     _index = index;
-    _elementEnd = _element = 0;
+    _elementEnd = _element;
     _parts.clear();
     _part = 0;
-    _second = _third = -1;
+    _second = _third = kNoCodePoint;
   }
 
   /// The next weight of [level] that is not 0, or 0 at the end.
-  int next(int level) {
+  int next(_Level level) {
     while (true) {
       while (_element < _elementEnd) {
         final weight = _table.weightOf(_element++, level);
         if (weight != 0) return weight;
       }
       int character;
-      if (_second >= 0) {
+      if (_second != kNoCodePoint) {
         character = _second;
         _second = _third;
-        _third = -1;
+        _third = kNoCodePoint;
       } else if (_part < _parts.length) {
         final node = _table.contractions[_parts[_part]];
         if (node != null && _readTogether(node)) continue;
@@ -143,16 +148,15 @@ class _Reader(final _Table _table) {
       } else {
         if (_index >= _text.length) return 0;
         character = getNextCodePoint(_text, _text.length, _index);
-        var end = _index + (character >= 0x10000 ? 2 : 1);
-        if (character >= 0x4e00 && character < 0xa000) {
+        var end = _index + _unitsOf(character);
+        if (_isHan(character)) {
           _index = end;
-          return level == 0 ? _Group.han.start + character : _kCommonWeight;
+          return _computedWeight(character, level);
         }
-        if (end < _text.length && _text.codeUnitAt(end) >= 0xb7) {
+        if (end < _text.length && _text.codeUnitAt(end) >= _kFirstOfTogether) {
           final next = getNextCodePoint(_text, _text.length, end);
-          if (_table.canGoOn.contains(character)) {
-            final node = _table.contractions[character];
-            if (node == null || !node.countsAfter(next)) {
+          if (_table.contractions[character] case final node?) {
+            if (!node.countsAfter(next)) {
               _readParts();
               continue;
             }
@@ -175,11 +179,7 @@ class _Reader(final _Table _table) {
         if (syllable % 28 != 0) _third = 0x11a7 + syllable % 28;
       }
       final run = _table.runOf(character);
-      if (run < 0) {
-        final weight = _computedWeight(character, level);
-        if (weight != 0) return weight;
-        continue;
-      }
+      if (run < 0) return _computedWeight(character, level);
       final length = _table.lengths[run];
       _element = _table.elements[run];
       if (length < 0) {
@@ -189,7 +189,7 @@ class _Reader(final _Table _table) {
       final weight = _table.weightOf(_element, level);
       _elementEnd = _element;
       if (weight != 0) {
-        return level == 0 && length.isOdd
+        return level == .letter && length.isOdd
             ? weight + character - _table.starts[run]
             : weight;
       }
@@ -204,7 +204,7 @@ class _Reader(final _Table _table) {
     while (_index < _text.length) {
       final character = getNextCodePoint(_text, _text.length, _index);
       if (_parts.length > start && _table.classOf(character) == 0) break;
-      _index += character >= 0x10000 ? 2 : 1;
+      _index += _unitsOf(character);
       _parts.addAll(_table.partsOf(character));
     }
     var firstMark = start;
@@ -225,54 +225,50 @@ class _Reader(final _Table _table) {
   /// Whether the next part, the one of [node], counts together with what comes
   /// behind it.
   bool _readTogether(_Contractions node) {
-    // As many as come one after the other.
-    _Contractions? longest;
+    // As many as come one after the other. Whatever begins something that counts
+    // together counts together itself.
+    var together = node;
     var end = _part + 1;
-    var i = end;
-    for (_Contractions? next = node; next != null; i++) {
-      if (next.count > 0) {
-        longest = next;
-        end = i;
-      }
-      if (next.next.isEmpty) break;
-      if (i == _parts.length) {
+    while (together.next.isNotEmpty) {
+      if (end == _parts.length) {
         if (_index == _text.length) break;
         final before = _part;
         _readParts();
-        i -= before;
         end -= before;
       }
-      next = next.next[_parts[i]];
+      final next = together.next[_parts[end]];
+      if (next == null) break;
+      together = next;
+      end++;
     }
 
     // A mark also counts with them if others are between, none of them of its class.
-    var together = longest ?? node;
-    var last = 0;
+    int? last;
     for (var i = end; i < _parts.length && together.next.isNotEmpty;) {
       final combiningClass = _table.classOf(_parts[i]);
       if (combiningClass == 0) break;
       final next = combiningClass == last ? null : together.next[_parts[i]];
-      if (next != null && next.count > 0) {
-        together = longest = next;
-        _parts.removeAt(i);
-      } else {
+      if (next == null) {
         last = combiningClass;
         i++;
+      } else {
+        together = next;
+        _parts.removeAt(i);
       }
     }
-    if (longest != null) {
+    if (!identical(together, node)) {
       _part = end;
-      _element = longest.element;
-      _elementEnd = _element + longest.count;
+      _element = together.element;
+      _elementEnd = _element + together.count;
       return true;
     }
 
-    if (node.consonants.isNotEmpty && _part + 1 == _parts.length) {
-      _readParts();
-    }
-    if (_part + 1 < _parts.length && node.countsAfter(_parts[_part + 1])) {
-      // The consonant is the next part.
-      _second = _parts[_part++];
+    if (node.consonants.isNotEmpty) {
+      if (_part + 1 == _parts.length) _readParts();
+      if (_part + 1 < _parts.length && node.countsAfter(_parts[_part + 1])) {
+        // The consonant is the next part.
+        _second = _parts[_part++];
+      }
     }
     return false;
   }
@@ -283,22 +279,15 @@ class _Contractions {
   /// By the character that comes next.
   final Map<int, _Contractions> next = {};
 
-  /// The elements of the characters until here, if they count together.
-  int element = 0;
-  int count = 0;
+  /// The elements of the characters until here. The first character has them in the
+  /// runs of the table.
+  late int element;
+  late int count;
 
-  /// The first and last ones of the consonants before which this one is written and
-  /// after which it counts.
-  List<int> consonants = const [];
+  /// The consonants before which this one is written and after which it counts.
+  Set<int> consonants = const {};
 
-  bool countsAfter(int character) {
-    for (var i = 0; i < consonants.length; i += 2) {
-      if (character >= consonants[i] && character <= consonants[i + 1]) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool countsAfter(int character) => consonants.contains(character);
 }
 
 /// The elements of all characters, and what counts together.
@@ -372,7 +361,10 @@ class _Table {
         for (var i = read.next(); i > 0; i--) read.next(),
       ];
       final vowels = readAll();
-      final consonants = readAll();
+      final consonants = {
+        for (final [first, last] in readAll().slices(2))
+          for (var character = first; character <= last; character++) character,
+      };
       for (final vowel in vowels) {
         (contractions[vowel] ??= .new()).consonants = consonants;
       }
@@ -387,14 +379,8 @@ class _Table {
         parts.add(read.next());
       }
       _parts[character] = parts;
-    }
-    canGoOn.addAll(contractions.keys);
-    for (final MapEntry(key: character, value: parts) in _parts.entries) {
       if (_classes[parts.first] case final combiningClass?) {
         _classes[character] = combiningClass;
-      }
-      if (_goOn(parts)) {
-        canGoOn.add(character);
       }
     }
 
@@ -423,9 +409,6 @@ class _Table {
   /// What counts together, by its first character.
   final Map<int, _Contractions> contractions = {};
 
-  /// The characters that can count together with one behind them that is no mark.
-  final Set<int> canGoOn = {};
-
   /// The parts of the characters that Unicode takes apart, as far as it does.
   final Map<int, List<int>> _parts = {};
 
@@ -437,22 +420,10 @@ class _Table {
 
   List<int> partsOf(int character) => _parts[character] ?? [character];
 
-  /// Whether the last of [parts] begin something that counts together with more.
-  bool _goOn(List<int> parts) {
-    for (var i = 0; i < parts.length; i++) {
-      var node = contractions[parts[i]];
-      for (final part in parts.skip(i + 1)) {
-        node = node?.next[part];
-      }
-      if (node != null && node.next.isNotEmpty) return true;
-    }
-    return false;
-  }
-
-  int weightOf(int element, int level) => switch (level) {
-    0 => _primaries[element],
-    1 => _lowers[element] >> 5,
-    _ => _lowers[element] & 0x1f,
+  int weightOf(int element, _Level level) => switch (level) {
+    .letter => _primaries[element],
+    .accent => _lowers[element] >> 5,
+    .letterCase => _lowers[element] & 0x1f,
   };
 
   /// The run that has [character], or -1.
@@ -460,40 +431,41 @@ class _Table {
       character < _runs.length ? _runs[character] : _findRun(character);
 
   /// The run of each character before the signs, for the letters of most scripts.
-  late final Int16List _runs = () {
-    final runs = Int16List(0x2000);
-    for (var i = 0; i < runs.length; i++) {
-      runs[i] = _findRun(i);
-    }
-    return runs;
-  }();
+  late final Int16List _runs = .fromList(.generate(0x2000, _findRun));
 
   int _findRun(int character) {
     var low = 0;
     var high = starts.length;
-    while (low < high) {
+    while (high - low > 1) {
       final middle = (low + high) >> 1;
       if (starts[middle] <= character) {
-        low = middle + 1;
+        low = middle;
       } else {
         high = middle;
       }
     }
-    final run = low - 1;
-    final length = lengths[run];
-    return character - starts[run] <= (length < 0 ? 0 : length >> 1) ? run : -1;
+    final length = lengths[low];
+    return character - starts[low] <= (length.isNegative ? 0 : length >> 1)
+        ? low
+        : -1;
   }
 }
 
 /// The weight of a character that has none in the table. On the first level it is
 /// behind all others, in the order of [_Group] and then of the code points.
-int _computedWeight(int character, int level) {
-  if (level > 0) return _kCommonWeight;
+int _computedWeight(int character, _Level level) {
+  if (level != .letter) return _kCommonWeight;
+  if (_isHan(character)) return _Group.han.start + character;
   for (final (first, last, group) in _kComputed) {
     if (character >= first && character <= last) return group.start + character;
   }
   return _Group.unknown.start + character;
 }
+
+bool _isHan(int character) => character >= 0x4e00 && character < 0xa000;
+
+/// How many code units a character takes.
+int _unitsOf(int character) => character.bitLength > 16 ? 2 : 1;
 
 /// Characters whose order is that of their code points. Behind them are only two
 /// that `tools/lib/collation_table.dart` writes into the table.
@@ -515,9 +487,6 @@ enum _Group {
 
 const _kComputed = <(int first, int last, _Group group)>[
   (0x3400, 0x4dbf, .hanExtensions),
-  (0x4e00, 0x9fff, .han),
-  // Twelve in a block for compatibility that are not there for it.
-  (0xfa0e, 0xfa29, .han),
   (0x17000, 0x187ff, .tangut),
   (0x18800, 0x18aff, .tangutComponents),
   (0x18b00, 0x18cd5, .khitan),
@@ -554,6 +523,6 @@ class _Numbers(final String _text) {
 
   int nextSigned() {
     final number = next();
-    return number.isOdd ? -(number + 1 >> 1) : number >> 1;
+    return number.isOdd ? -(number >> 1) - 1 : number >> 1;
   }
 }

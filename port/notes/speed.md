@@ -540,6 +540,23 @@ void paint(Canvas canvas, Size size) {
 
 **What was done about it:** plain letters come from images that hold them, see the next section. The numbers above are those without it.
 
+### Keys while a large file gets its colors
+
+On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in profile mode, priority normal, a file of 50000 lines with the grammar of TypeScript through `avide_textmate`. A program of its own opened the text anew, sent Ctrl+End 150 ms later, and the app noted when it had the key. Three rounds in turns, ms:
+
+| From the key to the app that has it | Median | 90% | Longest |
+|---|---:|---:|---:|
+| before, 24 keys | 555 | 632 | 669 |
+| now, 24 keys | 1.8 | 3.9 | 5.8 |
+| without a grammar, 24 keys | 3.0 | 4.4 | 4.5 |
+| before, three such files at the same time, 12 keys | 1224 | 1684 | 1890 |
+| now, three such files, 18 keys | 2.2 | 4.4 | 5.0 |
+
+- **What it was:** no key came before the background had colored the whole file, see [view.md](view.md), "On Windows `setTimeout0` lets the keys and the mouse through".
+- **The background takes longer, but does no more work.** Without input it needs 0.69 to 0.86 s for the file, and 0.57 to 0.76 before: this is the pause for a timer of the window. With a mouse that sends 1000 moves a second it takes 1.1 to 1.5 s. If each step made a pause for that mouse, it would be 2.3 s. With PageDown held down it takes about 2 s, and most of that goes into the pictures.
+- **A timer of the window of 14 ms,** as the engine has one for a scroll of the touchpad, did not come once in the first half second. Now it comes about 10 times. No touchpad was tried.
+- **A letter while nothing gets colors** is not concerned: then nothing starts one timer after the other.
+
 ### Text from an atlas of glyphs
 
 Added on 2026-12-29, see [glyph_atlas.md](glyph_atlas.md) for its form. Milliseconds for one picture, median of three runs, with the file of many colors: without the atlas, with it, and VS Code. Windows has 90 Hz and the integrated graphics of the section above, the Mac is an M1 Pro with 120 Hz and two pixels for each point. "Key" is from the key event to the end of the drawing, which is not yet the screen, see below.
@@ -1614,11 +1631,12 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected in Vietnamese: transformToCamelcase | 12326722.3 | 13252000.0 | 18099000.0 | 1.08 | 1.47 |
 | 100000 lines, 10000 selected in Vietnamese: transformToPascalcase | 16731062.5 | 21879000.0 | 21992000.0 | 1.31 | 1.31 |
 | 100000 lines, 10000 selected in Vietnamese: transformToKebabcase | 15507125.0 | 15734500.0 | 20068000.0 | 1.01 | 1.29 |
-| 100 lines, 1 cursor: sortLinesAscending | 1563047.0 | 108236.0 | 190522.4 | 0.07 | 0.12 |
-| 100000 lines, 1 cursor: sortLinesAscending | 237465042.0 | 148385000.0 | 227541000.0 | 0.62 | 0.96 |
+| 100 lines, 1 cursor: sortLinesAscending | 1590998.2 | 108329.7 | 195333.3 | 0.07 | 0.12 |
+| 100000 lines, 1 cursor: sortLinesAscending | 239204375.0 | 148505000.0 | 234403000.0 | 0.62 | 0.98 |
 | 100000 lines, 1000 cursors: sortLinesAscending | 974847.2 | 1279750.0 | 959666.7 | 1.31 | 0.98 |
-| 100000 lines, 10000 selected: sortLinesAscending | 25759041.5 | 13076000.0 | 20496000.0 | 0.51 | 0.80 |
-| 100000 lines, 10000 selected in Vietnamese: sortLinesAscending | 40000417.0 | 19924500.0 | 48470000.0 | 0.50 | 1.21 |
+| 100000 lines, 10000 selected: sortLinesAscending | 25938125.0 | 13067333.3 | 21115000.0 | 0.50 | 0.81 |
+| 100000 lines, 10000 selected in Vietnamese: sortLinesAscending | 40424209.0 | 20021500.0 | 37672000.0 | 0.50 | 0.93 |
+| 10000 lines, 5000 selected in Han: sortLinesAscending | 101143959.0 | 45225000.0 | 95001000.0 | 0.45 | 0.94 |
 
 To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
 
@@ -1626,7 +1644,7 @@ The rows of `reverseLines`, of `removeDuplicateLines`, of the case (`transformTo
 
 To reverse all of 100000 lines or to delete their duplicates is 15 and 26 ms faster ahead of time, with undo, and 49 and 38 ms slower on the web. Working out the edit is 10 ms of it. The rest is the model with a text of 3 MB that is replaced and comes back, and the view model that is told of 100000 changed lines. A profile has no large part: the most are 8% for the garbage and 7% for making strings. To replace all matches takes the same way.
 
-With 1000 cursors that each have one line there is nothing to sort. The row is 0.3 ms behind ahead of time: 0.5 ms are for setting the cursors, the rest for looking at 1000 selections in order. To sort in Vietnamese is 8 ms behind on the web, where the port has its own order and Node its compiled one.
+With 1000 cursors that each have one line there is nothing to sort. The row is 0.3 ms behind ahead of time: 0.5 ms are for setting the cursors, the rest for looking at 1000 selections in order. The lines of Han begin with the same 200 characters, which the port has to compare and not to look up.
 
 To sort needs memory for the keys of the lines, which goes away afterwards. The most that a process had, with all rows of sorting: 404 to 415 MB in the port ahead of time, 596 to 750 MB on the web, 834 to 907 MB in upstream; with a command that changes two letters 84, 243 and 352 MB. The tables of the order are 0.4 MB while a command runs, and none after it.
 
@@ -1770,3 +1788,20 @@ On 2026-12-30 with `c7579525`, Apple M1, Node 24, 5 runs in turn, the opening 15
 - The runs of a row differ by up to 9%, but for one of the page with another theme, which took 22% longer than the others ahead of time.
 - **The opening on the web is as fast as upstream with Node 24, and was not with Node 26:** 1.13 on an Apple M1 Pro, 72 and 64 ms, 5 runs beside other work. The same text without a letter outside of ASCII was not tried there. Most of this time goes into the tree of the brackets for the whole file, see "Open". The search for letters from right to left was 5% of it before it went through the expression at once.
 - **Another theme for all lines** takes a third of a second, spread over the pauses of the program. The page in view has its colors at once. So nothing was done to keep the scopes of the lines, which would cost memory all the time.
+
+### The colors of a new page
+
+On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in profile mode, priority normal, the grammar of TypeScript through `avide_textmate` with its work in the background. A program of its own sent the keys. Three rounds in turns, from the key to the end of the first picture with the colors of the page, in ms. Both sides let the keys through while a file gets its colors, see [view.md](view.md).
+
+| | Before, median and 90% | Now, median and 90% |
+|---|---:|---:|
+| Ctrl+End, 150 ms after 50000 lines were opened | 67, 72 | 18, 23 |
+| Ctrl+End, 0.7 s after 200000 lines were opened | 63, 68 | 17, 32 |
+| the pages after it | 64, 69 | 16, 23 |
+
+- **Before, the text came first and its colors 50 ms later.** On the screen the last change for the jump and the pages after it, in the file of 200000 lines, came 67 ms after the key, and comes after 28 now, with the text: 60 keys on each side, 78 and 39 ms in 90%.
+- **The frames are not longer.** Of about 4900 frames in that file on each side, with the wheel among them, 99% took less than 5.1 ms to build, and 5.3 before. 14 took longer than 8.3 ms, and 12 before. With PageDown held down or the wheel turning just after the opening of 50000 lines, 117 of 4007 frames took longer than 8.3 ms, and 126 of 4000 before.
+- **What it takes itself:** 0.1 ms in the median, 0.3 in 90% and 0.5 in 99% of 930 calls, at most 1.1. After most of them the 50 ms look at the page once more when scrolling rests, as before: above lines with a guess, the state of a TextMate grammar nearly always differs from the one that the guess began with, also where the colors are the same.
+- **With a grammar that takes 1 ms for each line** the colors are as late as before, 96 ms after the key on both sides. It ends after 2.0 ms at most, and the 50 ms do the rest. A line that takes 10 ms takes them here too.
+- **In a file whose lines all have some indentation** a jump far ahead mostly has its colors at once as well. But the start of the file can change them after the 50 ms.
+- **A page of a file that has all its colors already** is on the screen 28 ms after the key, as in VS Code, 60 keys each. VS Code was not measured beside it for a page that has none yet.

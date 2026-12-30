@@ -329,6 +329,26 @@ void main() {
     );
   });
 
+  test('only the last line says where a selection ends that loses it', () {
+    withTestCodeEditor(
+      'begin\n    begin\n        a\n    b',
+      options: EditorOptions(autoIndent: .full),
+      configuration: LanguageConfiguration(
+        indentationRules: IndentationRule(
+          decreaseIndentPattern: RegExp(r'^\s*end'),
+          increaseIndentPattern: RegExp(r'begin$'),
+        ),
+      ),
+      (editor) {
+        editor.selections = const [Selection(3, 1, 4, 3)];
+        LinesCommands.moveLinesUp.execute(editor);
+        expect(editor.value, 'begin\n    a\nb\n    begin');
+        // Behind the first character, as upstream.
+        expect(editor.selections, const [Selection(2, 1, 3, 2)]);
+      },
+    );
+  });
+
   test('an indentation is never less than nothing', () {
     for (final insertSpaces in [true, false]) {
       expect(generateIndent(-3, 4, insertSpaces: insertSpaces), '');

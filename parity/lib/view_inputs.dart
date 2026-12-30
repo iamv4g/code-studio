@@ -2166,6 +2166,231 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
+  // A finger scrolls until only shorter lines are left and rests before it leaves, then
+  // the text gets less room.
+  {
+    'text': 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\nb\nb',
+    'width': 300,
+    'height': 150,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 50,
+      'glyphMargin': false,
+      'folding': false,
+    },
+    'steps': [
+      {'scrollLeft': 500},
+      {
+        'insert': {
+          'at': [1, 30],
+          'text': '\n',
+        },
+      },
+      {
+        'mouse': [
+          {
+            'kind': 'drag',
+            'after': 1000,
+            'x': 120,
+            'y': 50,
+            'button': 0,
+            'by': [
+              [0, -31],
+            ],
+          },
+        ],
+      },
+      {
+        'options': {'glyphMargin': true},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // Columns are selected down to the edge, where the mouse is on the right half of a space
+  // that ends an injected text and whose sign is part of the text.
+  {
+    'text': 'ab\n' * 20 + 'ab',
+    'width': 500,
+    'height': 124,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 31,
+      'folding': false,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          for (var line = 6; line <= 21; line++)
+            {
+              'at': [line, 2],
+              'text': 'cd ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          for (final (kind, after, y) in const [
+            ('down', 1000, 10),
+            ('move', 0, 150),
+            ('frame', 100, 150),
+            ('up', 20, 10),
+          ])
+            {'kind': kind, 'after': after, 'x': 119, 'y': y, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // The mouse is on such spaces in, in front of and behind injected texts.
+  {
+    'text': 'a  b\t\nab',
+    'width': 500,
+    'height': 124,
+    'theme': 'vs-dark',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 31,
+      'folding': false,
+      'renderWhitespace': 'all',
+      'experimentalWhitespaceRendering': 'off',
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final (column, text) in const [
+            (2, ' c  d '),
+            (3, ' ef '),
+            (6, '  '),
+          ])
+            {
+              'at': [1, column],
+              'text': text,
+            },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (var x = 86; x < 270; x++) [x, 10],
+    ],
+  },
+  // The middle of the last line in view is under the scrollbar, and the button of the line
+  // above, which has come into view by scrolling up, reaches into its first rows of pixels.
+  {
+    'text': List.filled(9, 'abcdefghij klm nop' * 4).join('\n'),
+    'width': 531,
+    'height': 105,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 27,
+      'stopRenderingLineAfter': 28,
+    },
+    'steps': [
+      {'scrollTop': 83},
+      {'scrollLeft': 493},
+      {'scrollTop': 0},
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (final x in const [133, 300])
+        for (var y = 75; y < 93; y++) [x, y],
+    ],
+  },
+  // Two selections that touch at an injected text. When the lines are wrapped at another
+  // place, inside that text, both have its first part, whose spaces have one sign each.
+  {
+    'text': '\n!=  x\t\u2190\n\n\nx',
+    'width': 381,
+    'height': 236,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 0,
+      'wordWrap': 'bounded',
+      'wordWrapIndicator': true,
+    },
+    'steps': [
+      {
+        'inject': [
+          for (final column in const [7, 6])
+            {
+              'at': [2, column],
+              'text': ' \u2192 value ',
+            },
+        ],
+      },
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 380, 'x': 92, 'y': 129, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 326, 'y': -77, 'button': 1},
+          {'kind': 'frame', 'after': 100, 'x': 326, 'y': -77, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 326, 'y': -77, 'button': 1},
+        ],
+      },
+      {
+        'options': {'wordWrapColumn': 23},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // A drag of columns below the editor, with the mouse left of the text and beside the
+  // decoration of a wrapped line
+  {
+    'text': List.filled(9, '    ${'abc ' * 20}').join('\n'),
+    'width': 400,
+    'height': 205,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'wordWrap': 'on',
+      'minimap': {'enabled': false},
+    },
+    'looks': {
+      'd-narrow': {'background': '#3a5c8c', 'width': 3},
+    },
+    'steps': [
+      {
+        'decorate': [
+          {
+            'range': [1, 1, 9, 1],
+            'className': 'd-fill',
+            'linesDecorationsClassName': 'd-narrow',
+          },
+        ],
+      },
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 50, 'x': 200, 'y': 50, 'button': 1},
+          {'kind': 'move', 'after': 0, 'x': 90, 'y': 210, 'button': 1},
+          {'kind': 'frame', 'after': 16, 'x': 90, 'y': 210, 'button': 1},
+          {'kind': 'up', 'after': 20, 'x': 90, 'y': 210, 'button': 1},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
