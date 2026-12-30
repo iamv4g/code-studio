@@ -58,9 +58,11 @@ void main() {
 
   test('asks for each language within another one once', () async {
     await create();
+    final inside = tokenize('<calc>').endState;
     tokenize('if x "a" # b');
     expect(asked, isEmpty);
-    tokenize('<calc>1</calc>');
+    // The only token of its line.
+    tokenize('1', inside);
     expect(asked, ['calc']);
     tokenize('<calc>1</calc>');
     expect(asked, ['calc']);
