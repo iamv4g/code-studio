@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:dextmate/src/grammar/grammar.dart';
+import 'package:dextmate/src/packed_grammar.dart';
 import 'package:dextmate/src/registry.dart';
 import 'package:test/test.dart';
 
@@ -215,5 +218,93 @@ void main() {
     final grammar = (await registry().load('a'))!;
     expect(_tokens(grammar, 'yx'), '0 , 1 x');
     expect(invalid, [contains('The grammar b is not valid')]);
+  });
+
+  group('with packs', () {
+    late Map<String, Uint8List> packs;
+    late List<String> unusable;
+
+    GrammarRegistry packed({
+      Map<String, List<String>> injections = const {},
+      Future<Uint8List?> Function(String scopeName)? readPacked,
+    }) => GrammarRegistry(
+      read: (scopeName) async {
+        read.add(scopeName);
+        return files[scopeName];
+      },
+      readPacked: readPacked ?? (scopeName) async => packs[scopeName],
+      onUnusablePack: (scopeName, _) => unusable.add(scopeName),
+      injectionsOf: (scopeName) => injections[scopeName] ?? const [],
+      onInvalid: (error) => invalid.add(error.message),
+    );
+
+    setUp(() {
+      unusable = [];
+      files = {
+        'a': _grammar(
+          '{"include": "b#x"}, {"include": "c"}, {"include": "gone"}, '
+          '{"include": "b#gone"}, {"match": "a", "name": "a"}',
+          more: ', "scopeName": "a"',
+        ),
+        'b': _grammar(
+          '',
+          more: ', "repository": {"x": {"match": "b", "name": "b"}}',
+        ),
+        'c': _grammar('{"match": "c", "name": "c"}'),
+        'i': _grammar(
+          '{"match": "i", "name": "i"}',
+          more: ', "injectionSelector": "a"',
+        ),
+      };
+      packs = {
+        for (final MapEntry(:key, :value) in files.entries)
+          key: packGrammar(value),
+      };
+    });
+
+    test('reads no text of a grammar that has one', () async {
+      final grammars = packed(
+        injections: {
+          'a': ['i'],
+        },
+      );
+      final grammar = (await grammars.load('a'))!;
+      expect(_tokens(grammar, 'abci'), '0 a, 1 b, 2 c, 3 i');
+      expect(read, ['gone']);
+      expect(await grammars.load('a'), same(grammar));
+      expect([...unusable, ...invalid], isEmpty);
+    });
+
+    test('goes on with the text for those that cannot be used', () async {
+      packs['a']![40] ^= 1;
+      Uint32List.sublistView(packs['b']!)[1]++;
+      packs['c'] = Uint8List.fromList(const [1, 2, 3]);
+      final grammar = (await packed().load('a'))!;
+      expect(_tokens(grammar, 'abc'), '0 a, 1 b, 2 c');
+      expect(read, ['a', 'b', 'c', 'gone']);
+      expect(unusable, ['a', 'b', 'c']);
+      expect(invalid, isEmpty);
+    });
+
+    test('goes on with the text when there is none', () async {
+      packs = {'b': packs['b']!};
+      final grammar = (await packed().load('a'))!;
+      expect(_tokens(grammar, 'abc'), '0 a, 1 b, 2 c');
+      expect(read, ['a', 'c', 'gone']);
+      expect(unusable, isEmpty);
+    });
+
+    test('goes on with the text when the reading has an error', () async {
+      final grammars = packed(readPacked: (_) => throw StateError('no disk'));
+      expect(_tokens((await grammars.load('a'))!, 'abc'), '0 a, 1 b, 2 c');
+      expect(unusable, ['a', 'b', 'c', 'gone']);
+    });
+
+    test('a pack and a text share their expressions', () async {
+      files['d'] = _grammar('{"match": "a", "name": "d"}, {"include": "a"}');
+      final grammar = (await packed().load('d'))!;
+      expect(_tokens(grammar, 'abc'), '0 d, 1 b, 2 c');
+      expect(read, ['d', 'gone']);
+    });
   });
 }

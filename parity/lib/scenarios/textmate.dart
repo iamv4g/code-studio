@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:dextmate/src/grammar/grammar.dart';
 import 'package:dextmate/src/grammar/line_state.dart';
+import 'package:dextmate/src/packed_grammar.dart';
 import 'package:dextmate/src/raw_grammar.dart';
 import 'package:dextmate/src/rule.dart';
 
@@ -12,6 +15,8 @@ T _pick<T>(Rng rng, List<T> list) => list[rng.below(list.length)];
 
 /// Compares the tokens of lines, and whether the state after a line is the one
 /// before it.
+///
+/// The port does it twice, with the JSON and with packs of the grammars.
 ///
 /// Left out is what `port/notes/coloring.md` names as different on purpose:
 /// grammars of which all patterns are missing, rules that only include themselves,
@@ -71,13 +76,38 @@ class TextmateLinesScenario extends Scenario {
       'injected': injected as List<Object?>,
       'lines': lines as List<Object?>,
     } = input! as _Json;
-    final repository = TextmateRepository([
-      for (final grammar in grammars.cast<_Json>()) RawGrammar(grammar),
-    ], injected.cast());
-    final grammar = Grammar(repository.grammars.first, repository);
+    final result = _tokensOf(
+      [for (final grammar in grammars.cast<_Json>()) RawGrammar(grammar)],
+      ExpressionCache(),
+      injected.cast(),
+      lines.cast(),
+    );
+    final expressions = ExpressionCache();
+    final packed = _tokensOf(
+      [
+        for (final grammar in grammars)
+          PackedGrammar(packGrammar(jsonEncode(grammar)), expressions).grammar,
+      ],
+      expressions,
+      injected.cast(),
+      lines.cast(),
+    );
+    return jsonEncode(packed) == jsonEncode(result)
+        ? result
+        : {'result': result, 'with packs': packed};
+  }
+
+  Object _tokensOf(
+    List<RawGrammar> grammars,
+    ExpressionCache expressions,
+    List<String> injected,
+    List<String> lines,
+  ) {
+    final repository = TextmateRepository(grammars, injected);
+    final grammar = Grammar(grammars.first, repository, expressions);
     final result = <Object?>[];
     LineState? state;
-    for (final line in lines.cast<String>()) {
+    for (final line in lines) {
       final found = grammar.tokenizeLine(line, state);
       if (found.isGivenUp) return 'gave up';
       result.add([

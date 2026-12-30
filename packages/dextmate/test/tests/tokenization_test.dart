@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:dextmate/src/grammar/grammar.dart';
 import 'package:dextmate/src/grammar/line_state.dart';
 import 'package:dextmate/src/grammar/state_difference.dart';
-import 'package:dextmate/src/plist.dart';
+import 'package:dextmate/src/grammar_source.dart';
+import 'package:dextmate/src/packed_grammar.dart';
 import 'package:dextmate/src/raw_grammar.dart';
+import 'package:dextmate/src/rule.dart';
 import 'package:test/test.dart';
 
 import '../grammar_repository.dart';
@@ -129,7 +131,9 @@ void main() {
 void _suite(String directory, String file, List<String> names) {
   final path = 'vscode-textmate/test-cases/$directory';
   late final List<_Json> cases;
+  final expressions = ExpressionCache();
   final grammars = <String, RawGrammar>{};
+  final packed = <String, RawGrammar>{};
 
   group('$directory/$file', () {
     setUpAll(() async {
@@ -141,10 +145,9 @@ void _suite(String directory, String file, List<String> names) {
       };
       final contents = await readUpstream(paths.toList());
       for (final MapEntry(:key, :value) in contents.entries) {
-        grammars[key.substring(path.length + 1)] = RawGrammar(
-          (key.endsWith('.json') ? jsonDecode(value) : readPropertyList(value))!
-              as _Json,
-        );
+        final name = key.substring(path.length + 1);
+        grammars[name] = GrammarText(value).grammar;
+        packed[name] = PackedGrammar(packGrammar(value), expressions).grammar;
       }
     });
 
@@ -153,7 +156,10 @@ void _suite(String directory, String file, List<String> names) {
     });
 
     for (final (index, name) in names.indexed) {
-      test(name, () => _run(cases[index], grammars));
+      test(name, () {
+        _run(cases[index], grammars, ExpressionCache());
+        _run(cases[index], packed, expressions);
+      });
     }
   });
 }
@@ -161,7 +167,11 @@ void _suite(String directory, String file, List<String> names) {
 List<String> _listOf(Object? value) =>
     (value as List<Object?>? ?? const []).cast();
 
-void _run(_Json test, Map<String, RawGrammar> grammars) {
+void _run(
+  _Json test,
+  Map<String, RawGrammar> grammars,
+  ExpressionCache expressions,
+) {
   final own = [for (final name in _listOf(test['grammars'])) grammars[name]!];
   final scopeName =
       test['grammarScopeName'] ?? grammars[test['grammarPath']]!.scopeName;
@@ -171,6 +181,7 @@ void _run(_Json test, Map<String, RawGrammar> grammars) {
       own,
       injected: {'$scopeName': _listOf(test['grammarInjections'])},
     ),
+    expressions,
   );
 
   LineState? state;
