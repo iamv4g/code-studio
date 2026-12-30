@@ -853,11 +853,17 @@ caretHits._doHitTestWithCaretRangeFromPoint = function (context, request) {
 	const line = context.getLineNumberAtVerticalOffset(request.mouseVerticalOffset);
 	const lineHeight = context._context.viewLayout.getLineHeightForLineNumber(line);
 	const cursors = [...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')];
-	cursors.forEach(cursor => cursor.style.pointerEvents = 'none');
+	// Where the middle of the line is not seen, the browser is asked at the mouse itself, and
+	// can find the line above, whose letters and button are higher than the line.
+	const { clientY } = request.pos.toClientCoordinates(window);
+	const isElsewhere = ({ top, bottom }: DOMRect) => clientY < top || bottom <= clientY;
+	const others = [...context.viewDomNode.querySelectorAll('.view-line') as NodeListOf<HTMLElement>].filter(it => isElsewhere(it.getBoundingClientRect()));
+	const hidden = [...cursors, ...others];
+	hidden.forEach(it => it.style.pointerEvents = 'none');
 	try {
 		return hitCaret.call(this, Object.create(context, { lineHeight: { value: lineHeight } }), request);
 	} finally {
-		cursors.forEach(cursor => cursor.style.pointerEvents = '');
+		hidden.forEach(it => it.style.pointerEvents = '');
 	}
 };
 
@@ -1428,25 +1434,11 @@ const targetNames = new Map([
 	[MouseTargetType.SCROLLBAR, 'scrollbar'],
 ]);
 
-/**
- * Whether the mouse is in the first rows of a line whose middle is under the lower
- * scrollbar. VS Code can find the line above there, see port/notes/view.md.
- */
-function isAtHiddenLine(editor: IStandaloneCodeEditor, y: number): boolean {
-	const { height, horizontalScrollbarHeight } = editor.getLayoutInfo();
-	const { viewLayout } = editor._getViewModel()!;
-	const offset = viewLayout.getCurrentScrollTop() + y;
-	const line = viewLayout.getLineNumberAtVerticalOffset(offset);
-	const rowInLine = offset - viewLayout.getVerticalOffsetForLineNumber(line);
-	const middle = y - rowInLine + Math.floor(viewLayout.getLineHeightForLineNumber(line) / 2);
-	return rowInLine < 5 && y < height && middle >= height - horizontalScrollbarHeight;
-}
-
 /** Whether both sides can tell what is under the mouse. */
 function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolean {
 	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight, minimap: { minimapLeft, minimapWidth } } = editor.getLayoutInfo();
 	// Whether a scrollbar is seen depends on the time, and the minimap is not ported. In the margin there is never one.
-	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth) && !isAtHiddenLine(editor, y);
+	return x < Math.min(width, Math.max(contentLeft, width - verticalScrollbarWidth)) && y < height - horizontalScrollbarHeight && !(minimapLeft <= x && x < minimapLeft + minimapWidth);
 }
 
 /**
@@ -1457,7 +1449,7 @@ function isCompared(editor: IStandaloneCodeEditor, x: number, y: number): boolea
 function isOnRuler(editor: IStandaloneCodeEditor, box: DOMRect, x: number, y: number): boolean {
 	const { width, height, contentLeft, verticalScrollbarWidth, horizontalScrollbarHeight } = editor.getLayoutInfo();
 	const { viewLayout } = editor._getViewModel()!;
-	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && contentLeft <= x && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight && !isAtHiddenLine(editor, y)
+	return editor.getOption(EditorOption.overviewRulerLanes) > 0 && contentLeft <= x && width - verticalScrollbarWidth <= x && x < width && y < height - horizontalScrollbarHeight
 		&& !viewLayout.getWhitespaceAtVerticalOffset(viewLayout.getCurrentScrollTop() + y)
 		&& !elementsAt(box.left + x, box.top + y).some(it => it.closest('.overlayWidgets [widgetId]'));
 }
@@ -1471,7 +1463,7 @@ function isDragCompared(editor: IStandaloneCodeEditor, x: number, y: number): bo
 	const isOnMinimap = minimapLeft <= x && x < minimapLeft + minimapWidth;
 	const isOnRightScrollbar = width - verticalScrollbarWidth <= x && x <= width;
 	const isOnLowerScrollbar = height - horizontalScrollbarHeight <= y && y <= height;
-	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height) && !isAtHiddenLine(editor, y);
+	return !isOnLowerScrollbar && !(isOnMinimap && y >= 0) && !(isOnRightScrollbar && y > height);
 }
 
 /** What VS Code finds under the mouse when it is moved to a place. */

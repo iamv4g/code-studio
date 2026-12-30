@@ -1146,21 +1146,6 @@ Object? _targetLike(
   return target;
 }
 
-/// Whether the mouse is in the first rows of a line whose middle is under the lower
-/// scrollbar. VS Code can find the line above there, see port/notes/view.md.
-bool _isAtHiddenLine(TestEditor editor, num y) {
-  final EditorLayoutInfo(:height, :horizontalScrollbarHeight) =
-      editor.view.layoutInfo;
-  final layout = editor.layout;
-  final offset = layout.currentScrollTop + y.toDouble();
-  final line = layout.getLineNumberAtVerticalOffset(offset);
-  final rowInLine = offset - layout.getVerticalOffsetForLineNumber(line);
-  final middle = y - rowInLine + layout.getLineHeightForLineNumber(line) ~/ 2;
-  return rowInLine < 5 &&
-      y < height &&
-      middle >= height - horizontalScrollbarHeight;
-}
-
 /// Whether both sides can tell what is under the mouse.
 bool _isCompared(TestEditor editor, num x, num y) {
   final EditorLayoutInfo(
@@ -1179,8 +1164,7 @@ bool _isCompared(TestEditor editor, num x, num y) {
             math.max(contentLeft, width - verticalScrollbarWidth),
           ) &&
       y < height - horizontalScrollbarHeight &&
-      !(minimapLeft <= x && x < minimapLeft + minimapWidth) &&
-      !_isAtHiddenLine(editor, y);
+      !(minimapLeft <= x && x < minimapLeft + minimapWidth);
 }
 
 /// The same for a drag. Past an edge it is only asked where the mouse is to the
@@ -1199,8 +1183,7 @@ bool _isDragCompared(TestEditor editor, num x, num y) {
       height - horizontalScrollbarHeight <= y && y <= height;
   return !isOnLowerScrollbar &&
       !(isOnMinimap && y >= 0) &&
-      !(isOnRightScrollbar && y > height) &&
-      !_isAtHiddenLine(editor, y);
+      !(isOnRightScrollbar && y > height);
 }
 
 /// A place of the view in the text.
@@ -1245,7 +1228,6 @@ bool _isOnRuler(TestEditor editor, double x, double y) {
       width - verticalScrollbarWidth <= x &&
       x < width &&
       y < height - horizontalScrollbarHeight &&
-      !_isAtHiddenLine(editor, y) &&
       getWhitespaceAtVerticalOffset(currentScrollTop + y) == null &&
       !view.isOnOverlayWidget(Offset(x, y));
 }

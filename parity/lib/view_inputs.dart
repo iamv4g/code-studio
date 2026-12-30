@@ -2286,6 +2286,31 @@ final List<Map<String, Object?>> knownViewInputs = [
       for (var x = 86; x < 270; x++) [x, 10],
     ],
   },
+  // The middle of the last line in view is under the scrollbar, and the button of the line
+  // above, which has come into view by scrolling up, reaches into its first rows of pixels.
+  {
+    'text': List.filled(9, 'abcdefghij klm nop' * 4).join('\n'),
+    'width': 531,
+    'height': 105,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 25,
+      'lineHeight': 27,
+      'stopRenderingLineAfter': 28,
+    },
+    'steps': [
+      {'scrollTop': 83},
+      {'scrollLeft': 493},
+      {'scrollTop': 0},
+    ],
+    'places': <Object?>[],
+    'points': [
+      for (final x in const [133, 300])
+        for (var y = 75; y < 93; y++) [x, y],
+    ],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each
