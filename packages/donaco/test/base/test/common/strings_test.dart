@@ -638,6 +638,10 @@ void main() {
       expect(strings.prevCharLength('\u1100', 2), 2);
     });
 
+    test('an iterator begins at the first character', () {
+      expect(strings.CodePointIterator('ab').nextCodePoint(), 0x61);
+    });
+
     test('trims the characters that trim of JavaScript removes', () {
       expect(
         [

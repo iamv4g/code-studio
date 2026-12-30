@@ -103,7 +103,7 @@ class const TrimTrailingWhitespaceEditorCommand._(super.id)
             for (final selection in selections) selection.position,
         ], trimInRegexesAndStrings: trimsStrings),
         // One command does it for all of the cursors.
-        for (var i = 1; i < selections.length; i++) null,
+        for (final _ in selections.skip(1)) null,
       ])
       ..pushUndoStop();
   }

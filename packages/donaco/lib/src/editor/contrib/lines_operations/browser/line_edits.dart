@@ -273,7 +273,7 @@ EditsWithCursors _deleteRanges(Selection primary, List<Range> sorted) {
   final cursors = <Selection>[];
   var deletedLines = 0;
   // Where the range before ended, and where that is now.
-  var end = const Position(0, 0);
+  var end = ranges.first.startPosition;
   var endNow = end;
   for (final range in ranges) {
     endNow = Position(
