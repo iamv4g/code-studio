@@ -2,11 +2,12 @@
 ///
 /// Each fault is tried against stored upstream results, first a few and then,
 /// if those agree, all of them after the tests of the file's ledger row. The
-/// order is by cost, so that the tests can come first with `--called`. A file of our own, which has no row, is tried with the test
-/// at the same place under `test/`. A file of `dextmate` is tried only with the
-/// scenarios for that package. A file of `avide_textmate` is tried only with its
-/// tests, and one of `fonaco` too, by `flutter test`, because no scenario and no
-/// test of `donaco` reaches them. A fault nothing notices is a survivor: add a test, or explain in
+/// order is by cost, so that the tests can come first with `--called`. A file of
+/// our own, which has no row, is tried with the test at the same place under
+/// `test/`. A file of `dextmate` is tried only with the scenarios for that package.
+/// A file of `avide_textmate` is tried only with its tests, and one of `fonaco`
+/// too, by `flutter test`, because no scenario and no test of `donaco` reaches
+/// them. A fault nothing notices is a survivor: add a test, or explain in
 /// `port/ledger/equivalent_mutants.tsv` why it cannot change the behavior.
 ///
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]

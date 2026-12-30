@@ -262,6 +262,7 @@ export function codeEditor(input: Input): unknown {
 			// Who hears of that end can dispose of the new one too.
 			if (model?.isDisposed()) {
 				model = null;
+				isLost = true;
 			}
 			try {
 				if (!hasEnded) {
@@ -271,11 +272,14 @@ export function codeEditor(input: Input): unknown {
 				if (!(error instanceof Settled)) {
 					throw error;
 				}
+			} finally {
+				isLost = false;
 			}
 		};
 		// The rule of the port: the focus stays when the text goes. The steps take it away before, but not when a listener
 		// disposes of the text that comes: then `setModel` takes it next.
 		let staysFocused = false;
+		let isLost = false;
 		const textFocus = editor['_editorTextFocus'];
 		const { setValue } = textFocus;
 		textFocus.setValue = hasFocus => {
@@ -294,7 +298,8 @@ export function codeEditor(input: Input): unknown {
 		editor['_attachModel'] = model => {
 			held.push([]);
 			isAttaching = true;
-			staysFocused = !!model?.isDisposed();
+			staysFocused = isLost || !!model?.isDisposed();
+			isLost = false;
 			try {
 				_attachModel.call(editor, staysFocused ? null : model);
 			} finally {

@@ -399,7 +399,7 @@ class _Expression(final Rng rng) {
   }
 
   /// The counts with copies that can do something else than a loop.
-  static const _copied = {'{2}', '{2,}', '{2,}?'};
+  static const _copied = {'+', '+?', '{2}', '{2,}', '{2,}?'};
 
   static final _assertion = RegExp(r'^(?:[\^$]|\\[bBAzZGK]|\(\?<?[=!])');
 

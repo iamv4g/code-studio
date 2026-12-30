@@ -113,6 +113,16 @@ void main() {
     ]);
   });
 
+  // Not what the wasm does: it copies a short body, and the first copy may match
+  // nothing. With a long body it does the same as here.
+  test('a short body that can match nothing makes a loop too', () {
+    for (final more in ['', '|q|w|e|r|t|y']) {
+      expect(find('(?:^a*$more){2,}', 'aa'), [(0, 0)]);
+      expect(find('(?:^a*$more){2,}\$', 'aa'), isNull);
+      expect(find('(?:(?:(a|)|b?)$more)+?\$', 'b'), [(0, 1), null]);
+    }
+  });
+
   test('a reference in the body of a loop, first in it or not', () {
     const matches = [(0, 2), (0, 1)];
     expectMatches([
