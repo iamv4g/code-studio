@@ -7,9 +7,9 @@ enum Sample(
   final String languageId = kPlaintextLanguageId,
 }) {
   small('Small', _createSmall, languageId: 'dart'),
-  millionLines('A million lines', _createMillionLines, languageId: 'dart'),
 
-  /// Too long to be colored.
+  // Plain text: a file of this size has no colors in any language, as in VS Code.
+  millionLines('A million lines', _createMillionLines),
   longLines('Long lines', _createLongLines),
 }
 

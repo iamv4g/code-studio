@@ -76,19 +76,20 @@ void main() {
       final index = tokens.findTokenIndexAtOffset(column - 1);
       final color =
           tokenizationRegistry.colorMap![tokens.getForeground(index).value];
-      return (color.toString(), tokens.getLanguageId(index));
+      return (color.formatHex(), tokens.getLanguageId(index));
     }
 
-    final keyword = at('final greeting');
-    final sqlKeyword = at('SELECT');
-    expect(keyword.$2, 'dart');
-    expect(sqlKeyword.$2, 'sql');
-    expect(at('greeting = ').$1, isNot(keyword.$1));
-    expect(at('-- the last').$1, isNot(sqlKeyword.$1));
+    expect(at('final greeting'), ('#88b8f0', 'dart'));
+    expect(at("'Xin"), ('#e0a890', 'dart'));
+    expect(at('SELECT'), ('#88b8f0', 'sql'));
+    expect(at('-- the last'), ('#7f9f7f', 'sql'));
 
     await press(tester, 'Dark');
-    expect(at('final greeting').$1, isNot(keyword.$1));
-    expect(at('final greeting').$2, 'dart');
+    expect(at('final greeting'), ('#1050c0', 'dart'));
+    expect(at('SELECT'), ('#1050c0', 'sql'));
+
+    await tester.pumpWidget(const SizedBox());
+    expect(tokenizationRegistry.get('dart'), isNull);
   });
 
   testWidgets(

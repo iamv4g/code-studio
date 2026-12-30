@@ -7,6 +7,6 @@ cd packages/fonaco/example
 flutter run -d macos --profile
 ```
 
-The code is colored by `avide_textmate`, with grammars and colors that `lib/coloring.dart` has for this example alone: a little of Dart, and SQL inside of it. The lines of the long file are too long to be colored, as in VS Code.
+The code is colored by `avide_textmate`, with grammars and colors that `lib/coloring.dart` has for this example alone: a little of Dart, and SQL inside of it. The two large files are plain text. In a language they would have no colors either, because one has too many lines for it and the other too long ones, as in VS Code.
 
 The example uses only what its packages export, as any application would.

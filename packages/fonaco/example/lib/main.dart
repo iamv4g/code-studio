@@ -33,6 +33,7 @@ class _ExampleAppState extends State<ExampleApp> {
 
   /// Made in [initState], because no text asks for it.
   late final TextMateColoring _coloring;
+  late final IDisposable _themeListener;
 
   /// Those that were opened. A text stays when another one is shown, with what was
   /// typed and what can be undone.
@@ -60,6 +61,10 @@ class _ExampleAppState extends State<ExampleApp> {
   void initState() {
     super.initState();
     _coloring = createColoring(_services);
+    // Whoever changes the theme: the code changes with it.
+    _themeListener = _themes.onDidColorThemeChange.listen(
+      (theme) => _coloring.theme = codeColorsOf(theme),
+    );
   }
 
   @override
@@ -71,6 +76,7 @@ class _ExampleAppState extends State<ExampleApp> {
     for (final text in _texts.values) {
       text.dispose();
     }
+    _themeListener.dispose();
     _coloring.dispose();
     _services.dispose();
     _fonts.dispose();
@@ -100,11 +106,6 @@ class _ExampleAppState extends State<ExampleApp> {
         WidgetsBinding.instance.addPostFrameCallback((_) => editor.dispose());
       }
     });
-  }
-
-  void _toggleTheme() {
-    setState(_themes.toggle);
-    _coloring.theme = codeColorsOf(_themes.colorTheme);
   }
 
   void _toggleWrapping() {
@@ -180,7 +181,11 @@ class _ExampleAppState extends State<ExampleApp> {
         ),
       _Button('Split', isOn: _editors.length > 1, onPressed: _toggleSplit),
       _Button('Wrap', isOn: _isWrapped, onPressed: _toggleWrapping),
-      _Button('Dark', isOn: _themes.isDark, onPressed: _toggleTheme),
+      _Button(
+        'Dark',
+        isOn: _themes.isDark,
+        onPressed: () => setState(_themes.toggle),
+      ),
       _Button('A−', onPressed: () => editorZoom.level--),
       _Button('A+', onPressed: () => editorZoom.level++),
       _Field(isDark: _themes.isDark),
