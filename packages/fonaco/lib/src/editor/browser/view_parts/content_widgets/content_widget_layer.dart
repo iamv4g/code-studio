@@ -272,7 +272,9 @@ class _RenderContentWidgetsInWindow(super._view, super._element)
 
   @override
   WidgetPlace _place(ContentWidgetInView it, Size size) {
-    final Rect(:left, :top) = toWindow(view.contentArea);
+    // Not of the whole area: in an editor that is narrower than its margin the area ends
+    // before it begins, and what comes back has its edges in order.
+    final Rect(:left, :top) = toWindow(view.contentArea.topLeft & .zero);
     return super._place(it.inWindow(left: left, top: top, scale: scale), size);
   }
 
