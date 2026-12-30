@@ -38,6 +38,9 @@ class SortLinesCommand(
     final Selection(startLineNumber: start, :endLineNumber, :endColumn) =
         _selection;
     final end = endColumn == 1 ? endLineNumber - 1 : endLineNumber;
+    // Nothing to sort, as with many cursors that have a line each.
+    if (start >= end) return null;
+
     final lines = [
       for (var line = start; line <= end; line++) model.getLineContent(line),
     ];
