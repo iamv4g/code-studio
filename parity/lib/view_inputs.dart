@@ -2166,6 +2166,50 @@ final List<Map<String, Object?>> knownViewInputs = [
     ],
     'places': <Object?>[],
   },
+  // A finger scrolls until only shorter lines are left and rests before it leaves, then
+  // the text gets less room.
+  {
+    'text': 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\nb\nb',
+    'width': 300,
+    'height': 150,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 50,
+      'glyphMargin': false,
+      'folding': false,
+    },
+    'steps': [
+      {'scrollLeft': 500},
+      {
+        'insert': {
+          'at': [1, 30],
+          'text': '\n',
+        },
+      },
+      {
+        'mouse': [
+          {
+            'kind': 'drag',
+            'after': 1000,
+            'x': 120,
+            'y': 50,
+            'button': 0,
+            'by': [
+              [0, -31],
+            ],
+          },
+        ],
+      },
+      {
+        'options': {'glyphMargin': true},
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
 ];
 
 /// Zones in front of the first line and behind the last one, and the mouse at each

@@ -5,6 +5,7 @@ import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/edito
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
 import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, IOverviewRuler, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
+import { Gesture } from '../../upstream/src/vs/base/browser/touch.js';
 import { HorizontalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/horizontalScrollbar.js';
 import { VerticalScrollbar } from '../../upstream/src/vs/base/browser/ui/scrollbar/verticalScrollbar.js';
 import { isMacintosh } from '../../upstream/src/vs/base/common/platform.js';
@@ -1001,6 +1002,12 @@ ViewLayout.prototype.deltaScrollNow = function (left, top) {
 	});
 	this.setScrollPosition({ scrollLeft, scrollTop }, ScrollType.Immediate);
 };
+
+// A finger rests here before it leaves, so that the text does not go on. VS Code still
+// scrolls once more then, by nothing, and forgets the place that it was asked for before the
+// text became narrower. The port goes on only after a finger that moves, see
+// port/notes/view.md.
+(Gesture.prototype as unknown as { inertia(): void }).inertia = () => { };
 
 function runFrame(): void {
 	const callbacks = [...frames.values()];
