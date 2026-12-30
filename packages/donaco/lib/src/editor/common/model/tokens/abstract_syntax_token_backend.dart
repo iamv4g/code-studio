@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:meta/meta.dart';
 
 import '../../../../base/common/async.dart';
@@ -53,9 +55,19 @@ class _AttachedView(final AttachedViews _views) implements IAttachedView {
 }
 
 /// Asks for the tokens of what one view shows, at once when the view stands
-/// still and otherwise after a while.
-class AttachedViewHandler(final void Function(List<LineRange>) _refreshTokens)
-    extends Disposable {
+/// still. While it scrolls it asks before the next picture for what is done quickly, and
+/// for the rest after a while.
+class AttachedViewHandler(
+  final void Function(List<LineRange>) _refreshTokens, {
+
+  /// Makes tokens as long as it takes no time that anyone notices. Returns whether these
+  /// are all.
+  required final bool Function(List<LineRange>) _refreshTokensQuickly,
+
+  /// Without a tokenizer there is nothing to ask for. A new one gives all views their
+  /// tokens by itself.
+  required final bool Function() _hasTokenizer,
+}) extends Disposable {
   this {
     registerDisposable(_runner);
   }
@@ -92,11 +104,46 @@ class AttachedViewHandler(final void Function(List<LineRange>) _refreshTokens)
 
   void handleStateChange(AttachedViewState state) {
     _lineRanges = state.visibleLineRanges;
+    if (!_hasTokenizer()) {
+      _computedLineRanges = _lineRanges;
+      return;
+    }
     if (state.stabilized) {
       _runner.cancel();
       _update();
+    } else if (_equalRanges(_computedLineRanges, _lineRanges)) {
+      // As after most changes of the text.
+      _runner.cancel();
     } else {
       _runner.schedule();
+      if (!_isAsked) {
+        _isAsked = true;
+        // Not now, in the middle of a scroll or of a change of the text of which not all
+        // have heard. This is still before the next picture.
+        scheduleMicrotask(_updateQuickly);
+      }
+    }
+  }
+
+  /// Whether [_updateQuickly] is still to come.
+  bool _isAsked = false;
+
+  void _updateQuickly() {
+    _isAsked = false;
+    // Not after this was disposed of either
+    if (!_runner.isScheduled) {
+      return;
+    }
+    final ranges = _lineRanges;
+    if (_refreshTokensQuickly(ranges)) {
+      _computedLineRanges = ranges;
+      // Who heard of the tokens can have scrolled.
+      if (identical(ranges, _lineRanges)) {
+        _runner.cancel();
+      }
+    } else {
+      // Some lines can have others now, so that also those of before are not done.
+      _computedLineRanges = const [];
     }
   }
 }

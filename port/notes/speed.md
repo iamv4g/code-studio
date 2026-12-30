@@ -1756,3 +1756,20 @@ On 2026-12-30 with `c7579525`, Apple M1, Node 24, 5 runs in turn, the opening 15
 - The runs of a row differ by up to 9%, but for one of the page with another theme, which took 22% longer than the others ahead of time.
 - **The opening on the web is as fast as upstream with Node 24, and was not with Node 26:** 1.13 on an Apple M1 Pro, 72 and 64 ms, 5 runs beside other work. The same text without a letter outside of ASCII was not tried there. Most of this time goes into the tree of the brackets for the whole file, see "Open". The search for letters from right to left was 5% of it before it went through the expression at once.
 - **Another theme for all lines** takes a third of a second, spread over the pauses of the program. The page in view has its colors at once. So nothing was done to keep the scopes of the lines, which would cost memory all the time.
+
+### The colors of a new page
+
+On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in profile mode, priority normal, the grammar of TypeScript through `avide_textmate` with its work in the background. A program of its own sent the keys. Three rounds in turns, from the key to the end of the first picture with the colors of the page, in ms. Both sides let the keys through while a file gets its colors, see [view.md](view.md).
+
+| | Before, median and 90% | Now, median and 90% |
+|---|---:|---:|
+| Ctrl+End, 150 ms after 50000 lines were opened | 67, 72 | 18, 23 |
+| Ctrl+End, 0.7 s after 200000 lines were opened | 63, 68 | 17, 32 |
+| the pages after it | 64, 69 | 16, 23 |
+
+- **Before, the text came first and its colors 50 ms later.** On the screen the last change for the jump and the pages after it, in the file of 200000 lines, came 67 ms after the key, and comes after 28 now, with the text: 60 keys on each side, 78 and 39 ms in 90%.
+- **The frames are not longer.** Of about 4900 frames in that file on each side, with the wheel among them, 99% took less than 5.1 ms to build, and 5.3 before. 14 took longer than 8.3 ms, and 12 before. With PageDown held down or the wheel turning just after the opening of 50000 lines, 117 of 4007 frames took longer than 8.3 ms, and 126 of 4000 before.
+- **What it takes itself:** 0.1 ms in the median, 0.3 in 90% and 0.5 in 99% of 930 calls, at most 1.1. After most of them the 50 ms look at the page once more when scrolling rests, as before: above lines with a guess, the state of a TextMate grammar nearly always differs from the one that the guess began with, also where the colors are the same.
+- **With a grammar that takes 1 ms for each line** the colors are as late as before, 96 ms after the key on both sides. It ends after 2.0 ms at most, and the 50 ms do the rest. A line that takes 10 ms takes them here too.
+- **In a file whose lines all have some indentation** a jump far ahead mostly has its colors at once as well. But the start of the file can change them after the 50 ms.
+- **A page of a file that has all its colors already** is on the screen 28 ms after the key, as in VS Code, 60 keys each. VS Code was not measured beside it for a page that has none yet.
