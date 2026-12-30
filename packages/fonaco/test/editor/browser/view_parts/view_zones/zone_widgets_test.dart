@@ -4,7 +4,13 @@ library;
 import 'dart:ui' show Tristate;
 
 import 'package:donaco/donaco.dart'
-    show EditorLayoutInfo, Range, SingleEditOperation, ViewZone, ViewZoneWidth;
+    show
+        EditorLayoutInfo,
+        EditorOptions,
+        Range,
+        SingleEditOperation,
+        ViewZone,
+        ViewZoneWidth;
 import 'package:donaco/view.dart' hide Scrollable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -194,6 +200,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.binding.hasScheduledFrame, isFalse);
   });
+
+  testWidgets(
+    'a zone is not painted without room for the text, but beside it',
+    (tester) async {
+      await show(
+        tester,
+        marginBuilder: (_, _) => Probe('margin', counts: counts),
+      );
+      editor.configuration.updateOptions(
+        EditorOptions(lineNumbersMinChars: 40),
+      );
+      add([ViewZone(afterLineNumber: 2, content: 'a')]);
+      await tester.pump();
+      expect(editor.view.zoneContentArea.isEmpty, isTrue);
+      expect((count('a laid out'), count('a painted')), (1, 0));
+      expect(count('margin painted'), 1);
+      editor.configuration.updateOptions(EditorOptions(lineNumbersMinChars: 5));
+      await tester.pump();
+      expect(count('a painted'), 1);
+    },
+  );
 
   testWidgets('a frame does not look at those that are kept out of view', (
     tester,
