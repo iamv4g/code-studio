@@ -32,6 +32,11 @@ class const EditorInput({
   /// ignores. A key of a widget inside of the editor does not come here.
   final FocusOnKeyEventCallback? onKeyEvent,
 
+  /// Hears of the keys of a command that waits for one more, and of null when it
+  /// waits no more. After this widget is gone it hears nothing:
+  /// who shows them longer than the editor takes them away with it.
+  final ValueChanged<KeyPress?>? onPendingKeys,
+
   /// Its own [FocusNode.onKeyEvent] is not called; [onKeyEvent] is for that.
   final FocusNode? focusNode,
   final bool autofocus = false,
@@ -158,12 +163,15 @@ abstract final class _FocusWatch {
     // First all that close: to open one can fail, when only the text is gone.
     for (final editor in editors) {
       editor.closeWithoutFocus();
+      editor.endKeysWithoutFocus();
     }
     for (final editor in editors) {
       editor.openWithFocus();
     }
   }
 }
+
+typedef _Found = ({KeyBinding binding, KeyPress keys});
 
 class _EditorInputState extends State<EditorInput> {
   /// The one of the application, or one of our own.
@@ -174,6 +182,15 @@ class _EditorInputState extends State<EditorInput> {
   SystemTextInput? _textInput;
 
   final _control = ControlWithoutPlace();
+
+  late final _pendingKeys = PendingKeys(_tellOfKeys);
+
+  /// What had the focus when they began to wait.
+  FocusNode? _focusOfKeys;
+
+  /// The last key that belonged to a command with several keys. While it is held
+  /// down it does nothing more: it would type, or cut after Ctrl+K Ctrl+X.
+  PhysicalKeyboardKey? _heldKey;
 
   @override
   void initState() {
@@ -186,6 +203,10 @@ class _EditorInputState extends State<EditorInput> {
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.editor != widget.editor) {
+      // Not while Flutter builds: who hears of it may want to change a widget.
+      scheduleMicrotask(_pendingKeys.end);
+    }
     if (oldWidget.viewModel != widget.viewModel) {
       _FocusWatch.leave(this, oldWidget.viewModel);
     }
@@ -216,7 +237,17 @@ class _EditorInputState extends State<EditorInput> {
     _leaveNode(widget);
     _closeTextInput();
     _FocusWatch.leave(this, widget.viewModel);
+    _pendingKeys.dispose();
     super.dispose();
+  }
+
+  void _tellOfKeys(KeyPress? keys) {
+    try {
+      widget.onPendingKeys?.call(keys);
+    } catch (error, stackTrace) {
+      // The command runs all the same.
+      onUnexpectedError(error, stackTrace);
+    }
   }
 
   /// The text has the focus only while no widget inside of the editor has it.
@@ -229,6 +260,12 @@ class _EditorInputState extends State<EditorInput> {
   void closeWithoutFocus() {
     if (!_hasFocus) {
       _closeTextInput();
+    }
+  }
+
+  void endKeysWithoutFocus() {
+    if (FocusManager.instance.primaryFocus != _focusOfKeys) {
+      _pendingKeys.end();
     }
   }
 
@@ -261,24 +298,37 @@ class _EditorInputState extends State<EditorInput> {
 
   KeyEventResult _onKeyEvent(FocusNode node, KeyEvent event) {
     final mayHaveControl = _control.isReplacedBy(event);
+    if (event is! KeyRepeatEvent && event.physicalKey == _heldKey) {
+      _heldKey = null;
+    }
+    final isHeld = event.physicalKey == _heldKey;
     if (!node.hasPrimaryFocus) {
+      if (isHeld) return .handled;
       return _onKeyOfWidget(event, mayHaveControl: mayHaveControl);
     }
     final textInput = _textInput;
     final isOwnKeyAgain = textInput != null && textInput.isOwnKeyAgain(event);
     if (widget.onKeyEvent?.call(node, event) case final result?
         when result != .ignored) {
+      if (event is KeyDownEvent && !isModifier(event.logicalKey)) {
+        _pendingKeys.end();
+      }
       return result;
     }
     if (event is KeyUpEvent) {
       return .ignored;
     }
-    if (isOwnKeyAgain) {
+    if (isOwnKeyAgain || isHeld) {
       return .handled;
     }
     textInput?.forgetKey();
+    // The key after one that waits is for the command, as VS Code turns the input
+    // method off then.
     final isForInputMethod =
-        textInput != null && textInput.isComposing && _isForInputMethodFirst;
+        textInput != null &&
+        textInput.isComposing &&
+        _isForInputMethodFirst &&
+        _pendingKeys.keys == null;
     if (isForInputMethod) {
       final meaning = meaningOf(
         event,
@@ -286,23 +336,27 @@ class _EditorInputState extends State<EditorInput> {
         mayHaveControl: mayHaveControl,
         isComposing: false,
       );
-      if (meaning case CommandKey(:final press)) {
-        if (_findBinding(press) case final binding?) {
+      if (meaning case final CommandKey key) {
+        if (_find(key) case final found?) {
           textInput.leaveKey(
             event,
-            press.key,
-            () => _run(binding),
-            isForClipboard: binding.command is ClipboardCommand,
+            key.press.key,
+            () => _use(found, event),
+            isForClipboard: found.binding.command is ClipboardCommand,
           );
         }
       }
     }
-    switch (meaningOf(
+    final meaning = meaningOf(
       event,
       HardwareKeyboard.instance,
       mayHaveControl: mayHaveControl,
       isComposing: isForInputMethod,
-    )) {
+    );
+    if (!isForInputMethod && _take(meaning, event)) {
+      return .handled;
+    }
+    switch (meaning) {
       case OtherKey():
         // The application may know it.
         return .ignored;
@@ -310,11 +364,7 @@ class _EditorInputState extends State<EditorInput> {
         // For the input method, and for no shortcut of the application: a space
         // would press a button or scroll.
         return .skipRemainingHandlers;
-      case CommandKey(:final press, :final typesText):
-        if (_findBinding(press) case final binding?) {
-          _run(binding);
-          return .handled;
-        }
+      case CommandKey(:final typesText):
         return typesText ? .skipRemainingHandlers : .ignored;
     }
   }
@@ -325,7 +375,10 @@ class _EditorInputState extends State<EditorInput> {
     KeyEvent event, {
     required bool mayHaveControl,
   }) {
-    if (event is KeyUpEvent || _isFieldComposing && _isForInputMethodFirst) {
+    if (event is KeyUpEvent ||
+        _isFieldComposing &&
+            _isForInputMethodFirst &&
+            _pendingKeys.keys == null) {
       return .ignored;
     }
     final meaning = meaningOf(
@@ -334,13 +387,55 @@ class _EditorInputState extends State<EditorInput> {
       mayHaveControl: mayHaveControl,
       isComposing: false,
     );
-    if (meaning case CommandKey(:final press)) {
-      if (_findBinding(press, textHasFocus: false) case final binding?) {
-        _run(binding);
-        return .handled;
+    return _take(meaning, event, textHasFocus: false) ? .handled : .ignored;
+  }
+
+  /// Runs the command of a key, or waits for the next one. A key after one that
+  /// waits is always taken: it does nothing else if the two have no command.
+  bool _take(KeyMeaning meaning, KeyEvent event, {bool textHasFocus = true}) {
+    if (meaning is JustModifier) return false;
+    if (meaning is CommandKey) {
+      if (_find(meaning, textHasFocus: textHasFocus) case final found?) {
+        _use(found, event);
+        return true;
       }
     }
-    return .ignored;
+    if (_pendingKeys.keys == null) return false;
+    _heldKey = event.physicalKey;
+    _pendingKeys.end();
+    return true;
+  }
+
+  /// The binding of [key] after those that wait, and the keys with it.
+  _Found? _find(CommandKey key, {bool textHasFocus = true}) {
+    for (final press in [key.press, ?key.otherPress]) {
+      final keys = _pendingKeys.keys?.followedBy(press) ?? press;
+      final binding = findKeyBinding(
+        widget.keyBindings,
+        keys,
+        widget.editor,
+        textHasFocus: textHasFocus,
+        hasScreenReader:
+            widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
+      );
+      if (binding != null) return (binding: binding, keys: keys);
+    }
+    return null;
+  }
+
+  void _use(_Found found, KeyEvent event) {
+    final (:binding, :keys) = found;
+    if (binding.keysOn(operatingSystem).contains(keys)) {
+      if (_pendingKeys.keys != null) {
+        _heldKey = event.physicalKey;
+        _pendingKeys.end();
+      }
+      _run(binding);
+    } else {
+      _heldKey = event.physicalKey;
+      _focusOfKeys = FocusManager.instance.primaryFocus;
+      _pendingKeys.wait(keys);
+    }
   }
 
   /// Whether an input method composes a text in the field that has the focus. An
@@ -363,16 +458,6 @@ class _EditorInputState extends State<EditorInput> {
     .macintosh => !HardwareKeyboard.instance.isMetaPressed,
     .linux => true,
   };
-
-  KeyBinding? _findBinding(KeyPress press, {bool textHasFocus = true}) =>
-      findKeyBinding(
-        widget.keyBindings,
-        press,
-        widget.editor,
-        textHasFocus: textHasFocus,
-        hasScreenReader:
-            widget.viewModel.getEditorOption(.accessibilitySupport) == .enabled,
-      );
 
   void _run(KeyBinding binding) {
     try {

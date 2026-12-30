@@ -1,6 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide isWindows;
 import 'package:fonaco/src/editor/browser/controller/edit_context/key_press.dart';
 
 /// A keyboard on which [logicalKeysPressed] are held down.
@@ -18,6 +18,7 @@ KeyMeaning _press(
   PhysicalKeyboardKey physicalKey = .keyA,
   bool isComposing = false,
   bool mayHaveControl = false,
+  bool isWeb = false,
 }) => meaningOf(
   KeyDownEvent(
     physicalKey: physicalKey,
@@ -28,6 +29,7 @@ KeyMeaning _press(
   _Keyboard(held),
   mayHaveControl: mayHaveControl,
   isComposing: isComposing,
+  isWeb: isWeb,
 );
 
 /// What has a command, or null.
@@ -83,8 +85,26 @@ void main() {
   });
 
   testOn('what is beside the letters and digits is none', all, () {
-    for (final id in [0x2f, 0x3a, 0x60, 0x7b, 0x7f, 0x110000]) {
+    for (final id in [0x21, 0x24, 0x40, 0x5e, 0x7f, 0x110000]) {
       expect(_press(LogicalKeyboardKey(id)), isA<OtherKey>(), reason: '$id');
+    }
+    // Signs with Shift. Windows never names a key so.
+    for (final (id, code) in const [
+      (0x2b, KeyCode.equal),
+      (0x3a, KeyCode.semicolon),
+      (0x7b, KeyCode.bracketLeft),
+    ]) {
+      expect(
+        _command(_press(LogicalKeyboardKey(id))),
+        isWindows ? isNull : KeyPress(code, shift: true),
+      );
+    }
+    // The signs beside them are no digit and no letter.
+    for (final (id, code) in const [
+      (0x2f, KeyCode.slash),
+      (0x60, KeyCode.backquote),
+    ]) {
+      expect(_command(_press(LogicalKeyboardKey(id))), KeyPress(code));
     }
     // A letter that is not Latin is the key in its place, from the first one to
     // the last.
@@ -414,7 +434,15 @@ void main() {
     final meaning = _press(.keyF, character: 'f', held: {.altLeft});
     expect(_command(meaning), const KeyPress(.keyF, alt: true));
     expect((meaning as CommandKey).typesText, isFalse);
-    expect(_press(.comma, character: ',', held: {.altLeft}), isA<OtherKey>());
+    expect(_press(.dollar, character: r'$', held: {.altLeft}), isA<OtherKey>());
+    final plus = _press(.add, character: '+', held: {.altLeft});
+    // Windows never names a key so.
+    if (isWindows) {
+      expect(plus, isA<OtherKey>());
+    } else {
+      expect(_command(plus), const KeyPress(.equal, alt: true, shift: true));
+      expect((plus as CommandKey).typesText, isFalse);
+    }
   });
 
   testOn('the number pad of a Mac always types', {.macintosh}, () {
@@ -437,11 +465,22 @@ void main() {
     expect(
       _press(
         const LogicalKeyboardKey(0x436),
-        physicalKey: .semicolon,
+        physicalKey: .intlBackslash,
         character: 'ж',
       ),
       isA<TextKey>(),
     );
+  });
+
+  testOn('a modifier alone is told from other keys', all, () {
+    for (final key in <LogicalKeyboardKey>[
+      ...[.shiftLeft, .shiftRight, .controlLeft, .controlRight],
+      ...[.altLeft, .altRight, .altGraph, .metaLeft, .metaRight],
+      ...[.superKey, .fn],
+    ]) {
+      expect(_press(key), isA<JustModifier>());
+    }
+    expect(_press(.capsLock), isNot(isA<JustModifier>()));
   });
 
   testOn('other keys mean nothing', all, () {
@@ -453,11 +492,245 @@ void main() {
     ]) {
       expect(_press(key), isA<OtherKey>());
     }
-    expect(_press(.comma, character: ','), isA<TextKey>());
+    expect(_press(.dollar, character: r'$'), isA<TextKey>());
     expect(
-      _press(.comma, character: ',', held: {.controlLeft}),
+      _press(.dollar, character: r'$', held: {.controlLeft}),
       isA<OtherKey>(),
     );
+  });
+
+  /// A key with Ctrl, or Cmd on a Mac, and what it can be a command for.
+  List<KeyPress> withCtrl(
+    LogicalKeyboardKey key,
+    PhysicalKeyboardKey physicalKey, {
+    String? character,
+    bool shift = false,
+    bool alt = false,
+    bool isWeb = false,
+  }) => switch (_press(
+    key,
+    isWeb: isWeb,
+    physicalKey: physicalKey,
+    character: character,
+    held: {
+      operatingSystem == .macintosh ? .metaLeft : .controlLeft,
+      if (shift) .shiftLeft,
+      if (alt) .altLeft,
+    },
+  )) {
+    CommandKey(:final press, :final otherPress, typesText: false) => [
+      press,
+      ?otherPress,
+    ],
+    _ => [],
+  };
+
+  group('a sign', () {
+    const signs = <(LogicalKeyboardKey, PhysicalKeyboardKey, KeyCode)>[
+      (.bracketLeft, .bracketLeft, .bracketLeft),
+      (.bracketRight, .bracketRight, .bracketRight),
+      (.slash, .slash, .slash),
+      (.backslash, .backslash, .backslash),
+      (.semicolon, .semicolon, .semicolon),
+      (.quoteSingle, .quote, .quote),
+      (.comma, .comma, .comma),
+      (.period, .period, .period),
+      (.minus, .minus, .minus),
+      (.equal, .equal, .equal),
+      (.backquote, .backquote, .backquote),
+    ];
+
+    testOn('is a command and is typed', all, () {
+      for (var (key, place, code) in signs) {
+        final character = key.keyLabel;
+        if (isWindows && code == .quote) key = .quote;
+        expect(withCtrl(key, place), [KeyPress(code, ctrlCmd: true)]);
+        final typed =
+            _press(key, physicalKey: place, character: character) as CommandKey;
+        expect(typed.press, KeyPress(code));
+        expect(typed.typesText, isTrue);
+      }
+    });
+
+    testOn('has its Shift on an American keyboard', all, () {
+      expect(
+        // Windows does not say what the key types.
+        withCtrl(
+          isWindows ? .bracketLeft : .braceLeft,
+          .bracketLeft,
+          character: isWindows ? null : '{',
+          shift: true,
+        ),
+        const [KeyPress(.bracketLeft, ctrlCmd: true, shift: true)],
+      );
+    });
+
+    testOn('is where the layout has it', all, () {
+      // The minus of a German keyboard is in the place of the slash.
+      expect(
+        withCtrl(.minus, .slash, character: isWindows ? null : '-'),
+        const [KeyPress(.minus, ctrlCmd: true)],
+      );
+    });
+
+    testOn(
+      'can need Shift, which is not for the command then',
+      {.macintosh, .linux},
+      () {
+        // The slash of a German keyboard, as the engines name it and as a browser can.
+        expect(withCtrl(.digit7, .digit7, character: '/', shift: true), const [
+          KeyPress(.digit7, ctrlCmd: true, shift: true),
+          KeyPress(.slash, ctrlCmd: true),
+        ]);
+        expect(withCtrl(.slash, .digit7, character: '/', shift: true), const [
+          KeyPress(.slash, ctrlCmd: true),
+        ]);
+      },
+    );
+
+    testOn(
+      'that needs Shift on an American keyboard has it everywhere',
+      {.macintosh, .linux},
+      () {
+        for (final (key, _, code) in signs) {
+          const shifted = {
+            ...{'[': '{', ']': '}', '/': '?', r'\': '|', ';': ':', "'": '"'},
+            ...{',': '<', '.': '>', '-': '_', '=': '+', '`': '~'},
+          };
+          final character = shifted[key.keyLabel]!;
+          final named = LogicalKeyboardKey(character.codeUnitAt(0));
+          final press = [KeyPress(code, ctrlCmd: true, shift: true)];
+          final PhysicalKeyboardKey place = code == .slash ? .minus : .slash;
+          // A key that types it alone, as the plus of a German keyboard, in the place
+          // of another sign.
+          expect(withCtrl(named, place, character: character), press);
+          expect(
+            withCtrl(named, place, character: character, shift: true),
+            press,
+          );
+          // The key of a digit.
+          expect(
+            withCtrl(.digit1, .digit1, character: character, shift: true),
+            [const KeyPress(.digit1, ctrlCmd: true, shift: true), ...press],
+          );
+        }
+      },
+    );
+
+    testOn('is no other character of ASCII', {.macintosh, .linux}, () {
+      // Of a French keyboard, and one of a Spanish.
+      for (final character in [r'$', ')', '*', '!', '^', '@']) {
+        final key = LogicalKeyboardKey(character.codeUnitAt(0));
+        expect(withCtrl(key, .bracketRight, character: character), isEmpty);
+      }
+    });
+
+    testOn('is not on the key of a digit in Windows', {.windows}, () {
+      expect(withCtrl(.digit7, .digit7, shift: true), const [
+        KeyPress(.digit7, ctrlCmd: true, shift: true),
+      ]);
+    });
+
+    testOn('that needs Alt on a Mac is none', {.macintosh}, () {
+      expect(withCtrl(.digit5, .digit5, character: '[', alt: true), const [
+        KeyPress(.digit5, ctrlCmd: true, alt: true),
+      ]);
+    });
+
+    testOn(
+      'that a layout does not have is in its American place',
+      {.macintosh, .linux},
+      () {
+        for (final (key, character, shift)
+            in <(LogicalKeyboardKey, String, bool)>[
+              // Of a German keyboard.
+              (const LogicalKeyboardKey(0xfc), 'ü', false),
+              (const LogicalKeyboardKey(0xdc), 'Ü', true),
+              // Of a Russian one: in a browser, and as the engines name it.
+              (const LogicalKeyboardKey(0x445), 'х', false),
+              (.bracketLeft, 'х', false),
+              (.bracketLeft, 'Х', true),
+            ]) {
+          expect(
+            withCtrl(key, .bracketLeft, character: character, shift: shift),
+            [KeyPress(.bracketLeft, ctrlCmd: true, shift: shift)],
+          );
+          final typed = _press(
+            key,
+            physicalKey: .bracketLeft,
+            character: character,
+          );
+          expect((typed as CommandKey).typesText, isTrue);
+        }
+        // The engines name this one by what it types with Shift.
+        for (final shift in [false, true]) {
+          expect(
+            withCtrl(
+              .quote,
+              .quote,
+              character: shift ? 'Э' : 'э',
+              shift: shift,
+            ),
+            [KeyPress(.quote, ctrlCmd: true, shift: shift)],
+          );
+        }
+      },
+    );
+
+    testOn('takes no key from a letter or a digit', all, () {
+      // The M of a French keyboard, and the Z of one for Dvorak.
+      expect(withCtrl(.keyM, .semicolon, character: 'm'), const [
+        KeyPress(.keyM, ctrlCmd: true),
+      ]);
+      expect(withCtrl(.keyZ, .slash, character: 'z'), const [
+        KeyPress(.keyZ, ctrlCmd: true),
+      ]);
+      expect(withCtrl(.digit6, .digit6, character: '6'), const [
+        KeyPress(.digit6, ctrlCmd: true),
+      ]);
+    });
+
+    testOn('is not on the number pad', all, () {
+      for (final (key, character) in <(LogicalKeyboardKey, String)>[
+        (.numpadDivide, '/'),
+        (.numpadSubtract, '-'),
+        (.numpadEqual, '='),
+      ]) {
+        expect(withCtrl(key, .numpadDivide, character: character), isEmpty);
+      }
+      // As the engine for Linux names it.
+      expect(withCtrl(.period, .numpadDecimal, character: '.'), isEmpty);
+    });
+
+    testOn('has its Shift in a browser on Windows too', {.windows}, () {
+      expect(
+        withCtrl(
+          .braceLeft,
+          .bracketLeft,
+          character: '{',
+          shift: true,
+          isWeb: true,
+        ),
+        const [KeyPress(.bracketLeft, ctrlCmd: true, shift: true)],
+      );
+      expect(
+        withCtrl(.slash, .digit7, character: '/', shift: true, isWeb: true),
+        const [KeyPress(.slash, ctrlCmd: true)],
+      );
+    });
+
+    testOn('is no part of a longer text', all, () {
+      final meaning = _press(.keyA, character: '/a') as CommandKey;
+      expect(meaning.otherPress, isNull);
+    });
+
+    testOn('with AltGr is typed', {.windows}, () {
+      // Ctrl and Alt, on the key of a German 8.
+      expect(
+        _press(.digit8, character: '[', held: {.controlLeft, .altRight}),
+        isA<TextKey>(),
+      );
+    });
   });
 
   testOn('keys with a name are known', all, () {

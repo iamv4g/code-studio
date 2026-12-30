@@ -297,6 +297,7 @@ To find the Dart form of an upstream call:
 | `status(message)` of `aria.ts` in a command | `editor.announce(message)` |
 | `EditorContextKeys.writable` and other preconditions | `command.isEnabled(editor)` |
 | `KeyMod.CtrlCmd \| KeyCode.LeftArrow` | `KeyPress(.leftArrow, ctrlCmd: true)` |
+| `KeyChord(KeyMod.CtrlCmd \| KeyCode.KeyK, KeyMod.CtrlCmd \| KeyCode.KeyX)` | `KeyPress(.keyK, ctrlCmd: true, then: .new(.keyX, ctrlCmd: true))` |
 | `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent` | `CursorPositionChangedEvent`, `CursorSelectionChangedEvent` |
 | `cursors.getSelections()`, `getCursorStates()`, `getPrimaryCursorState()`, `getAutoClosedCharacters()` | `cursors.selections`, `cursorStates`, `primaryCursorState`, `autoClosedCharacters` |
 | `cursors.setHasFocus(true)`, `setPrevEditOperationType(type)`, `setCursorColumnSelectData(data)` | `cursors.hasFocus = true`, `prevEditOperationType = type`, `cursorColumnSelectData = data` |

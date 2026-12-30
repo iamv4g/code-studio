@@ -3,6 +3,7 @@ import 'package:donaco/src/editor/browser/key_binding.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
 import 'package:test/test.dart';
 
+import '../../../base/test/common/timers.dart';
 import 'test_code_editor.dart';
 
 class _Command(super.id, {final bool Function()? isOn})
@@ -178,5 +179,75 @@ void main() {
     for (final a in keys) {
       expect(keys.where((b) => a == b), [a]);
     }
+  });
+
+  group('several keys', () {
+    const first = KeyPress(.keyK, ctrlCmd: true);
+    const x = KeyPress(.keyX, ctrlCmd: true);
+    final both = first.followedBy(x);
+
+    test('begin with those that were pressed', () {
+      expect(both, const KeyPress(.keyK, ctrlCmd: true, then: x));
+      expect(both.hashCode, first.followedBy(x).hashCode);
+      expect(both, isNot(first));
+      expect(first, isNot(both));
+      expect(both.startsWith(first), isTrue);
+      expect(both.startsWith(both), isTrue);
+      expect(both.startsWith(x), isFalse);
+      expect(both.startsWith(first.followedBy(first)), isFalse);
+      expect(first.startsWith(both), isFalse);
+      final three = both.followedBy(left);
+      expect(three.startsWith(both), isTrue);
+      expect(both.startsWith(three), isFalse);
+      const all = KeyPress(
+        .keyK,
+        ctrlCmd: true,
+        shift: true,
+        alt: true,
+        winCtrl: true,
+      );
+      expect(all.followedBy(x).startsWith(all), isTrue);
+    });
+
+    testWithEditor('are found by the first one, as others by weight', (editor) {
+      final one = KeyBinding(_Command('one'), const [first], weight: 1);
+      final two = KeyBinding(_Command('two'), [both], weight: 2);
+      expect(findKeyBinding([one, two], first, editor), two);
+      expect(findKeyBinding([one, two], both, editor), two);
+      expect(findKeyBinding([one, two], x, editor), isNull);
+      final strong = KeyBinding(_Command('strong'), const [first], weight: 3);
+      expect(findKeyBinding([strong, two], first, editor), strong);
+    });
+
+    test('wait for five seconds', () {
+      withTime((elapse) {
+        final told = <KeyPress?>[];
+        final keys = PendingKeys(told.add);
+        keys
+          ..end()
+          ..wait(first);
+        elapse(4999);
+        expect(keys.keys, first);
+        keys.wait(both);
+        elapse(4999);
+        expect(keys.keys, both);
+        elapse(1);
+        expect(keys.keys, isNull);
+        expect(told, [first, both, null]);
+        keys
+          ..wait(first)
+          ..end()
+          ..end();
+        expect(told, [first, both, null, first, null]);
+        elapse(5000);
+        expect(told, hasLength(5));
+        keys
+          ..wait(first)
+          ..dispose();
+        elapse(5000);
+        expect(keys.keys, isNull);
+        expect(told, hasLength(6));
+      });
+    });
   });
 }
