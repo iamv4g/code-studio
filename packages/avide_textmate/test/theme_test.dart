@@ -98,6 +98,13 @@ void main() {
     );
     expect(theme.colorMap, hasLength(4));
     expect(theme.colorMap.last.formatHex(), '#aabbcc');
+    for (final name in ['a', 'b', 'c', 'd']) {
+      expect(
+        theme.tokenTheme.rulesFor(name).first.style.foreground,
+        3,
+        reason: name,
+      );
+    }
   });
 
   test('what is no color gives none, and the rest of its rule counts', () {
