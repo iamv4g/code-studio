@@ -1549,6 +1549,31 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 1000 cursors: Enter and a letter | 208992.9 | 14704.8 | 17428.0 | 0.07 | 0.08 |
 | 100000 lines, 1000 cursors: delete a character | 8748.8 | 4904.6 | 6747.6 | 0.56 | 0.77 |
 
+### Commands for whole lines
+
+`lines_operations`. A row is one command with its step to undo, which is taken back, in nanoseconds. "Selected" are the 10000 lines of one selection. A part of the rows: up is as down, and outdent as indent where it is not there.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1 cursor: copyLinesDownAction | 101527.3 | 10350.0 | 24986.7 | 0.10 | 0.25 |
+| 100 lines, 1 cursor: moveLinesDownAction | 257876.3 | 14974.3 | 31528.7 | 0.06 | 0.12 |
+| 100 lines, 1 cursor: indentLines | 268636.3 | 9640.0 | 22162.6 | 0.04 | 0.08 |
+| 100000 lines, 1 cursor: copyLinesDownAction | 1465116.7 | 12475.1 | 28501.1 | 0.01 | 0.02 |
+| 100000 lines, 1 cursor: duplicateSelection | 17159.9 | 8447.4 | 19428.9 | 0.49 | 1.13 |
+| 100000 lines, 1 cursor: moveLinesDownAction | 2937875.0 | 18672.1 | 36671.7 | 0.01 | 0.01 |
+| 100000 lines, 1 cursor: indentLines | 113715.4 | 9684.5 | 23237.0 | 0.09 | 0.20 |
+| 100000 lines, 1 cursor: insertLineAfter | 1029517.9 | 12770.8 | 27554.3 | 0.01 | 0.03 |
+| 100000 lines, 1000 cursors: copyLinesDownAction | 15106271.0 | 9115250.0 | 15694500.0 | 0.60 | 1.04 |
+| 100000 lines, 1000 cursors: moveLinesDownAction | 14172694.7 | 8997250.0 | 15273500.0 | 0.63 | 1.08 |
+| 100000 lines, 1000 cursors: indentLines | 13411986.0 | 8974500.0 | 15376500.0 | 0.67 | 1.15 |
+| 100000 lines, 1000 cursors: insertLineAfter | 798144584.0 | 10652333.3 | 15459000.0 | 0.01 | 0.02 |
+| 100000 lines, 10000 selected: copyLinesDownAction | 7501125.0 | 4656714.3 | 7842250.0 | 0.62 | 1.05 |
+| 100000 lines, 10000 selected: moveLinesDownAction | 2107273.8 | 77249.4 | 594274.5 | 0.04 | 0.28 |
+| 100000 lines, 10000 selected: indentLines | 17922229.0 | 17260500.0 | 28550500.0 | 0.96 | 1.59 |
+| 100000 lines, 10000 selected: outdentLines | 14815763.7 | 14012333.3 | 24377000.0 | 0.95 | 1.65 |
+
+To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The other rows that are behind there, by 4 to 15%, make 1000 edits, or replace 10000 lines, and take 0.5 to 2 ms more. What takes the time was not looked for.
+
 ### Providers for a text
 
 `language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.

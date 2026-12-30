@@ -71,6 +71,7 @@
 - **`findKeyBinding` finds the command of a key for both views:** the greatest weight first, then the greater id, as upstream, and only commands that are enabled. So Escape can belong to several commands. The view asks it only while the text has the focus, which is `textInputFocus` upstream. A key can have a condition of its own, `when`, such as the option `columnSelection` for Shift with an arrow. The other condition so far is that of a screen reader on Windows.
 - **Undo, redo and select all** are `MultiCommand`s upstream: another part of the application takes them when it has the focus. Here the view decides that before it asks for the command. So no contribution needs a `MultiCommand`: its command does what it does in the editor, as in `contrib/clipboard`, and what another part of the application does with the same key is a matter of the widget that has the focus.
 - **A key runs the command that its binding names.** So a command that takes the place of another in the registry, with `replace: true`, is run by its name and from a menu, but the key still runs the first one, until it gets a binding too. Upstream finds the command by its id for each. Nothing replaces a command yet; the first unit that does so decides it.
+- **`editorContextKeys.ts` has no counterpart.** A command of a contribution asks for `writable`, `editorTextFocus` or `textInputFocus` there. `isEnabled` answers the first, and the others hold because the view asks for a key only while the text has the focus, or a widget of the editor with `whileInWidget`. What is more special, such as whether a widget is open, belongs into `isEnabled` or `when` too. The row stays open until the last contribution that reads the file is ported.
 - **Left out:** menus, titles and descriptions, which belong to the views, and the registration for inline edits.
 
 ## Moving and selecting (`cursorMoveCommands.ts`, `browser/coreCommands.ts`)
@@ -108,3 +109,11 @@
 - **`executeEdits` finds the pair in a suggestion or a snippet** by the last closing character in its text, as upstream, also if that belongs to another pair in the text.
 - **The scenario `cursorController` runs whole steps of a user** next to upstream: keys, input methods, pasting, commands, undo, changes from outside, options, another wrapping and injected text. It compares every event. It leaves out a block without any text, see "Indentation".
 - **Redo never brings back the cursor of a command that lost.** Upstream takes these cursors out of the list after the history has it, so a listener of the text that calls undo during the edit keeps them there. The scenario `cursorController` only calls undo there with one cursor.
+
+## Lines (`contrib/linesOperations`)
+
+- **Most of the commands are a `LinesCommand` with a function** that makes an `ICommand` for each cursor.
+- **`MoveLinesCommand` asks how far a line has to move,** as a number of spaces, or null if no rule knows it. Upstream works with the new indentation in some places and with the difference in others.
+- **Kept as upstream:** after a copy with several cursors the first one in the text is the primary one, because upstream sorts them and does not go back. And a tab counts as the whole `tabSize` for a line that moves, also behind a space.
+- **The commands name themselves as the source of their edit.** Upstream's `outdentLines` runs the command of the core, whose edit is `outdent`, while `indentLines` names itself. So who listens to the changes can tell both from the key Tab here. The scenario does not compare it.
+- **The scenario `linesOperations` runs upstream's own actions** with a real view model on both sides.
