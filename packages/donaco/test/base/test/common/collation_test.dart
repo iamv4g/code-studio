@@ -5,12 +5,18 @@ import 'package:test/test.dart';
 /// sorts it. The scenario `collation` compares random texts of all scripts but Han
 /// with Node.
 void main() {
+  /// Gives -1, 0 or 1. How far apart two texts are says nothing.
+  Comparator<String> order() {
+    final collation = Collation();
+    return (a, b) => collation.compare(a, b).sign;
+  }
+
   void check(List<String> texts) {
-    final compare = Collation().compare;
+    final compare = order();
     for (var i = 0; i < texts.length; i++) {
       for (var j = 0; j < texts.length; j++) {
         expect(
-          compare(texts[i], texts[j]).sign,
+          compare(texts[i], texts[j]),
           (i - j).sign,
           reason: '${texts[i]} and ${texts[j]}',
         );
@@ -258,8 +264,60 @@ void main() {
     ]);
   });
 
+  test('every character of ASCII that has a weight', () {
+    check([
+      ...'\t\n\v\f\r _-,;:!?.\'"()[]{}@*/\\&#%`^+<=>|~\$0123456789'.split(''),
+      for (var i = 0; i < 26; i++) ...[
+        String.fromCharCode(0x61 + i),
+        String.fromCharCode(0x41 + i),
+      ],
+    ]);
+  });
+
+  test('ASCII beside other characters', () {
+    final compare = order();
+    // A control character has no weight, in ASCII and right behind it.
+    expect(compare('a\u0000', 'a'), 0);
+    expect(compare('a\u0080', 'a'), 0);
+    expect(compare('\u0080', 'a'), -1);
+    expect(compare('a\u0080', 'ab'), -1);
+    // The first one behind the scripts whose runs are looked up at once.
+    check([' ', '\u2000', 'a']);
+    // A letter of two code units is one.
+    expect(compare('\u{1d400}', 'ab'), -1);
+    expect(compare('\u{1d400}', 'a'), 1);
+    // The first sign that counts together with the letter before it.
+    expect(compare('l\u00b7', 'l!'), -1);
+    expect(compare('l\u00b7', '\u0140'), 0);
+  });
+
+  test('a syllable of Hangul is its parts', () {
+    final compare = order();
+    var syllable = 0xac00;
+    for (var first = 0; first < 19; first++) {
+      for (var vowel = 0; vowel < 21; vowel++) {
+        for (var last = 0; last < 28; last++) {
+          final parts = String.fromCharCodes([
+            0x1100 + first,
+            0x1161 + vowel,
+            if (last > 0) 0x11a7 + last,
+          ]);
+          final whole = String.fromCharCode(syllable++);
+          if (compare('$whole!', '$parts!') != 0) fail('$whole is not $parts');
+        }
+      }
+    }
+  });
+
+  test('a letter of several parts can go on', () {
+    final compare = order();
+    // Kannada: the vowel sign O, and its length mark behind it.
+    expect(compare('\u0cca\u0cd5', '\u0ccb'), 0);
+    expect(compare('\u0cca\u0cd5a', '\u0ccba'), 0);
+  });
+
   test('the same letters in another form are equal', () {
-    final compare = Collation().compare;
+    final compare = order();
     for (final (a, b) in [
       ('é', 'e\u0301'),
       ('ệ', 'e\u0302\u0323'),
@@ -277,7 +335,7 @@ void main() {
   });
 
   test('a letter comes before an accent, and that before a capital', () {
-    final compare = Collation().compare;
+    final compare = order();
     expect(compare('Éa', 'eb'), -1);
     expect(compare('éA', 'Éa'), -1);
     expect(compare('éa', 'Eb'), -1);
@@ -285,7 +343,7 @@ void main() {
   });
 
   test('marks count in their order, also those that stand apart', () {
-    final compare = Collation().compare;
+    final compare = order();
     // The horn goes before the dot below, and makes a letter with the o.
     expect(compare('o\u0323\u031b', 'ợ'), 0);
     expect(compare('ọ\u031b', 'ợ'), 0);
@@ -303,7 +361,7 @@ void main() {
   });
 
   test('a vowel counts after its consonant', () {
-    final compare = Collation().compare;
+    final compare = order();
     // Also when marks of the consonant and other letters are around them.
     expect(compare('เก\u0e48', 'เกa'), -1);
     expect(compare('ຫເກ', 'ຫກ'), 1);
@@ -312,15 +370,37 @@ void main() {
     expect(compare('เa', 'ก'), 1);
   });
 
+  test('every vowel that is written before its consonant', () {
+    for (final (vowels, consonants) in const [
+      ('\u0e40\u0e41\u0e42\u0e43\u0e44', [0xe01, 0xe2e]),
+      (
+        '\u0ec0\u0ec1\u0ec2\u0ec3\u0ec4',
+        [
+          ...[0xe81, 0xe82, 0xe84, 0xe86, 0xe8a, 0xe8c, 0xea3, 0xea5, 0xea7],
+          ...[0xeae, 0xedc, 0xedf],
+        ],
+      ),
+      ('\uaab5\uaab6\uaab9\uaabb\uaabc', [0xaa80, 0xaaaf]),
+      ('\u19b5\u19b6\u19b7\u19ba', [0x1980, 0x19ab]),
+    ]) {
+      for (final vowel in vowels.split('')) {
+        for (final consonant in consonants.map(String.fromCharCode)) {
+          // Behind the consonant alone, before all others that begin with it.
+          check([consonant, '$vowel$consonant', '$consonant\u{10ffff}']);
+        }
+      }
+    }
+  });
+
   test('a long run of accents does not take long', () {
-    final compare = Collation().compare;
+    final compare = order();
     final accents = '\u0301' * 100000;
     expect(compare('a$accents', 'a$accents\u0300'), -1);
     expect(compare('a$accents\u0323', 'a\u0323$accents'), 0);
   });
 
   test('halves of a pair', () {
-    final compare = Collation().compare;
+    final compare = order();
     expect(compare('\ud800', '\ud800'), 0);
     expect(compare('a\ud800', 'a'), 1);
     expect(compare('\ud800', 'z'), 1);
