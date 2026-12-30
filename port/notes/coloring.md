@@ -1,6 +1,6 @@
 # Coloring by TextMate grammars
 
-`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, the loading of grammars, and the themes. `packages/avide_textmate` gives them to the editor, see [In the editor](#in-the-editor).
+`packages/dextmate` colors code by the grammars that VS Code has. This is not in `src/vs/editor`: VS Code takes it from `vscode-textmate` and from `vscode-oniguruma`, which is Oniguruma compiled to wasm. The measure is the same tokens for the same grammar. So far there are the regular expressions, in `lib/src/regex`, the rules of a grammar, the scopes of a line, the loading of grammars, and the themes. `packages/avide_textmate` gives them to the editor, see [In the editor](#in-the-editor). What was compiled can be kept, see [Packed grammars](#packed-grammars).
 
 ## The regular expressions
 
@@ -133,6 +133,24 @@ For each of the 84 grammars of VS Code 1.151.0, with all that it includes, the r
 - **A grammar has the scope that it was asked for with,** whatever its own `scopeName` says. Upstream refuses the grammar of a file with another one, and leaves an included one out without a word. Where there is no grammar at all, `load` gives null, and upstream throws.
 - **After an error a grammar can be read again.** Upstream keeps the error.
 - **Only the grammars injected into that of the file are read.** Those for the included ones have no use, and upstream reads them too.
+
+## Packed grammars
+
+Until the first lines have their colors, nearly all time goes into reading the JSON and into reading and compiling expressions. `packGrammar` does this once and gives bytes, which `GrammarRegistry` takes in place of the text: `readPacked` beside `read`. Upstream has nothing like it.
+
+- **A pack is a copy and never a source.** The JSON stays what a grammar is, and a pack has all of it, one to one. Whoever keeps packs makes them: an app when it is built, with the command of `dextmate`, or once when a user adds a grammar. The library opens and writes no files. An app that ships only packs of its own build needs no text beside them: they have its version.
+- **What cannot be used is noticed before the first line,** and the text is read instead: another mark at the start, another version, another length, or a checksum that is not right. `onUnusablePack` is told, so that an app can make a new one. This happens for all packs that a grammar can reach when it is loaded, because in the middle of a line nobody can wait for a text. One changed byte is always found.
+- **Whether a pack belongs to the text that is there now** only the app can know, by the version of the extension or the time of the file. A grammar for which there is no text any more would still have its colors if the app hands out its pack.
+- **A pack is trusted as the code of the app is.** Its programs run without a check of where they jump. A checksum finds what broke, not what someone made on purpose, so that a pack must never come from outside, such as with an extension.
+- **The version belongs to the sources of the library.** A pack from another compiler would give wrong colors without a word, and no test finds each such change: one with every instruction and a few large grammars did not notice more than ten of the changes that were tried. So `tools/pack_version.dart` works the version out of all files of `dextmate`, and `dart run tools/check.dart static` fails when it is old. Also a change that no pack would notice makes a new one, which only costs an app the packing.
+- **Only what a line needs is read out.** Of the tree an object at a time, and an expression when a rule with it is. Each rule is still one object, which is what tells rules apart.
+- **An `end` with something of its start in it** has no program in a pack, because its expression is only known in a line.
+- **`\p{Greek}` and other scripts** have the version of Unicode of the program that made the pack. No grammar of VS Code has one.
+- **It takes more room than the text:** 1.4 times for the 84 grammars of VS Code, and 4 times when both are compressed, because a program compresses badly. An app that loads its grammars over a network should load the JSON, pack it there and keep the pack.
+
+### How it is checked
+
+The tests of `tokenization.test.ts` and the files of `themes.test.ts` run with the texts and with packs, on the VM and in Chrome, and so does the scenario `textmateLines`. An expression with each instruction comes back with the same program. All 84 grammars of VS Code come back as they were. They are not in this repository, so that this was done by hand.
 
 ## Themes
 

@@ -510,4 +510,27 @@ void main() {
       expect(line.isGivenUp, isTrue);
     });
   });
+
+  test('letters with the same expressions share what is behind a word', () {
+    final line = ScannedLine()..start('abcdef ghijkl mnopq fo');
+    final scanner = _scannerOf([r'[a-z]+\(', 'fo+', r'\d']);
+    expect(scanner.find(line, 0)!.index, 1);
+    // One for the start of the line. Where a word begins and within a word one for `f`
+    // and one for all other letters. The blanks, where nothing can match, have another.
+    expect(scanner.listsBehindRuns, 6);
+  });
+
+  test('a letter and a blank with the same expressions share nothing', () {
+    // What stands behind the word or the blanks is another thing for each. In both
+    // lines it is a `(`, first behind blanks and then behind a word.
+    final scanner = _scannerOf([r'a\(|\s=']);
+    expect(scanner.find(ScannedLine()..start('b ('), 0), isNull);
+    expect(scanner.find(ScannedLine()..start('b a('), 0)!.start, 2);
+  });
+
+  test('where nothing can begin there is only one list', () {
+    final scanner = _scannerOf([r'\d']);
+    expect(scanner.find(ScannedLine()..start('ab cd ef'), 0), isNull);
+    expect(scanner.listsBehindRuns, 1);
+  });
 }

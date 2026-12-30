@@ -44,6 +44,15 @@ class NextMask._(final Uint32List _bits) {
     return result;
   }
 
+  /// Those that have not 0 in [bytes], as [toBytes] gives them.
+  factory ofBytes(Uint8List bytes) {
+    final result = NextMask.none();
+    for (var kind = 0; kind < NextKind.count; kind++) {
+      if (bytes[kind] != 0) result.add(NextKind(kind));
+    }
+    return result;
+  }
+
   /// That of one [codePoint]. All who ask for it get the same one, so that nobody
   /// may add something to it.
   factory ofOne(int codePoint) => _ofKind[NextKind.of(codePoint).value];

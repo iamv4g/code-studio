@@ -21,9 +21,33 @@ extension type const RawGrammar(Map<String, Object?> json) {
       if (value is Map<String, Object?>) (key, RawRule(value)),
   ];
 
+  /// The names that a `repository` within a rule has. Nearly all grammars have none:
+  /// then a name always means the same.
+  Set<String> get hiddenNames {
+    if (json case IHiddenNames(:final hiddenNames)) return hiddenNames;
+    final result = <String>{};
+    void collect(Object? node) {
+      switch (node) {
+        case final Map<String, Object?> map:
+          result.addAll(RawRule(map).repository?.json.keys ?? const []);
+          map.values.forEach(collect);
+        case final List<Object?> list:
+          list.forEach(collect);
+      }
+    }
+
+    json.values.forEach(collect);
+    return result;
+  }
+
   /// The rule that `$self` means.
   RawRule get self =>
       RawRule({'name': ?json['scopeName'], 'patterns': ?json['patterns']});
+}
+
+/// The JSON of a grammar that knows [RawGrammar.hiddenNames] already.
+abstract interface class IHiddenNames {
+  Set<String> get hiddenNames;
 }
 
 /// Rules by their names.

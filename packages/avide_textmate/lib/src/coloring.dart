@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dextmate/dextmate.dart' as dextmate;
 import 'package:donaco/donaco.dart';
@@ -44,6 +45,16 @@ class TextMateColoring({
   /// opened, for its grammar and for those that this one includes.
   required Future<String?> Function(String scopeName) readGrammar,
 
+  /// Reads what `packGrammar` gave for the grammar with a scope, or gives null if there is
+  /// nothing. With a pack the first lines have their colors several times as soon. It is
+  /// asked first, and without a pack that can be used [readGrammar] is. A pack has to be
+  /// made from the text that would be read now, and by the application itself.
+  Future<Uint8List?> Function(String scopeName)? readPackedGrammar,
+
+  /// Is told of a pack that cannot be used, such as one from an older version. All goes on
+  /// with the text, and the application can make a new pack.
+  void Function(String scopeName, Object error)? onUnusablePack,
+
   /// The scopes of the grammars whose rules are added to those of another one, as in the
   /// `injectTo` of an extension.
   List<String> Function(String scopeName)? injectionsOf,
@@ -61,6 +72,10 @@ class TextMateColoring({
   this {
     _grammars = dextmate.GrammarRegistry(
       read: readGrammar,
+      readPacked: readPackedGrammar,
+      onUnusablePack: (scopeName, error) {
+        if (!store.isDisposed) onUnusablePack?.call(scopeName, error);
+      },
       injectionsOf: injectionsOf,
       onInvalid: (error) {
         final stackTrace = StackTrace.current;
