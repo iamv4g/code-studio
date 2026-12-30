@@ -190,7 +190,7 @@ class ViewCursors(
     _look = look;
     _typesetter = context.typesetter;
     final isInView = cursors.any(
-      (cursor) => _boxOnScreen(cursor.box, look).overlaps(look.room),
+      (cursor) => _isSeen(_boxOnScreen(cursor.box, look), look),
     );
     if (isInView != _isInView) {
       _isInView = isInView;
@@ -418,6 +418,11 @@ class ViewCursors(
     return Rect.fromLTWH(left, top, _widthOnScreen(width, look), height);
   }
 
+  // Without room for the text none is, also one whose box lies around the place where the
+  // room begins.
+  bool _isSeen(Rect box, _Look look) =>
+      !look.room.isEmpty && box.overlaps(look.room);
+
   double _widthOnScreen(double width, _Look look) => look.hasSideBorders
       // So that the borders leave something of a line between them.
       ? math.max(snapLine(3), width)
@@ -433,7 +438,7 @@ class ViewCursors(
     final expands = _options.get(.cursorBlinking) == .expand;
     for (final cursor in _cursors) {
       final box = _boxOnScreen(_boxNow(cursor), look);
-      if (!box.overlaps(look.room)) {
+      if (!_isSeen(box, look)) {
         continue;
       }
       if (expands) {

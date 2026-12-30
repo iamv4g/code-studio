@@ -402,6 +402,13 @@ abstract class RenderWidgetLayer<T extends Object>(
   /// What of the editor the widgets of [part] can cover.
   Rect getAreaOf(int part);
 
+  /// As much of it as lies in the editor. The margin can be wider than that, and the text
+  /// can be without room.
+  Rect _seenAreaOf(int part) {
+    final seen = getAreaOf(part).intersect(Offset.zero & size);
+    return seen.isEmpty ? .zero : seen;
+  }
+
   /// Whether the scrollbars are above it. They never reach into the margin.
   bool get isBelowScrollbar => false;
 
@@ -512,9 +519,10 @@ abstract class RenderWidgetLayer<T extends Object>(
           if (child.part == part) child,
       ];
       final clip = _clips[part] ??= LayerHandle();
-      clip.layer = children.isEmpty
+      final seen = _seenAreaOf(part);
+      clip.layer = children.isEmpty || seen.isEmpty
           ? null
-          : context.pushClipRect(needsCompositing, offset, getAreaOf(part), (
+          : context.pushClipRect(needsCompositing, offset, seen, (
               context,
               offset,
             ) {
@@ -589,7 +597,7 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   @override
   Rect? describeApproximatePaintClip(RenderBox child) =>
-      getAreaOf(_childOf(child).part);
+      _seenAreaOf(_childOf(child).part);
 
   /// Scrolls the editor, such as for a field in which somebody types.
   @override

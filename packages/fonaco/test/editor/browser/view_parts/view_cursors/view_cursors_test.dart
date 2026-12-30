@@ -841,6 +841,35 @@ void main() {
           editor.layout.setScrollPosition(.immediate, scrollLeft: 600);
         },
       ),
+      (
+        'without room for the text, also over the place where it would begin',
+        () {
+          editor.model.applyEdits([
+            SingleEditOperation(
+              range: const Range(1, 1, 1, 1),
+              text: 'x' * 200,
+            ),
+          ]);
+          select(const [Selection(1, 51, 1, 51)]);
+          editor.configuration.updateOptions(
+            EditorOptions(
+              cursorStyle: .block,
+              minimap: const EditorMinimapOptions(enabled: false),
+            ),
+          );
+          editor.configuration.environment = EditorEnvironment(
+            width: editor.view.layoutInfo.contentLeft - 2,
+            height: 240,
+            pixelRatio: 2,
+          );
+          editor.view.render();
+          // Its box is from 6 pixels in front of that place to 6 behind it.
+          editor.layout.setScrollPosition(.immediate, scrollLeft: 606);
+          editor.view.render();
+          expect(editor.layout.currentScrollLeft, 606);
+          expect(editor.view.layoutInfo.contentWidth, -2);
+        },
+      ),
       ('when the editor has ended', () => endView()),
       (
         'when nothing can be typed',

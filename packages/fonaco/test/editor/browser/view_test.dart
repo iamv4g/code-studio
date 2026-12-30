@@ -167,11 +167,11 @@ void main() {
       List<Rect> painted() {
         editor.view.render();
         final canvas = _RectCanvas();
-        editor.view.backgroundLayer.paint(canvas, editor.size);
+        editor.view.backgroundLayer.paint(canvas, editor.outerSize);
         return canvas.rects;
       }
 
-      expect(painted(), [Offset.zero & editor.size]);
+      expect(painted(), [Offset.zero & editor.outerSize]);
       editor.setTheme(
         DefaultColorTheme(colorRegistry, .dark, const {
           'editor.background': '#102030fe',

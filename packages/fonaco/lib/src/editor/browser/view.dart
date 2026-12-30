@@ -244,8 +244,11 @@ class EditorView(
 
   /// The cursors, which blink without anything else changing.
   late final EditorLayer cursorLayer = EditorLayer(
-    (canvas, size) =>
-        _clipToContent(canvas, () => _paintParts([_cursors], canvas, size)),
+    (canvas, size) => _clipToContent(
+      canvas,
+      size,
+      () => _paintParts([_cursors], canvas, size),
+    ),
   );
 
   @visibleForTesting
@@ -262,11 +265,16 @@ class EditorView(
   /// What lies above all, also above the zones: the signs in the margin, the boxes
   /// around whole lines, and what is painted more often than it changes the text.
   late final EditorLayer scrollLayer = EditorLayer((canvas, size) {
-    _clipToMargin(canvas, () => _paintParts([_glyphMargin], canvas, size));
+    _clipToMargin(
+      canvas,
+      size,
+      () => _paintParts([_glyphMargin], canvas, size),
+    );
     // A block can begin above the view and end below it.
     final EditorLayoutInfo(:width, :height) = layoutInfo;
     _clip(
       canvas,
+      size,
       Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
       () => _paintParts(_scrollParts, canvas, size),
     );
@@ -432,13 +440,14 @@ class EditorView(
     }
   }
 
-  /// Where the text is seen, also below the scrollbar.
+  /// Where the text is seen, also below the scrollbar. It is empty where the margin and
+  /// the minimap leave no room for the text, and can be behind the edge of the editor then.
   Rect get contentArea {
     final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = layoutInfo;
     return Rect.fromLTWH(
       contentLeft.toDouble(),
       0,
-      contentWidth.toDouble(),
+      math.max(0, contentWidth).toDouble(),
       height.toDouble(),
     );
   }
@@ -994,70 +1003,67 @@ class EditorView(
       );
       _clip(
         canvas,
+        size,
         Rect.fromLTRB(contentLeft.toDouble(), 0, size.width, size.height),
         fill,
       );
     }
-    _clipToContent(canvas, () => _paintParts(_backgroundParts, canvas, size));
+    _clipToContent(
+      canvas,
+      size,
+      () => _paintParts(_backgroundParts, canvas, size),
+    );
   }
 
-  void _paintMargin(Canvas canvas, Size size) =>
-      _clipToMargin(canvas, () => _paintParts(_marginParts, canvas, size));
+  void _paintMargin(Canvas canvas, Size size) => _clipToMargin(
+    canvas,
+    size,
+    () => _paintParts(_marginParts, canvas, size),
+  );
 
   /// Leaves out what [paint] paints beside the margin.
-  void _clipToMargin(Canvas canvas, void Function() paint) {
+  void _clipToMargin(Canvas canvas, Size size, void Function() paint) {
     final EditorLayoutInfo(:contentLeft, :height) = _context
         .configuration
         .options
         .get(.layoutInfo);
     _clip(
       canvas,
+      size,
       Rect.fromLTWH(0, 0, contentLeft.toDouble(), height.toDouble()),
       paint,
     );
   }
 
   /// Leaves out what [paint] paints beside the text.
-  void _clipToContent(Canvas canvas, void Function() paint) {
-    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
-        .configuration
-        .options
-        .get(.layoutInfo);
-    _clip(
-      canvas,
-      Rect.fromLTWH(
-        contentLeft.toDouble(),
-        0,
-        contentWidth.toDouble(),
-        height.toDouble(),
-      ),
-      paint,
-    );
-  }
+  void _clipToContent(Canvas canvas, Size size, void Function() paint) =>
+      _clip(canvas, size, contentArea, paint);
 
-  /// Leaves out what [paint] paints outside of [box]. What is cut off ends at a
-  /// whole pixel of the screen.
-  void _clip(Canvas canvas, Rect box, void Function() paint) {
+  /// Leaves out what [paint] paints outside of [box] or of the editor, which has [size].
+  /// What is cut off ends at a whole pixel of the screen.
+  ///
+  /// Each layer is cut here alone, while VS Code has one more box around all of them
+  /// (`overflow-guard`). The margin can be wider than the editor, which can be smaller
+  /// than the smallest layout.
+  void _clip(Canvas canvas, Size size, Rect box, void Function() paint) {
+    final seen = box.intersect(Offset.zero & size);
+    // It can end before it begins, and a clip would put its edges in order.
+    if (seen.isEmpty) {
+      return;
+    }
     final FontInfo(:pixelRatio) = _context.configuration.options.get(.fontInfo);
     canvas
       ..save()
-      ..clipRect(snapToPixels(box, pixelRatio));
+      ..clipRect(snapToPixels(seen, pixelRatio));
     paint();
     canvas.restore();
   }
 
   void _paintText(Canvas canvas, Size size, TextPicture picture) {
-    final EditorLayoutInfo(:contentLeft, :contentWidth, :height) = _context
-        .configuration
-        .options
-        .get(.layoutInfo);
-    _clipToContent(canvas, () {
-      canvas.translate(contentLeft.toDouble(), 0);
-      _lines.paint(
-        canvas,
-        Size(contentWidth.toDouble(), height.toDouble()),
-        picture,
-      );
+    final area = contentArea;
+    _clip(canvas, size, area, () {
+      canvas.translate(area.left, 0);
+      _lines.paint(canvas, area.size, picture);
     });
   }
 
