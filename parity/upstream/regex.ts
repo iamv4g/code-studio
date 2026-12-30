@@ -69,10 +69,11 @@ function placesOf(match: any, text: string): ([number, number] | null)[] {
 		group.start > text.length || !isAscii && index > 0 && group.start === text.length && group.end === text.length ? null : [group.start, group.end]);
 }
 
-export async function regexScanner(input: { patterns: string[]; text: string; searches: { start: number; options: number }[] }): Promise<unknown> {
+export async function regexScanner(input: { patterns: string[]; upstream?: string[]; text: string; searches: { start: number; options: number }[] }): Promise<unknown> {
+	const patterns = input.upstream ?? input.patterns;
 	// With several, the error of one can be gone behind the next.
 	const single: any[] = [];
-	for (const pattern of input.patterns) {
+	for (const pattern of patterns) {
 		const scanner = await create(pattern);
 		if (!scanner) {
 			single.forEach(scanner => scanner.dispose());
@@ -92,7 +93,7 @@ export async function regexScanner(input: { patterns: string[]; text: string; se
 		return first;
 	};
 	try {
-		const scanner = scanners.createAll(input.patterns);
+		const scanner = scanners.createAll(patterns);
 		const line = scanners.line(input.text);
 		const result = input.searches.map(({ start, options }) => {
 			const match = scanner.findNextMatchSync(line, start, options) ?? findSingle(line, start, options);
@@ -108,8 +109,9 @@ export async function regexScanner(input: { patterns: string[]; text: string; se
 	}
 }
 
-export async function regex(input: { pattern: string; searches: Search[] }): Promise<unknown> {
-	const scanner = await create(input.pattern);
+/** In `upstream` a repeat has a longer body, when it would be no loop for the wasm. */
+export async function regex(input: { pattern: string; upstream?: string; searches: Search[] }): Promise<unknown> {
+	const scanner = await create(input.upstream ?? input.pattern);
 	if (!scanner) { return 'not valid'; }
 	try {
 		const result = input.searches.map(({ text, start, options }) => {

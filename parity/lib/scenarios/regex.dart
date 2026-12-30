@@ -29,9 +29,13 @@ class RegexScenario extends Scenario {
   Object? generate(Rng rng) {
     // The ways through such a loop are many times more with each character.
     final isLooped = rng.below(16) == 0;
-    final (:pattern, :letters) = _expressionOf(rng, isLooped: isLooped);
+    final (:pattern, :looped, :letters) = _expressionOf(
+      rng,
+      isLooped: isLooped,
+    );
     return {
       'pattern': pattern,
+      if (looped != pattern) 'upstream': looped,
       'searches': [
         for (var i = 0; i < 3; i++) _search(rng, letters, isLooped ? 6 : 12),
       ],
@@ -128,16 +132,27 @@ SearchOptions _optionsOf(int options) => SearchOptions(
 final _severalS = RegExp(r'(?<!\\)(?:ß|s){2,}');
 
 /// The same with the start or the end of a group between.
-final _apartS = RegExp(r'(?<=[ßs][()?:>]+)ß|ß(?=[()?:>]+[ßs])');
+final _apartS = RegExp('(?<=[ßs][()?:>$_loop]+)ß|ß(?=[()?:>$_loop]+[ßs])');
 final _reference = RegExp(r'\\d');
+
+/// Stands at the end of a repeated group while an expression is made.
+const _loop = '\ue000';
+
+/// What the wasm gets there: alternatives that match in no text of [_letters].
+/// With them the group is too long for copies, and the wasm makes a loop.
+const _neverMatching = '|q|w|e|r|t|y';
 
 const _letters = [
   ...['a', 'b', 'c', 'a', 'b', 'x', ' ', '\n', 'é', '日', '😀', 'ß', 's'],
   ...['S', 'K', 'k', '_', '1', '-', 'A', 'B'],
 ];
 
-/// An expression, and of what a text for it can be.
-({String pattern, List<String> letters}) _expressionOf(
+/// An expression, the same for the wasm, and of what a text for it can be.
+///
+/// The wasm writes a short body of a repeat several times, and the first copy may
+/// match nothing where a loop would end. The port does the same for each length,
+/// see `port/notes/coloring.md`, so the wasm gets a body for which it does too.
+({String pattern, String looped, List<String> letters}) _expressionOf(
   Rng rng, {
   bool isLooped = false,
 }) {
@@ -153,7 +168,8 @@ const _letters = [
         .replaceAll('[:alpha:]', '[:digit:]');
   }
   return (
-    pattern: pattern,
+    pattern: pattern.replaceAll(_loop, ''),
+    looped: pattern.replaceAll(_loop, _neverMatching),
     letters: [
       ..._letters,
       if (!ignoresCase || !_reference.hasMatch(pattern)) ...['ẞ', '\u212a'],
@@ -369,16 +385,21 @@ class _Expression(final Rng rng) {
 
   /// An assertion alone cannot be repeated.
   String _repeat(String node) {
+    final count = _pick(rng, _counts);
+    final end = _copied.contains(count) ? _loop : '';
     final body = switch (node) {
       // With that at the start, a scanner of one expression looks only where the
       // search begins.
       r'\O' => '[^\u0001]',
       _ when _isOne(node) => node,
       _ when _assertion.hasMatch(node) => '(?:a$node)',
-      _ => '(?:$node)',
+      _ => '(?:$node$end)',
     };
-    return '$body${_pick(rng, _counts)}';
+    return '$body$count';
   }
+
+  /// The counts with copies that can do something else than a loop.
+  static const _copied = {'{2}', '{2,}', '{2,}?'};
 
   static final _assertion = RegExp(r'^(?:[\^$]|\\[bBAzZGK]|\(\?<?[=!])');
 
@@ -417,15 +438,17 @@ class RegexScannerScenario extends Scenario {
     // then out for the rest of the line only here.
     final isLong = rng.below(20) == 0;
     final patterns = <String>[];
+    final forUpstream = <String>[];
     var letters = const <String>[];
     for (var i = 1 + rng.below(6); i > 0; i--) {
-      var (:pattern, letters: all) = _expressionOf(rng);
+      var (:pattern, :looped, letters: all) = _expressionOf(rng);
       while (isLong && _notInLongLines.hasMatch(pattern) ||
           _repeatedAbsent.hasMatch(pattern) ||
           r'\g<1>'.allMatches(pattern).length > 5) {
-        (:pattern, letters: all) = _expressionOf(rng);
+        (:pattern, :looped, letters: all) = _expressionOf(rng);
       }
       patterns.add(pattern);
+      forUpstream.add(looped);
       if (letters.isEmpty || all.length < letters.length) letters = all;
     }
     final length = isLong
@@ -446,7 +469,12 @@ class RegexScannerScenario extends Scenario {
         _ => (at + rng.below(4)).clamp(0, length),
       };
     }
-    return {'patterns': patterns, 'text': text, 'searches': searches};
+    return {
+      'patterns': patterns,
+      if (forUpstream.join() != patterns.join()) 'upstream': forUpstream,
+      'text': text,
+      'searches': searches,
+    };
   }
 
   @override
