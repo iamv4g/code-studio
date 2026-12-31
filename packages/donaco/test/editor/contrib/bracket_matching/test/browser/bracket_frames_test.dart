@@ -532,7 +532,7 @@ void main() {
         brackets,
         cursors,
         findsEnclosing: findsEnclosing,
-        clock: clock,
+        stopwatch: clock,
       );
       expect(brackets.questions, const [(3, 20), (1, 11), (4, 2), (2, -7)]);
       expect(frames, {
@@ -617,9 +617,8 @@ class _Brackets(final _Clock _clock) implements IBracketPairsTextModelPart {
 }
 
 class _Clock() implements Stopwatch {
-  /// It has run for a while.
   @override
-  Duration elapsed = const Duration(seconds: 1);
+  Duration elapsed = .zero;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

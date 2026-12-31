@@ -208,7 +208,6 @@ class BracketFrames(
       brackets,
       selections,
       findsEnclosing: option == .always,
-      clock: _sinceMove,
     );
     _found = brackets.hasTree
         ? null
@@ -269,19 +268,20 @@ const _kMaxDuration = Duration(milliseconds: 20);
 
 /// The brackets of the pairs at those of [selections] that are empty, and with
 /// [findsEnclosing] of those around them, each with whether a cursor is at its pair.
-/// [clock] has to run.
+///
+/// [stopwatch] is for a test, in place of one that begins now.
 Map<Range, bool> findBracketFrames(
   IBracketPairsTextModelPart brackets,
   List<Selection> selections, {
   required bool findsEnclosing,
-  required Stopwatch clock,
+  Stopwatch? stopwatch,
 }) {
-  final start = clock.elapsed;
+  final clock = stopwatch ?? (Stopwatch()..start());
   final _Frames frames = {};
   for (final selection in selections) {
     if (!selection.isEmpty) continue;
     final position = selection.position;
-    final maxDuration = _kMaxDuration - (clock.elapsed - start);
+    final maxDuration = _kMaxDuration - clock.elapsed;
     final found = findsEnclosing
         ? brackets.matchOrFindEnclosingBrackets(position, maxDuration)
         : switch (brackets.matchBracket(position, maxDuration)) {
