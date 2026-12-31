@@ -299,7 +299,6 @@ class const TextModelSearch(final ITextModel _model) {
       final line = _model.getLineContent(lineNumber);
       final deltaOffset = lineNumber == startLineNumber ? startColumn - 1 : 0;
       _findMatchesInLine(
-        searchData,
         searcher,
         line.substring(
           deltaOffset,
@@ -319,7 +318,6 @@ class const TextModelSearch(final ITextModel _model) {
   }
 
   void _findMatchesInLine(
-    SearchData searchData,
     Searcher searcher,
     String text,
     int lineNumber,
@@ -334,25 +332,6 @@ class const TextModelSearch(final ITextModel _model) {
       lineNumber,
       end + 1 + deltaOffset,
     );
-
-    if (searchData.simpleSearch case final searchString? when !captureMatches) {
-      final wordSeparators = searchData.wordSeparators;
-      final searchLength = searchString.length;
-      for (
-        var index = text.indexOf(searchString);
-        index != -1;
-        index = text.indexOf(searchString, index + searchLength)
-      ) {
-        if (wordSeparators == null ||
-            isValidMatch(wordSeparators, text, index, searchLength)) {
-          result.add(FindMatch(rangeOf(index, index + searchLength), null));
-          if (result.length >= limitResultCount) {
-            return;
-          }
-        }
-      }
-      return;
-    }
 
     // Reset regex to search from the beginning
     searcher.reset(0);
