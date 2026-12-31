@@ -433,6 +433,11 @@ class _Editor(final Map<String, Object?> _input)
   Future<void> useClipboard(ClipboardAction action) =>
       throw UnimplementedError();
 
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
+
   Object? run() => [
     for (final step in _input['steps']! as List<Object?>)
       _runStep(step! as List<Object?>),
