@@ -985,3 +985,4 @@ packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_isDo
 packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_partLength: 1 => 2 #1	Only the number of places that are kept in one piece, which no caller sees.
 packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_partLength: 14 => 15 #1	Only the number of places that are kept in one piece, which no caller sees.
 packages/fonaco/lib/src/editor/contrib/find/browser/find_box_icons.dart	paint: 3 => 4 #1	The upright line of the arrow up begins one unit lower, with a round end that the point of the arrow covers. Drawn at the usual size, 2 pixels at its edge differ, by 31 of 255 at most.
+packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_findOverLines: 1 => 2 #1	The number is -1, for no line break that is still to count. The only question about it is whether it is below 0.
