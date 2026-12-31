@@ -17,10 +17,12 @@ import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_features.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/anchor_select/browser/anchor_select.dart';
 import '../../contrib/bracket_matching/browser/bracket_matching.dart';
 import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
+import '../../contrib/cursor_undo/browser/cursor_undo.dart';
 import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
 import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
@@ -120,6 +122,8 @@ class EditorServices({
     ...IndentationCommands.all,
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
+    ...CursorUndoCommands.all,
+    ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
     ...WordPartCommands.all,
   ]);
@@ -135,12 +139,16 @@ class EditorServices({
     ...CommentCommands.keyBindings,
     ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
+    ...CursorUndoCommands.keyBindings,
+    ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,
     ...WordPartCommands.keyBindings,
   ];
 
   /// Those of VS Code that are ported.
   static const defaultContributions = <EditorContribution<IDisposable>>[
+    CursorUndo.contribution,
+    SelectionAnchor.contribution,
     AutoIndentOnPaste.contribution,
   ];
 
