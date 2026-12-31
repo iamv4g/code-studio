@@ -201,6 +201,7 @@ void main() {
 
   test('an app has the commands of all contributions', () {
     for (final command in [
+      ...BracketCommands.all,
       ...CaretCommands.all,
       ...CommentCommands.all,
       ...FinalNewLineCommands.all,
