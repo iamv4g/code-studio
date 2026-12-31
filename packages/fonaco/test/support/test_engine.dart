@@ -14,8 +14,13 @@ class TestTime {
     specification: ZoneSpecification(
       createTimer: (_, _, zone, delay, callback) =>
           at(now + delay, () => zone.run(callback)),
+      handleUncaughtError: (_, _, _, error, stack) => _error ??= (error, stack),
     ),
   );
+
+  /// The first one that nobody has caught. The test that lets the time pass gets it, as
+  /// otherwise it would end the program and no test would fail.
+  (Object, StackTrace)? _error;
 
   bool get hasEvents => _events.isNotEmpty;
   int get eventCount => _events.length;
@@ -36,24 +41,21 @@ class TestTime {
       }
       await _run(event.callback);
       await microtasks();
+      if (_error case (final error, final stack)) {
+        _error = null;
+        Error.throwWithStackTrace(error, stack);
+      }
     }
     now = end;
   }
 
-  /// An error of [callback] would not leave [zone], and no test would fail.
-  Future<void> _run(FutureOr<void> Function() callback) async {
-    (Object, StackTrace)? error;
-    await zone.run(() async {
-      try {
-        await callback();
-      } catch (e, stack) {
-        error = (e, stack);
-      }
-    });
-    if (error case (final e, final stack)) {
-      Error.throwWithStackTrace(e, stack);
+  Future<void> _run(FutureOr<void> Function() callback) => zone.run(() async {
+    try {
+      await callback();
+    } catch (error, stack) {
+      _error ??= (error, stack);
     }
-  }
+  });
 
   /// Lets all of them run, also those that others start.
   static Future<void> microtasks() => Zone.root.run(() => Future(() {}));
