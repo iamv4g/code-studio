@@ -41,9 +41,10 @@ const madeFor = new WeakMap<object, Selection[]>();
 function rememberSelections(operations: any, name: string, index: number): void {
 	const make = operations[name];
 	operations[name] = function (...args: any[]) {
+		const selections = [...args[index]]; // `cut` sorts its own.
 		const result = make.apply(this, args);
 		if (result) {
-			madeFor.set(result, args[index]);
+			madeFor.set(result, selections);
 		}
 		return result;
 	};
@@ -340,18 +341,16 @@ export function codeEditor(input: Input): unknown {
 		editor['_attachModel'] = model => {
 			held.push([]);
 			isAttaching = true;
-			staysFocused = isLost || !!model?.isDisposed();
+			staysFocused = isLost || !!model?.isDisposed() || !model && editor.hasTextFocus();
 			isLost = false;
 			try {
 				_attachModel.call(editor, staysFocused ? null : model);
-				if (!staysFocused && model && !editor.hasTextFocus()) {
-					// The rule of the port: who has heard of the focus hears that it is gone. The event of the old text can
-					// wait behind another one, whose listener shows the new text. Upstream forgets it then.
-					setValue.call(textFocus, false);
-				}
 			} finally {
 				isAttaching = false;
 			}
+			// The rule of the port: everybody hears whether the focus is there. The event of the old text can wait behind
+			// another one, whose listener shows the new text or disposes of the old one. Upstream forgets it then.
+			setValue.call(textFocus, editor.hasTextFocus());
 		};
 		editor['_postDetachModelCleanup'] = model => {
 			_postDetachModelCleanup.call(editor, model);
