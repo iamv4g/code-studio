@@ -104,14 +104,22 @@ class ConvertIndentationCommand(
     _selectionId = builder.trackSelection(_selection);
     final spaces = ' ' * _tabSize;
     final (from, to) = _toSpaces ? ('\t', spaces) : (spaces, '\t');
+    // A text has many lines and few indentations.
+    final converted = <String, String>{};
     final lineCount = model.lineCount;
     for (var line = 1; line <= lineCount; line++) {
-      final text = model.getLineContent(line);
-      final indentation = strings.getLeadingWhitespace(text);
-      if (!indentation.contains(from)) continue;
+      final indentation = strings.getLeadingWhitespace(
+        model.getLineContent(line),
+      );
+      if (indentation.isEmpty) continue;
+      final result = converted[indentation] ??= indentation.replaceAll(
+        from,
+        to,
+      );
+      if (result == indentation) continue;
       builder.addEditOperation(
         Range(line, 1, line, indentation.length + 1),
-        indentation.replaceAll(from, to),
+        result,
       );
     }
   }
