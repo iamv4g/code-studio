@@ -176,10 +176,11 @@ void main() {
               scale: ratio,
             );
             expect(
-              // What is not of the color of the cursor in a line that has one
+              // Darker than the cursor, whose red is 0.68: a thin line of a letter is not
+              // black on each system.
               rowsOf(
                 cursors,
-                (it) => it.a == 1 && it.r < 0.4,
+                (it) => it.a == 1 && it.r < 0.62,
               ).take(expected.length),
               expected,
               reason: 'the character in the cursor',
