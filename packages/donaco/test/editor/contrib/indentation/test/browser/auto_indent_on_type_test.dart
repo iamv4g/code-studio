@@ -10,7 +10,7 @@ import '../../../../test/common/modes/supports/indentation_rules.dart';
 import '../../../../test/common/modes/supports/on_enter_rules.dart';
 import '../../../../test/common/test_tokenization_support.dart';
 
-const List<CharacterPair> _brackets = [
+const List<CharacterPair> _kBrackets = [
   (open: '{', close: '}'),
   (open: '[', close: ']'),
   (open: '(', close: ')'),
@@ -21,7 +21,7 @@ typedef _Language = ({String id, LanguageConfiguration configuration});
 final _Language _typeScript = (
   id: 'ts-test',
   configuration: LanguageConfiguration(
-    brackets: const [(open: r'\${', close: '}'), ..._brackets],
+    brackets: const [(open: r'\${', close: '}'), ..._kBrackets],
     autoClosingPairs: const [
       AutoClosingPairConditional(open: '{', close: '}'),
       AutoClosingPairConditional(open: '[', close: ']'),
@@ -47,7 +47,7 @@ final _Language _typeScript = (
 final _Language _ruby = (
   id: 'ruby-test',
   configuration: LanguageConfiguration(
-    brackets: _brackets,
+    brackets: _kBrackets,
     indentationRules: rubyIndentationRules,
   ),
 );
@@ -55,7 +55,7 @@ final _Language _ruby = (
 final _Language _php = (
   id: 'php-test',
   configuration: LanguageConfiguration(
-    brackets: _brackets,
+    brackets: _kBrackets,
     indentationRules: phpIndentationRules,
     onEnterRules: phpOnEnterRules,
   ),
@@ -64,7 +64,7 @@ final _Language _php = (
 final _Language _visualBasic = (
   id: 'vb-test',
   configuration: LanguageConfiguration(
-    brackets: _brackets,
+    brackets: _kBrackets,
     indentationRules: vbIndentationRules,
     onEnterRules: vbOnEnterRules,
   ),
