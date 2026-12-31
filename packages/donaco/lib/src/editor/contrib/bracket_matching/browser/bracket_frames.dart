@@ -265,7 +265,7 @@ class BracketFrames(
 
 /// For all cursors together, the primary one first. Only a text without a tree needs that
 /// long. Those that are left then only have the frames of a pair that is close.
-const _maxDuration = Duration(milliseconds: 20);
+const _kMaxDuration = Duration(milliseconds: 20);
 
 /// The brackets of the pairs at those of [selections] that are empty, and with
 /// [findsEnclosing] of those around them, each with whether a cursor is at its pair.
@@ -281,7 +281,7 @@ Map<Range, bool> findBracketFrames(
   for (final selection in selections) {
     if (!selection.isEmpty) continue;
     final position = selection.position;
-    final maxDuration = _maxDuration - (clock.elapsed - start);
+    final maxDuration = _kMaxDuration - (clock.elapsed - start);
     final found = findsEnclosing
         ? brackets.matchOrFindEnclosingBrackets(position, maxDuration)
         : switch (brackets.matchBracket(position, maxDuration)) {
