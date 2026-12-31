@@ -12,6 +12,7 @@ void main() {
     donaco.setTimeout0 = setTimeout0;
     debugDefaultTargetPlatformOverride = null;
     donaco.operatingSystem = .linux;
+    ImmediateFrames.isEnabled = false;
   });
 
   test('the editor follows the conventions of the system', () {
@@ -38,6 +39,14 @@ void main() {
     debugDefaultTargetPlatformOverride = .macOS;
     initializePlatform();
     expect(donaco.operatingSystem, donaco.OperatingSystem.macintosh);
+  });
+
+  test('initializePlatform draws typed text at once unless told otherwise', () {
+    expect(ImmediateFrames.isEnabled, isFalse);
+    initializePlatform();
+    expect(ImmediateFrames.isEnabled, isTrue);
+    ImmediateFrames.isEnabled = false;
+    expect(ImmediateFrames.isEnabled, isFalse);
   });
 
   test('setTimeout0 calls later, in order, and not after a dispose', () async {
