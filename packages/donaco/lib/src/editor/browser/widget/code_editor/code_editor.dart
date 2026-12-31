@@ -12,6 +12,7 @@ import '../../../common/cursor/cursor_type_edit_operations.dart'
 import '../../../common/cursor_events.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
+import '../../../common/services/language_features.dart';
 import '../../../common/text_model_edit_source.dart';
 import '../../../common/text_model_events.dart';
 import '../../../common/view_events.dart';
@@ -19,9 +20,9 @@ import '../../../common/view_model/monospace_line_breaks_computer.dart';
 import '../../../common/view_model/view_model_impl.dart';
 import '../../../common/view_model_event_dispatcher.dart';
 import '../../config/editor_configuration.dart';
-import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../controller/edit_context/clipboard_utils.dart'
     show ClipboardAction;
+import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
@@ -113,8 +114,43 @@ class CodeEditor(
       }),
     );
     _shown = _attach(text);
-    services.addEditor(this);
+    _createContributions();
+    if (!_isDisposed) services.addEditor(this);
   }
+
+  final Map<EditorContribution<IDisposable>, IDisposable> _contributions = {};
+
+  /// One that fails leaves the editor and the others as they are.
+  void _createContributions() {
+    for (final contribution in services.contributions) {
+      if (_contributions.containsKey(contribution)) continue;
+      try {
+        final created = contribution.create(this);
+        if (_isDisposed) {
+          // It has disposed of the editor, and is too late for the others.
+          _disposeContribution(created);
+          return;
+        }
+        _contributions[contribution] = created;
+      } catch (error, stackTrace) {
+        onUnexpectedError(error, stackTrace);
+        if (_isDisposed) return;
+      }
+    }
+  }
+
+  static void _disposeContribution(IDisposable contribution) {
+    try {
+      contribution.dispose();
+    } catch (error, stackTrace) {
+      onUnexpectedError(error, stackTrace);
+    }
+  }
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => _contributions[contribution] as T?;
 
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
@@ -126,6 +162,8 @@ class CodeEditor(
     }
     _isDisposed = true;
     services.removeEditor(this);
+    _contributions.values.forEach(_disposeContribution);
+    _contributions.clear();
     contentWidgets.dispose();
     overlayWidgets.dispose();
     glyphMarginWidgets.dispose();
@@ -712,6 +750,9 @@ class CodeEditor(
     name,
     .new(overrideIdentifier: text.languageId, resource: text.uri),
   );
+
+  @override
+  LanguageFeatures get languageFeatures => services.languageFeatures;
 
   @override
   void announce(String message) => services.announce(message);

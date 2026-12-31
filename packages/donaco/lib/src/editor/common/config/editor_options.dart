@@ -830,6 +830,30 @@ class const EditorCommentsOptions({
   };
 }
 
+/// What the commands to expand and shrink the selection stop at.
+class const EditorSmartSelectOptions({
+  /// Whether they stop at the lines of a selection too, with and without the white
+  /// space around it.
+  final bool selectLeadingAndTrailingWhitespace = true,
+
+  /// Whether they stop at a part of a word, such as `foo` in `fooBar`.
+  final bool selectSubwords = true,
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorSmartSelectOptions(
+    selectLeadingAndTrailingWhitespace: settings.getBool(
+      'selectLeadingAndTrailingWhitespace',
+      true,
+    ),
+    selectSubwords: settings.getBool('selectSubwords', true),
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'selectLeadingAndTrailingWhitespace': selectLeadingAndTrailingWhitespace,
+    'selectSubwords': selectSubwords,
+  };
+}
+
 /// Whether suggestions are shown while typing.
 enum QuickSuggestionsValue {
   on,
@@ -1041,6 +1065,12 @@ enum EditorOption<T> {
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
   columnSelection<bool>(_BoolOption(false)),
+  smartSelect<EditorSmartSelectOptions>(
+    _ObjectOption(
+      EditorSmartSelectOptions(),
+      fromSettings: EditorSmartSelectOptions._fromSettings,
+    ),
+  ),
   comments<EditorCommentsOptions>(
     _ObjectOption(
       EditorCommentsOptions(),
@@ -1958,6 +1988,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
     EditorCommentsOptions? comments,
+    EditorSmartSelectOptions? smartSelect,
     bool? folding,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
@@ -2059,6 +2090,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
          .comments: ?comments,
+         .smartSelect: ?smartSelect,
          .folding: ?folding,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,

@@ -192,7 +192,8 @@ class CommentsScenario extends Scenario {
         for (final step in (input['steps']! as List).cast<List<Object?>>())
           editor.run(step),
       ];
-      return [results, errors];
+      // How often depends on how often somebody asks for the tokens.
+      return [results, errors.isNotEmpty];
     } finally {
       viewModel.dispose();
       model.dispose();

@@ -53,6 +53,15 @@ void main() {
           model.undo();
         });
       }
+      // With comments there
+      viewModel.setSelections(kProgramSource, start, .notSet);
+      editor.execute(CommentCommands.toggleLineComment.id);
+      measure('$lines lines, $name: commentLine again', 1, (_) {
+        viewModel.setSelections(kProgramSource, start, .notSet);
+        editor.execute(CommentCommands.toggleLineComment.id);
+        model.undo();
+      });
+      model.undo();
     }
 
     rows('1 cursor', 1);

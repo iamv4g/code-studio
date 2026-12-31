@@ -131,11 +131,19 @@ class TestEditor(
   ]) => editor.executeEdits(source, edits, selections);
 
   @override
+  LanguageFeatures get languageFeatures => editor.languageFeatures;
+
+  @override
   Object? getSetting(String name) => editor.getSetting(name);
 
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       editor.useClipboard(action);
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => editor.getContribution(contribution);
 
   ViewLayout get layout => viewModel.viewLayout;
 

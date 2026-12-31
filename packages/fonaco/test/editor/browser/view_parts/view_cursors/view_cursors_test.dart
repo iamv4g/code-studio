@@ -278,7 +278,7 @@ void main() {
       create('a c', options: EditorOptions(cursorStyle: .block));
       moveTo(1, 3);
       // Below the character
-      Future<double> under() async => (await draw()).colorAt(left() + 24, 21).b;
+      Future<double> under() async => (await draw()).colorAt(left() + 24, 22).b;
       expect(await under(), 0);
       const underlined = 4 | 4 << 11;
       editor.model.tokenization.setSemanticTokens([

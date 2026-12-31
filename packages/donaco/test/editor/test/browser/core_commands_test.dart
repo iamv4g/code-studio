@@ -956,9 +956,17 @@ class _SmoothEditor(@override final ViewModel viewModel)
   ]) => throw UnimplementedError();
 
   @override
+  LanguageFeatures get languageFeatures => throw UnimplementedError();
+
+  @override
   Object? getSetting(String name) => null;
 
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       throw UnimplementedError();
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
 }

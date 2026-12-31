@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../platform/immediate_frames.dart';
 import '../../../../platform/keep_field_focus.dart';
 import '../../../../platform/listen_to_input_native.dart'
     if (dart.library.js_interop) '../../../../platform/listen_to_input_web.dart';
@@ -81,6 +82,7 @@ class SystemTextInput(
   bool _willUpdate = false;
   bool _willTellPlace = false;
   bool _isDisposed = false;
+  final _immediateFrames = ImmediateFrames.addText();
   _LeftKey? _leftKey;
 
   /// A key whose command the editor has run without being asked again.
@@ -170,6 +172,7 @@ class SystemTextInput(
     scheduleMicrotask(_context.reset);
     _listener?.dispose();
     _focusKeeper?.dispose();
+    _immediateFrames.dispose();
     _connection.close();
     super.dispose();
   }
@@ -410,6 +413,12 @@ class SystemTextInput(
         return;
       }
       _context.apply(change);
+    }
+    // What an input method composes comes with the next frame, as its list does.
+    if (!wasComposing &&
+        !isComposing &&
+        changes.any((it) => it.text.isNotEmpty)) {
+      ImmediateFrames.ask();
     }
     // On Linux it can be that nobody tells of a key that the input method did not
     // want. If one that is not for its list has ended the composition, it was not
