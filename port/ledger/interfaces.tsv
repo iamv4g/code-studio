@@ -168,10 +168,10 @@ src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omi
 src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
 src/vs/editor/browser/editorExtensions.ts	ICommandMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	ICommandOptions	omitted		The parameters of the constructor of EditorCommand. The precondition is the method isEnabled.
-src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		The parameters of a command that calls a contribution. Here a command asks for it with ICommandEditor.getContribution.
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
-src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	value	EditorContribution	Only EditorContributionRegistry makes one, and only the widget reads it. Without the id and the moment; see port/notes/cursor.md.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	IModelDecorationOptionsProvider	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	ProviderArguments	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorOpenHandler	omitted		For openCodeEditor, which is not ported yet.
@@ -588,6 +588,11 @@ src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	
 src/vs/editor/common/viewModel/viewModelImpl.ts	IBatchableTarget	omitted		It has one method: the function type `BatchChanges`, which the constructor takes.
 src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IInsertionPoint	omitted		The offset of a line that is not ignored; null if it is.
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ILinePreflightData	omitted		The offsets that analyzeLines returns. The token is the same in all lines, and commentLengthAt has the length.
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataSupported	omitted		The record that analyzeLines returns.
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataUnsupported	omitted		_LineChanges.add asks whether the language has line comments before it looks at the lines.
+src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ISimpleModel	omitted		analyzeLines and alignOffsets take the lines themselves.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.
 src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	SelectionRangesOptions	merged	EditorSmartSelectOptions	The same two options.

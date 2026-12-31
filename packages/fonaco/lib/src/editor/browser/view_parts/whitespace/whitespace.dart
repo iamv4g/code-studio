@@ -291,8 +291,8 @@ class WhitespaceOverlay(super.context) extends ViewOverlay {
     }
     final WhitespacePlaces(:spaces, :tabs) = places;
     if (_options.get(.experimentalWhitespaceRendering) == .font) {
-      _paintLabels(canvas, box, spaces, isTab: false);
-      _paintLabels(canvas, box, tabs, isTab: true);
+      _paintLabels(canvas, lineNumber, box.left, spaces, isTab: false);
+      _paintLabels(canvas, lineNumber, box.left, tabs, isTab: true);
       return;
     }
     final middle = box.center.dy;
@@ -321,7 +321,8 @@ class WhitespaceOverlay(super.context) extends ViewOverlay {
 
   void _paintLabels(
     Canvas canvas,
-    Rect box,
+    int lineNumber,
+    double start,
     List<int> places, {
     required bool isTab,
   }) {
@@ -331,10 +332,11 @@ class WhitespaceOverlay(super.context) extends ViewOverlay {
     final label = isTab
         ? _tabLabel ??= _createLabel(_tabSign)
         : _spaceLabel ??= _createLabel(_spaceSign);
+    final (:top, :height) = exactPlaceOf(lineNumber);
     for (final place in places) {
-      final left = box.left + place;
+      final left = start + place;
       if (_isInView(left, label.width)) {
-        label.paint(canvas, Offset(left, box.top), lineHeight: box.height);
+        label.paint(canvas, Offset(left, top), lineHeight: height);
       }
     }
   }

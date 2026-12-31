@@ -148,6 +148,16 @@ void main() {
       const holding = [Selection(1, 2, 2, 3), Selection(2, 3, 2, 4)];
       check(_run(left, 'abcd\nefgh', holding), 'abcd\nefgh', holding);
       check(_run(right, 'xabcd\nefgh', behind), 'xabcd\nefgh', behind);
+      // What is held holds the one that touches it.
+      const chain = [
+        Selection(1, 2, 2, 2),
+        Selection(2, 1, 2, 3),
+        Selection(2, 3, 2, 4),
+      ];
+      for (final command in [left, right]) {
+        final result = _run(command, 'abc\ndefg', chain, merges: false);
+        check(result, 'abc\ndefg', chain);
+      }
       const inside = [Selection(1, 2, 3, 2), Selection(2, 2, 2, 3)];
       for (final command in [left, right]) {
         final result = _run(command, 'abc\ndef\nghi', inside, merges: false);
@@ -210,6 +220,22 @@ void main() {
         'abcd\negfh',
         const [Selection(1, 1, 1, 3), Selection(2, 4, 2, 4)],
       );
+    });
+
+    test('are not there with one character before the end of the text', () {
+      for (final text in ['', 'a', '\u{1f600}', 'e\u0301', 'a\nb']) {
+        final column = text.split('\n').first.length + 1;
+        withTestCodeEditor(text, (editor) {
+          editor.model.pushEditOperations(null, const [
+            SingleEditOperation(range: Range(1, 1, 1, 1), text: ''),
+          ], null);
+          final before = editor.model.versionId;
+          editor.position = Position(1, column);
+          transpose.execute(editor);
+          expect(editor.value, text);
+          expect(editor.model.versionId, before, reason: 'no step to undo');
+        });
+      }
     });
 
     test('leave a cursor at the start of the text where it is', () {

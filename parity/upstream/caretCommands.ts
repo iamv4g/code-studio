@@ -8,6 +8,7 @@ import { EditOperation, ISingleEditOperation } from '../../upstream/src/vs/edito
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { MoveOperations } from '../../upstream/src/vs/editor/common/cursor/cursorMoveOperations.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { ICommand, IEditOperationBuilder } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
@@ -160,7 +161,12 @@ export function createCaretEditor(model: TextModel, configuration: IEditorConfig
 				const commands = viewModel.getSelections().map(selection => {
 					let command: ICommand | null = null;
 					actions.get(id)!.run(accessor, { ...editor, getSelections: () => [selection], pushUndoStop: () => { }, executeCommands: (_: string, commands: ICommand[]) => { command = commands[0]; } } as unknown as ICodeEditor, {});
-					return command;
+					// The first character of the text has none before it. Upstream sees that only if it has one unit, and else replaces it by itself.
+					const { lineNumber, column } = selection.getPosition();
+					const end = column === model.getLineMaxColumn(lineNumber) ? selection.getPosition() : MoveOperations.rightPosition(model, lineNumber, column);
+					const middle = MoveOperations.leftPosition(model, end);
+					const isAlone = MoveOperations.leftPosition(model, middle).equals(middle);
+					return isAlone ? null : command;
 				});
 				if (commands.some(command => command !== null)) {
 					editor.pushUndoStop();

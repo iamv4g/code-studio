@@ -48,11 +48,22 @@ abstract class ViewPart(final ViewContext context) extends ViewEventHandler {
   );
 }
 
+/// How many pixels of the screen everything is further down before it goes to a whole
+/// one, a text as well as what lies behind it.
+///
+/// With 1.5 pixels for each point every other line of 19 points begins in the middle
+/// of a pixel. Chrome and the engine then take the lower row, but the engine computes
+/// with small errors, and these could decide for each line, or for a line and its
+/// number, in another way. A browser at 90% says that it has 0.8999999762 pixels, and a
+/// line begins just above the middle. This is more than all that, and too little to be
+/// seen.
+const kPixelNudge = 1 / 256;
+
 /// The box nearest to [box] whose edges are whole pixels of a screen that has
 /// [pixelRatio] of them for each of ours.
 Rect snapToPixels(Rect box, double pixelRatio) {
   double snapped(double value) =>
-      (value * pixelRatio).roundToDouble() / pixelRatio;
+      (value * pixelRatio + 0.5 + kPixelNudge).floorToDouble() / pixelRatio;
   return Rect.fromLTRB(
     snapped(box.left),
     snapped(box.top),

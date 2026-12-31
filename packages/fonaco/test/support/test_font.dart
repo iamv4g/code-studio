@@ -39,10 +39,7 @@ Future<void> loadTestFontWithWidth(
   final bytes = await testFontFile.readAsBytes();
   final regular = ByteData.sublistView(Uint8List.fromList(bytes));
   final font = ByteData.sublistView(bytes);
-  final tables = {
-    for (var i = 12; i < 12 + 16 * font.getUint16(4); i += 16)
-      font.getUint32(i): font.getUint32(i + 8),
-  };
+  final tables = _tablesOf(font);
   final characters = tables[0x636D6170]!; // cmap
   final widths = tables[0x686D7478]!; // hmtx
   for (var i = 0; i < font.getUint16(characters + 2); i++) {
@@ -71,6 +68,24 @@ Future<void> loadTestFontWithWidth(
   }
   await _load(family, font, hasStyle ? regular : null);
 }
+
+/// As [loadTestFont], but the font asks for [gap] thousandths of the size between two
+/// lines.
+Future<void> loadTestFontWithGap(String family, int gap) async {
+  final font = ByteData.sublistView(await testFontFile.readAsBytes());
+  final tables = _tablesOf(font);
+  // Which of the two counts depends on the system.
+  font
+    ..setInt16(tables[0x68686561]! + 8, gap) // hhea
+    ..setInt16(tables[0x4F532F32]! + 72, gap); // OS/2
+  await _load(family, font);
+}
+
+/// Where each table of [font] begins, by its name.
+Map<int, int> _tablesOf(ByteData font) => {
+  for (var i = 12; i < 12 + 16 * font.getUint16(4); i += 16)
+    font.getUint32(i): font.getUint32(i + 8),
+};
 
 Future<void> _load(String family, ByteData bytes, [ByteData? other]) {
   // A view hears from it when there are other fonts.

@@ -56,17 +56,13 @@ class const TransposeLettersCommand._(super.id) extends SimpleEditorCommand {
   }
 
   static ICommand? _transposeAt(ITextModel model, Position position) {
-    final Position(:lineNumber, :column) = position;
-    final lastColumn = model.getLineMaxColumn(lineNumber);
-    // Before the first character of the text, or behind the only one of its line.
-    if (lineNumber == 1 && (column == 1 || (column == 2 && lastColumn == 2))) {
-      return null;
-    }
-    final end = column == lastColumn
+    final end = position.column == model.getLineMaxColumn(position.lineNumber)
         ? position
         : rightPosition(model, position);
     final middle = leftPosition(model, end);
     final start = leftPosition(model, middle);
+    // There are not two characters before the end of the first line.
+    if (start == middle) return null;
     String between(Position start, Position end) =>
         model.getValueInRange(.fromPositions(start, end));
     return ReplaceCommand(
