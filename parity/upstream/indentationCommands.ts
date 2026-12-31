@@ -81,7 +81,8 @@ const isBlank = (model: ITextModel, line: number) => model.getLineFirstNonWhites
 
 function startsInString(model: ITextModel, line: number): boolean {
 	const text = model.getLineContent(line);
-	return model.tokenization.getLineTokens(line).getStandardTokenType(0) === StandardTokenType.String
+	// An empty line has no token that tells.
+	return (text === '' || model.tokenization.getLineTokens(line).getStandardTokenType(0) === StandardTokenType.String)
 		&& (/^\s/.test(text) || model.tokenization.tokenizeLinesAt(line, [` ${text}`])![0].getStandardTokenType(0) === StandardTokenType.String);
 }
 
