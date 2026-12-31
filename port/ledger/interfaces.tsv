@@ -168,10 +168,10 @@ src/vs/editor/browser/editorExtensions.ts	ICommandImplementationRegistration	omi
 src/vs/editor/browser/editorExtensions.ts	ICommandKeybindingsOptions	value	KeyBinding	Data that names the command, in a list of its own. The view reads it with findKeyBinding.
 src/vs/editor/browser/editorExtensions.ts	ICommandMenuOptions	omitted		The menus belong to the views.
 src/vs/editor/browser/editorExtensions.ts	ICommandOptions	omitted		The parameters of the constructor of EditorCommand. The precondition is the method isEnabled.
-src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IContributionCommandOptions	omitted		The parameters of a command that calls a contribution. Here a command asks for it with ICommandEditor.getContribution.
 src/vs/editor/browser/editorExtensions.ts	IDiffEditorContributionDescription	omitted		Belongs to the contributions of a diff editor, which are not ported yet.
 src/vs/editor/browser/editorExtensions.ts	IEditorActionContextMenuOptions	omitted		The menus belong to the views.
-src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	omitted		Belongs to the contributions of an editor, which are not ported yet.
+src/vs/editor/browser/editorExtensions.ts	IEditorContributionDescription	value	EditorContribution	Only EditorContributionRegistry makes one, and only the widget reads it. Without the id and the moment; see port/notes/cursor.md.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	IModelDecorationOptionsProvider	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/abstractCodeEditorService.ts	ProviderArguments	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorOpenHandler	omitted		For openCodeEditor, which is not ported yet.
