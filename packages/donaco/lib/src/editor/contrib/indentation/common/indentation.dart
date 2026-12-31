@@ -101,6 +101,10 @@ class _Reindenter._(
   /// The last line that was looked at.
   int _line = 0;
 
+  /// The indentation that was meant for [_line], if what follows from it for the next
+  /// line is not known yet. The last selected line needs no answer.
+  String? _proposed;
+
   /// The indentation that goes on in the lines below [_line].
   String _indentation = '';
 
@@ -122,14 +126,15 @@ class _Reindenter._(
     // such as in a long comment, take no more time than one.
     if (base > _line) _startAt(base);
     while (_line < last) {
+      _goOn();
       final line = ++_line;
       if (_startsInString(line)) {
         _shift = 0;
         continue;
       }
 
-      final proposed = _next;
-      if (_rules.shouldDecrease(line, proposed)) {
+      _proposed = _next;
+      if (_rules.shouldDecrease(line, _next)) {
         _next = _converter.unshiftIndent(_next);
         _indentation = _converter.unshiftIndent(_indentation);
       }
@@ -155,23 +160,30 @@ class _Reindenter._(
           ),
         );
       }
+    }
+  }
 
-      if (_rules.shouldIgnore(line)) continue;
-      if (_rules.shouldIncrease(line, proposed)) {
-        _next = _indentation = _converter.shiftIndent(_indentation);
-      } else if (_rules.shouldIndentNextLine(line, proposed)) {
-        _next = _converter.shiftIndent(_next);
-      } else {
-        _next = _indentation;
-      }
+  /// Finds what follows from [_line] for the next one.
+  void _goOn() {
+    final proposed = _proposed;
+    if (proposed == null) return;
+    _proposed = null;
+    if (_rules.shouldIgnore(_line)) return;
+    if (_rules.shouldIncrease(_line, proposed)) {
+      _next = _indentation = _converter.shiftIndent(_indentation);
+    } else if (_rules.shouldIndentNextLine(_line, proposed)) {
+      _next = _converter.shiftIndent(_next);
+    } else {
+      _next = _indentation;
     }
   }
 
   void _startAt(int base) {
     _line = base;
+    _proposed = null;
     _shift = 0;
     _next = _indentation = _leadingWhitespaceOf(base);
-    if (_rules.shouldIncrease(base)) {
+    if (_increasesAfter(base)) {
       _next = _indentation = _converter.shiftIndent(_indentation);
     } else if (_rules.shouldIndentNextLine(base)) {
       _next = _converter.shiftIndent(_indentation);
@@ -215,22 +227,26 @@ class _Reindenter._(
   /// that has the statement.
   int? _findBase(int first) {
     var base = _lineAbove(first);
-    if (base == null ||
-        _rules.shouldIncrease(base) ||
-        _rules.shouldDecrease(base)) {
+    if (base == null || _increasesAfter(base) || _rules.shouldDecrease(base)) {
       return base;
     }
     for (
       var above = _lineAbove(base);
       above != null &&
           _rules.shouldIndentNextLine(above) &&
-          !_rules.shouldIncrease(above);
+          !_increasesAfter(above);
       above = _lineAbove(above)
     ) {
       base = above;
     }
     return base;
   }
+
+  bool _increasesAfter(int line) =>
+      _increases[line] ??= _rules.shouldIncrease(line);
+
+  /// The answers for the lines that may be a base, which are asked for twice.
+  final Map<int, bool> _increases = {};
 
   /// What [_lineAbove] has found. With many cursors each line is looked at once.
   final Map<int, int?> _linesAbove = {};
