@@ -1024,7 +1024,15 @@ void main() {
             expect(paint(atlas, [plain('a')], y: y, picture: picture), isThere);
             expect(picture.hasAtlasLetters, isThere);
           }
-          expect((atlas.settle(between) - between).abs(), 1 / 64);
+          // Down as in the engine, or to the side where it is.
+          for (final (off, side) in [(0.0, 1), (0.0005, 1), (-0.0005, -1)]) {
+            final y = between + off;
+            expect(
+              atlas.settle(y) - y,
+              moreOrLessEquals(side / 64),
+              reason: '$off',
+            );
+          }
           atlas.release();
         });
 

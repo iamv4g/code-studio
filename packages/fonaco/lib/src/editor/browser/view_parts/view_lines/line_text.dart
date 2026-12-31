@@ -175,8 +175,12 @@ class LineTypesetter({
   double baselineIn(double lineHeight) {
     final FontInfo(:pixelRatio) = font;
     final (:ascent, :descent) = _metrics;
-    final up = (ascent * pixelRatio).roundToDouble();
-    final down = (descent * pixelRatio).roundToDouble();
+    // On Windows the engine says 4.499999 for a font that reaches 4.5 pixels down.
+    // This is more than such errors, and less than any other place that a size in
+    // whole points has from a half.
+    double rounded(double value) =>
+        (value * pixelRatio + 0.5 + 1e-4).floorToDouble();
+    final up = rounded(ascent), down = rounded(descent);
     // 21 points with 1.1 pixels for each are not exactly 23.1.
     final left = lineHeight * pixelRatio - up - down + 1e-6;
     return (up + (left / 2).floorToDouble() + kPixelNudge) / pixelRatio;

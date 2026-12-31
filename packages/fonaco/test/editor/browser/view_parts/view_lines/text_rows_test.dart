@@ -18,10 +18,31 @@ import '../../../../support/text_canvas.dart';
 /// Chrome puts the characters of VS Code, in the font of the tests. Read from its
 /// pictures of 30 lines, on macOS. It rounds the place itself, a half down.
 final _kFromVsCode = <double, Map<(int size, int lineHeight), int>>{
-  // What a browser at 90% says
-  0.8999999761581421: {(12, 15): 10, (12, 16): 11, (14, 18): 12, (14, 19): 13},
-  1: {(12, 16): 12, (13, 18): 13, (14, 19): 14, (14, 21): 15, (17, 26): 19},
-  1.25: {(12, 16): 15, (13, 18): 17, (14, 19): 18, (14, 21): 19, (17, 26): 24},
+  // What a browser at 90% says. A line of 20 points has a little less than 18 pixels.
+  0.8999999761581421: {
+    (12, 15): 10,
+    (12, 16): 11,
+    (12, 20): 13,
+    (14, 18): 12,
+    (14, 19): 13,
+  },
+  // With 15 the font reaches exactly 4.5 pixels down.
+  1: {
+    (12, 16): 12,
+    (13, 18): 13,
+    (14, 19): 14,
+    (14, 21): 15,
+    (15, 23): 16,
+    (17, 26): 19,
+  },
+  1.25: {
+    (12, 16): 15,
+    (13, 18): 17,
+    (14, 19): 18,
+    (14, 21): 19,
+    (17, 26): 24,
+    (20, 27): 25,
+  },
   1.5: {(12, 16): 18, (13, 18): 20, (14, 19): 21, (14, 21): 23, (17, 26): 28},
   1.75: {(12, 16): 21, (13, 18): 23, (14, 19): 25, (14, 21): 27, (17, 26): 33},
   2: {(12, 16): 24, (13, 18): 27, (14, 19): 29, (14, 21): 31, (17, 26): 38},
@@ -179,8 +200,8 @@ void main() {
               scale: ratio,
             );
             expect(
-              // Darker than the cursor, whose red is 0.68: a thin line of a letter is not
-              // black on each system.
+              // Darker than the cursor, whose red is 0.68. The thin lines of the letter are
+              // not black: up to 0.35 on macOS and up to 0.44 on Windows.
               rowsOf(
                 cursors,
                 (it) => it.a == 1 && it.r < 0.62,
