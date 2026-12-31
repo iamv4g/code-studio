@@ -1703,6 +1703,19 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 
 With one cursor the commands that only move it or select take 0.6 to 1.7 µs longer than upstream on the web, and to select a line 0.07 µs longer on the VM. With 1000 cursors, where the work for each cursor counts, they are faster or level. A profile of the web build shows where: to select a line takes 2.19 µs there and 1.22 upstream, and three quarters of the difference are the events of a cursor that has moved. To send them takes 0.48 µs and 0.10, to compare the cursors with those before 0.34 and 0.12, and to show the cursor 0.23 and 0.06. Every key that moves a cursor pays that, not only these commands. To move by a part of a word has another 0.24 µs in the search for the end of a word, which asks for the class of each character. To move selected text takes 1.06 and 1.13 times as long on the web; the port also takes whole characters and touching selections into account.
 
+### Expanding the selection
+
+`smart_select`: a text that is one pair of brackets as a whole, with the cursor in its middle. A row sets the cursor and expands the selection once or ten times, in nanoseconds. The medians of five runs on 2026-12-31 on an M1 Pro that was in use, load 7 to 10.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 1000 lines: the first time | 2086894.2 | 8851.3 | 10964.5 | 0.00 | 0.01 |
+| 1000 lines: 10 times | 2013727.8 | 17168.9 | 25141.4 | 0.01 | 0.01 |
+| 100000 lines: the first time | 128023916.0 | 9097.2 | 11730.4 | 0.00 | 0.00 |
+| 100000 lines: 10 times | 127990500.0 | 17563.3 | 25445.1 | 0.00 | 0.00 |
+
+Upstream goes from bracket to bracket through the text and stops after about 60 ms in one direction. The port asks the tree of all pairs, which the text keeps for its colors too. The tree was there already in each row; a text of which nobody has asked for brackets yet builds it with the first step. After the first step both keep the ranges.
+
 ### Providers for a text
 
 `language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.

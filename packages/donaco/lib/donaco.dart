@@ -10,6 +10,7 @@ export 'src/base/common/cancellation.dart';
 export 'src/base/common/color.dart';
 export 'src/base/common/errors.dart';
 export 'src/base/common/event.dart';
+export 'src/base/common/glob.dart' show GlobPattern;
 export 'src/base/common/html_content.dart';
 export 'src/base/common/lifecycle.dart';
 export 'src/base/common/observable.dart';
@@ -75,8 +76,14 @@ export 'src/editor/common/cursor_events.dart' show CursorChangeReason;
 export 'src/editor/common/diff/lines_diff_computer.dart';
 export 'src/editor/common/diff/range_mapping.dart';
 export 'src/editor/common/editor_common.dart';
+export 'src/editor/common/language_feature_registry.dart'
+    show LanguageFeatureRegistry;
+export 'src/editor/common/language_selector.dart'
+    show LanguageFilter, LanguageFilters, LanguageSelector;
 export 'src/editor/common/languages.dart'
     show
+        ISelectionRangeProvider,
+        ProviderResult,
         EncodedTokenizationResult,
         IState,
         ITokenizationSupport,
@@ -100,6 +107,7 @@ export 'src/editor/common/model.dart'
         shouldSynchronizeModel,
         kFirstLineDetectionLengthLimit;
 export 'src/editor/common/model/text_model.dart' show ModelDecorationOptions;
+export 'src/editor/common/services/language_features.dart';
 export 'src/editor/common/text_model_edit_source.dart';
 export 'src/editor/common/text_model_events.dart'
     show
@@ -127,6 +135,8 @@ export 'src/editor/contrib/line_selection/browser/line_selection.dart'
     show LineSelectionCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
+export 'src/editor/contrib/smart_select/browser/smart_select.dart'
+    show SmartSelectCommands;
 export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
     show WordPartCommands;
 export 'src/nls.dart' show MessageLookup, messageLookup;

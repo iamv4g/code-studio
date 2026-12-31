@@ -241,9 +241,47 @@ class BracketPairsTextModelPart(
     );
   }
 
-  static (Range, Range)? _toRanges(BracketPairInfo? pair) => pair == null
-      ? null
-      : (pair.openingBracketRange, pair.closingBracketRange!);
+  @override
+  List<(Range, Range)> getPairsAround(
+    Position position, [
+    Duration? maxDuration,
+  ]) {
+    position = _textModel.validatePosition(position);
+    bool isAround((Range, Range) pair) =>
+        pair.$1.endPosition.isBeforeOrEqual(position) &&
+        position.isBeforeOrEqual(pair.$2.startPosition);
+
+    if (_canBuildTree) {
+      return getBracketPairsInRange(Range.fromPositions(position))
+          .toList()
+          .reversed
+          .map(_toRanges)
+          .nonNulls
+          .where(isAround)
+          .toList();
+    }
+    final result = <(Range, Range)>[];
+    final timeLimit = _TimeLimit(maxDuration);
+    var from = position;
+    while (true) {
+      final found = _untilTime(
+        timeLimit,
+        (timeLimit) =>
+            _findEnclosingBrackets(from, timeLimit, skipsUnmatched: true),
+      );
+      if (found == null) return result;
+      // The closing bracket is the first one.
+      final (close, open) = found;
+      if (isAround((open, close))) result.add((open, close));
+      from = open.startPosition;
+    }
+  }
+
+  static (Range, Range)? _toRanges(BracketPairInfo? pair) => switch (pair) {
+    BracketPairInfo(:final openingBracketRange, :final closingBracketRange?) =>
+      (openingBracketRange, closingBracketRange),
+    _ => null,
+  };
 
   @override
   FoundBracket? findPrevBracket(Position position) {
@@ -596,10 +634,14 @@ class BracketPairsTextModelPart(
     return result;
   }
 
+  /// With [skipsUnmatched] a closing bracket that closes nothing counts as text.
+  /// Without it, as upstream, the search goes on behind its part of the line, and
+  /// no other bracket of its kind is found.
   (Range, Range)? _findEnclosingBrackets(
     Position position,
-    _TimeLimit timeLimit,
-  ) {
+    _TimeLimit timeLimit, {
+    bool skipsUnmatched = false,
+  }) {
     (Range, Range)? result;
     final counts = <RichEditBracket, int>{};
     _visitSectionsAfter(position, (section) {
@@ -631,11 +673,14 @@ class BracketPairsTextModelPart(
               found.startPosition,
               timeLimit,
             );
-            if (matched == null) {
+            if (matched != null) {
+              result = (found, matched);
+              return false;
+            }
+            if (!skipsUnmatched) {
               return true;
             }
-            result = (found, matched);
-            return false;
+            counts[bracket] = 0;
           }
         }
         start = found.endColumn - 1;
@@ -694,9 +739,15 @@ extension on RichEditBracket {
 T? _untilCanceled<T>(
   Duration? maxDuration,
   T? Function(_TimeLimit timeLimit) search,
+) => _untilTime(_TimeLimit(maxDuration), search);
+
+/// Runs [search], and returns null if it goes on when [timeLimit] is over.
+T? _untilTime<T>(
+  _TimeLimit timeLimit,
+  T? Function(_TimeLimit timeLimit) search,
 ) {
   try {
-    return search(_TimeLimit(maxDuration));
+    return search(timeLimit);
   } on _SearchCanceled {
     return null;
   }

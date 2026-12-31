@@ -1,6 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/base/common/glob.dart';
-import 'package:donaco/src/editor/common/language_feature_registry.dart';
 import 'package:donaco/src/editor/common/language_selector.dart';
 
 import '../scenario.dart';

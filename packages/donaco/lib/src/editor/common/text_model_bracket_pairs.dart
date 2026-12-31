@@ -66,6 +66,16 @@ abstract interface class IBracketPairsTextModelPart {
     Duration? maxDuration,
   ]);
 
+  /// All pairs of brackets with [position] between them, the innermost first.
+  /// The first one of each is the opening bracket.
+  ///
+  /// [maxDuration] ends the search in a text that is too long for a tree, which
+  /// has then found only the inner ones.
+  List<(Range, Range)> getPairsAround(
+    Position position, [
+    Duration? maxDuration,
+  ]);
+
   /// If [position] is on top or near a bracket, find the matching bracket of
   /// that bracket and return the ranges of both brackets.
   ///

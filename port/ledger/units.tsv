@@ -385,7 +385,7 @@ src/vs/editor/common/services/findSectionHeaders.ts	donaco	todo	247
 src/vs/editor/common/services/getIconClasses.ts	donaco	todo	127			
 src/vs/editor/common/services/inMemoryTextModelService.ts	donaco	todo	125			
 src/vs/editor/common/services/languageFeatureDebounce.ts	donaco	todo	165			
-src/vs/editor/common/services/languageFeatures.ts	donaco	todo	83			
+src/vs/editor/common/services/languageFeatures.ts	donaco	partial	83	packages/donaco/lib/src/editor/common/services/language_features.dart		Only selectionRangeProvider, as `selectionRange`. Open: the other registries, each with the first unit that asks it
 src/vs/editor/common/services/languageFeaturesService.ts	donaco	todo	61			
 src/vs/editor/common/services/languageService.ts	donaco	verified	167	packages/donaco/lib/src/editor/common/services/language_service.dart	packages/donaco/test/editor/test/common/services/language_service_test.dart	The scenario languageService compares it
 src/vs/editor/common/services/languagesAssociations.ts	donaco	verified	268	packages/donaco/lib/src/editor/common/services/languages_associations.dart	packages/donaco/test/editor/test/common/services/languages_associations_test.dart	The scenario languageService compares it
@@ -667,9 +667,9 @@ src/vs/editor/contrib/semanticTokens/browser/documentSemanticTokens.ts	tbd	todo	
 src/vs/editor/contrib/semanticTokens/browser/viewportSemanticTokens.ts	tbd	todo	182			
 src/vs/editor/contrib/semanticTokens/common/getSemanticTokens.ts	tbd	todo	254			
 src/vs/editor/contrib/semanticTokens/common/semanticTokensConfig.ts	tbd	todo	22			
-src/vs/editor/contrib/smartSelect/browser/bracketSelections.ts	tbd	todo	157			
-src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	tbd	todo	320			
-src/vs/editor/contrib/smartSelect/browser/wordSelections.ts	tbd	todo	91			
+src/vs/editor/contrib/smartSelect/browser/bracketSelections.ts	donaco	verified	157	packages/donaco/lib/src/editor/contrib/smart_select/browser/bracket_selections.dart	packages/donaco/test/editor/contrib/smart_select/test/browser/bracket_selections_test.dart;packages/donaco/test/editor/contrib/smart_select/test/browser/smart_select_test.dart	Also the scenario smartSelect; port/notes/cursor.md, "Expanding the selection". The pairs come from IBracketPairsTextModelPart.getPairsAround, tested in bracket_pairs_text_model_part_test.dart
+src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	donaco	partial	320	packages/donaco/lib/src/editor/contrib/smart_select/browser/smart_select.dart	packages/donaco/test/editor/contrib/smart_select/test/browser/smart_select_commands_test.dart;packages/donaco/test/editor/contrib/smart_select/test/browser/smart_select_test.dart	Open: the command _executeSelectionRangeProvider, with which extensions ask for the ranges; it needs resolverService.ts. Also the scenario smartSelect; port/notes/cursor.md, "Expanding the selection"
+src/vs/editor/contrib/smartSelect/browser/wordSelections.ts	donaco	verified	91	packages/donaco/lib/src/editor/contrib/smart_select/browser/word_selections.dart	packages/donaco/test/editor/contrib/smart_select/test/browser/smart_select_test.dart	Also the scenario smartSelect; port/notes/cursor.md, "Expanding the selection"
 src/vs/editor/contrib/snippet/browser/snippetController2.ts	tbd	todo	401			
 src/vs/editor/contrib/snippet/browser/snippetParser.ts	tbd	todo	1154			
 src/vs/editor/contrib/snippet/browser/snippetSession.ts	tbd	todo	898			
