@@ -14,6 +14,10 @@ import '../test_text_model.dart';
 import '../test_tokenization_support.dart';
 
 // These are our own tests, for what the tests of upstream do not look at.
+/// A limit that is over at once. With zero it would not be while the clock stands still,
+/// which it does for a while in a browser, and for a whole millisecond in Node.
+const _kNoTime = Duration(microseconds: -1);
+
 void main() {
   final store = ensureNoDisposablesAreLeakedInTestSuite();
   late TestLanguageConfigurationService languages;
@@ -597,14 +601,7 @@ void main() {
     // One bracket more would be looked at than the time is asked for.
     final far = part('(${'{}' * 50})');
     expect(far.getPairsAround(const Position(1, 2)), hasLength(1));
-    // Less than zero, as the clock of a browser can stand still for a while.
-    expect(
-      far.getPairsAround(
-        const Position(1, 2),
-        const Duration(microseconds: -1),
-      ),
-      isEmpty,
-    );
+    expect(far.getPairsAround(const Position(1, 2), _kNoTime), isEmpty);
   });
 
   test('Pairs that cross are not both around a place', () {
@@ -974,17 +971,15 @@ void main() {
           const Range(1, 1, 1, 2),
         );
       }
-      // This fails in Node, where a Stopwatch counts whole milliseconds and the
-      // search ends before the first one. Chrome has a finer clock.
-      expect(brackets.findMatchingBracketUp('}', beforeEnd, .zero), isNull);
-      expect(brackets.matchBracket(start, .zero), isNull);
-      expect(brackets.matchBracket(end, .zero), isNull);
+      expect(brackets.findMatchingBracketUp('}', beforeEnd, _kNoTime), isNull);
+      expect(brackets.matchBracket(start, _kNoTime), isNull);
+      expect(brackets.matchBracket(end, _kNoTime), isNull);
       expect(
-        brackets.findEnclosingBrackets(const Position(2, 1), .zero),
+        brackets.findEnclosingBrackets(const Position(2, 1), _kNoTime),
         isNull,
       );
       // It looks at the clock only once in a while.
-      expect(brackets.matchBracket(const Position(2, 1), .zero), isNotNull);
+      expect(brackets.matchBracket(const Position(2, 1), _kNoTime), isNotNull);
     });
   });
 }
