@@ -199,20 +199,19 @@ void main() {
       containsAll(SelectionAnchorCommands.keyBindings),
     );
     const k = KeyPress(.keyK, ctrlCmd: true);
-    expect(
-      [
-        for (final KeyBinding(:command, :keys, :mac, :linux, :weight)
-            in SelectionAnchorCommands.keyBindings)
-          (command.id, keys, mac, linux, weight),
-      ].toString(),
-      [
-        for (final (command, keys) in const [
-          (set, [k, KeyPress(.keyB, ctrlCmd: true)]),
-          (select, [k, k]),
-          (cancel, [KeyPress(.escape)]),
-        ])
-          (command.id, keys, null, null, KeyBindingWeight.editorContrib),
-      ].toString(),
-    );
+    const expected = [
+      (set, [k, KeyPress(.keyB, ctrlCmd: true)]),
+      (select, [k, k]),
+      (cancel, [KeyPress(.escape)]),
+    ];
+    const bindings = SelectionAnchorCommands.keyBindings;
+    expect(bindings, hasLength(expected.length));
+    for (final (i, (command, keys)) in expected.indexed) {
+      final binding = bindings[i];
+      expect(binding.command, command);
+      expect(binding.keys, keys, reason: command.id);
+      expect((binding.mac, binding.linux), (null, null));
+      expect(binding.weight, KeyBindingWeight.editorContrib);
+    }
   });
 }
