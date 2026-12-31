@@ -108,7 +108,8 @@ jobs:
             if [[ -z "$changed" ]]; then wanted=false; fi
             changed=$(git diff --name-only 'HEAD^1' HEAD -- \
               packages parity tools port/chrome.json port/upstream.json \
-              pubspec.yaml pubspec.lock .github/workflows/ci.yml)
+              port/gates.json pubspec.yaml pubspec.lock \
+              .github/workflows/ci.yml .github/workflows/nightly.yml)
             if [[ -z "$changed" ]]; then windows=false; fi
           fi
           echo "wanted=$wanted" | tee -a "$GITHUB_OUTPUT"
