@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart';
 import 'package:test/test.dart';
 
 import '../../../../test/browser/test_code_editor.dart';
@@ -28,6 +29,15 @@ void main() {
         },
       );
     }
+  });
+
+  test('its edit is at the end of the text', () {
+    // The model would also take a place behind it for its end.
+    withTestCodeEditor('a\r\nbc', (editor) {
+      final edit = insertFinalNewLine(editor.model);
+      expect(edit?.range, const Range(2, 3, 2, 3));
+      expect(edit?.text, '\r\n');
+    });
   });
 
   // VS Code adds another line, see port/notes/cursor.md.
