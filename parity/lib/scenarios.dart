@@ -79,6 +79,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/regex.dart';
+import 'scenarios/replace_pattern.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/screen_reader_page.dart';
 import 'scenarios/scroll_commands.dart';
@@ -215,6 +216,7 @@ const scenarios = <Scenario>[
   RegexScenario(),
   RegexScannerScenario(),
   RegexSyntaxScenario(),
+  ReplacePatternScenario(),
   TextmateColorsScenario(),
   TextmateLinesScenario(),
   TextmatePlistScenario(),
