@@ -59,6 +59,7 @@ class IndentationCommandsScenario extends Scenario {
         if (rng.below(2) == 0)
           'insertSpaces': pick(const [true, false, 'false', 'x', '', 0]),
       },
+      'eol': rng.below(4) == 0 ? '\r\n' : '\n',
       // The rest has no tokens.
       'tokenized': rng.below(12),
       'steps': [
@@ -116,7 +117,7 @@ class IndentationCommandsScenario extends Scenario {
       const TwoLanguagesTokenizer(isLikeGrammar: true),
     );
     final model = createModel(
-      (input['lines']! as List<Object?>).join('\n'),
+      (input['lines']! as List<Object?>).join(input['eol']! as String),
       service,
       tabSize: input['tabSize']! as int,
       indentSize: input['indentSize'] as int?,

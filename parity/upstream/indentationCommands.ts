@@ -39,6 +39,7 @@ interface Input {
 	insertSpaces: boolean;
 	options: Record<string, unknown>;
 	settings: Record<string, unknown>;
+	eol: string;
 	tokenized: number;
 	steps: [string, any][];
 }
@@ -102,7 +103,7 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
 	const indentsNext = (line: number) => rules.shouldIndentNextLine(line) && !rules.shouldIncrease(line);
 	const indentationOf = (line: number) => moved.get(line) ?? /^[ \t]*/.exec(model.getLineContent(line))![0];
-	const lastWithCode = (lines: number[]) => lines.filter(i => (hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
+	const lastWithCode = (lines: number[]) => lines.filter(i => (hasCode(model, i) || isBlank(model, i) || rules.shouldIncrease(i) || rules.shouldDecrease(i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
 	const isBrace = (line: number) => /^[ \t]*\{/.test(model.getLineContent(line)) && !startsInString(model, line) && !startsInComment(model, line);
 	/** The lines from `start` on that count. A blank line ends the wait for a statement, as in upstream. */
 	const linesFrom = (start: number) => {
@@ -304,7 +305,7 @@ export function indentationCommands(input: Input): unknown {
 	const service = createTwoLanguages(input.languages.map(index => indentationLanguages[index]));
 	const registration = TokenizationRegistry.register(twoLanguageNames[0], longStringsTokenizer) ?? Disposable.None;
 	const { tabSize, indentSize, insertSpaces } = input;
-	const model = createModel(input.lines.join('\n'), service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
+	const model = createModel(input.lines.join(input.eol), service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 	const { configuration, viewModel } = createViewModel(model, input.options, service);
 	const execute = createIndentationEditor(model, configuration, viewModel, service, input.settings, true);
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
