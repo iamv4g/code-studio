@@ -2,6 +2,7 @@ import '../../../../base/common/errors.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../../nls.dart';
+import '../../../../platform/quickinput/common/quick_input.dart';
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/edit_operation.dart';
 import '../../../common/core/position.dart';
@@ -19,9 +20,9 @@ import '../../../common/view_model/monospace_line_breaks_computer.dart';
 import '../../../common/view_model/view_model_impl.dart';
 import '../../../common/view_model_event_dispatcher.dart';
 import '../../config/editor_configuration.dart';
-import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../controller/edit_context/clipboard_utils.dart'
     show ClipboardAction;
+import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
@@ -749,6 +750,9 @@ class CodeEditor(
     name,
     .new(overrideIdentifier: text.languageId, resource: text.uri),
   );
+
+  @override
+  IQuickInputService? get quickInput => services.quickInput;
 
   @override
   void announce(String message) => services.announce(message);

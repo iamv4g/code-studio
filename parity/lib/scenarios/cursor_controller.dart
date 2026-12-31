@@ -434,6 +434,9 @@ class _Editor(final Map<String, Object?> _input)
       throw UnimplementedError();
 
   @override
+  IQuickInputService? get quickInput => null;
+
+  @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
   ) => null;

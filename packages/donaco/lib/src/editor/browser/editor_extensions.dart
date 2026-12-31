@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../../base/common/lifecycle.dart';
+import '../../platform/quickinput/common/quick_input.dart';
 import '../common/core/edit_operation.dart';
 import '../common/core/selection.dart';
 import '../common/editor_common.dart';
@@ -35,6 +36,9 @@ abstract interface class ICommandEditor {
   /// The value of the setting [name] of the application for this text, or null if
   /// there is none. It can be any value of JSON.
   Object? getSetting(String name);
+
+  /// The lists of the application to pick from, if it has them.
+  IQuickInputService? get quickInput;
 
   /// Has a screen reader say [message] when it is free.
   void announce(String message);

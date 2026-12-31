@@ -68,12 +68,18 @@ class IndentationCommandsScenario extends Scenario {
       'steps': [
         for (var i = 1 + rng.below(4); i > 0; i--) ...[
           if (rng.below(4) > 0) ['select', _selections(rng)],
-          [
-            rng.below(2) == 0
-                ? IndentationCommands.reindentSelectedLines.id
-                : pick(IndentationCommands.all).id,
-            null,
-          ],
+          switch (rng.below(2) == 0
+              ? IndentationCommands.reindentSelectedLines
+              : pick(IndentationCommands.all)) {
+            // Without a size the user is asked, and cancels.
+            final ChangeIndentationSizeEditorCommand command
+                when rng.below(4) > 0 =>
+              [
+                command.id,
+                {'tabSize': 1 + rng.below(8)},
+              ],
+            final command => [command.id, null],
+          },
           if (rng.below(3) == 0) ...[
             if (rng.below(3) > 0) ['select', _selections(rng).sublist(0, 1)],
             [
@@ -182,7 +188,7 @@ class IndentationCommandsScenario extends Scenario {
             ];
           }(),
       ];
-      return [results, errors];
+      return [results, errors, editor.quickInput.lists];
     } finally {
       viewModel.dispose();
       model.dispose();
@@ -218,6 +224,30 @@ class _Editor(
   }
 
   @override
+  final _Lists quickInput = _Lists();
+
+  @override
   Object? getSetting(String name) =>
       _settings[name.substring('editor.'.length)];
+}
+
+/// Notes down the lists. The user cancels each one.
+class _Lists() implements IQuickInputService {
+  final List<Object> lists = [];
+
+  @override
+  Future<T?> pick<T extends Object>(
+    List<QuickPickItem<T>> items, {
+    required String placeholder,
+    QuickPickItem<T>? active,
+  }) async {
+    lists.add([
+      [
+        for (final item in items) [item.label, item.description],
+      ],
+      placeholder,
+      active?.label,
+    ]);
+    return null;
+  }
 }

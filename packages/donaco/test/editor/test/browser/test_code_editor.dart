@@ -123,6 +123,9 @@ class TestCodeEditor(
       throw UnimplementedError();
 
   @override
+  IQuickInputService? quickInput;
+
+  @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
   ) => null;

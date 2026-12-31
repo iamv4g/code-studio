@@ -138,6 +138,9 @@ class TestEditor(
       editor.useClipboard(action);
 
   @override
+  IQuickInputService? get quickInput => editor.quickInput;
+
+  @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
   ) => editor.getContribution(contribution);

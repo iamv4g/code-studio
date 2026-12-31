@@ -148,6 +148,10 @@
 
 - **The commands that convert the indentation have one `ConvertIndentationCommand`** for both ways. `reindentLines` and `reindentSelectedLines` of `common/indentation.dart` are `getReindentEditOperations` of upstream, which takes two lines.
 - **Detect Indentation from Content** asks for the settings `editor.tabSize` and `editor.insertSpaces` with `ICommandEditor.getSetting`, for the language and the address of the text. An application without settings has the values of VS Code, 4 and spaces.
+- **Indent Using Tabs, Indent Using Spaces and Change Tab Display Size** let the user pick a size from the list of the application, `EditorServices.quickInput`. The list has the entries and descriptions of VS Code. Without that service they do nothing.
+  - They also take the size as an argument, `{"tabSize": 4}`, from 1 to 100, so that an application can offer its own control for it. Another size is refused. VS Code takes no arguments and always asks.
+  - They end when the user has picked, and have the error of the list. VS Code waits 50 ms before it opens the list, because its own list needs that; here the application knows its list.
+  - What is picked is for the text that was there when the list opened, as in VS Code.
 - **To reindent keeps lines without text as they are.** VS Code 1.151.1 fills each of them with the indentation of the lines around it: `a`, an empty line and `b` between `{` and `}` get four spaces each. White space that nobody sees is no use to a user, and shows up as a change in the history of a file. Agreed with the owner on 2026-12-31.
 - **To reindent keeps the form of a comment of several lines.** VS Code takes its lines for code: ` * x` below `/**` loses the space before the star, also in a comment that was right. Here all lines of a comment move by as many columns as the line where it begins. Agreed with the owner on 2026-12-31. What follows from that:
   - Whether the lines begin with `*` does not matter. A text or an example in the comment keeps its own indentation.

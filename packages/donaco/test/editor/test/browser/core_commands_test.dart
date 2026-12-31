@@ -963,6 +963,9 @@ class _SmoothEditor(@override final ViewModel viewModel)
       throw UnimplementedError();
 
   @override
+  IQuickInputService? get quickInput => null;
+
+  @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
   ) => null;
