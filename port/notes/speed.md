@@ -32,7 +32,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **The rows of a benchmark on the web can shift through the size of the heap alone.** To open 100000 lines took 4 ms longer in `user_actions` after the tokens came into blocks, also in functions that they do not touch. With a young generation of one size (`--min-semi-space-size=64 --max-semi-space-size=64`) most of it was gone, and in a new process all of it.
 - **`%` on numbers from 2^31 on is slow on the web,** more than twice as long as a division, a product and a difference.
 - **A typed list is slow to allocate on the web.** With two of them for each line, to add the semantic tokens took 515 ns in one run, with one 190 ns. On the VM a list that grows and closures are the slow part: 344 ns, and 141 ns without them.
-- **To start a timer again and again takes 2.5 to 2.9 µs on the VM in a loop,** measured alone on 2026-12-25, and V8 takes less than 0.5 µs with all else that a scroll does. In a program that sleeps between two steps, as an editor does, it was 9 to 17 µs for the first timer of a step, and only 0.1 to 0.4 µs for each further one (2026-12-26, 10 pauses at once). The VM has to wake the thread that waits for the next timer, and only when that one changes. An estimate for several pauses with each key must not multiply the first number.
+- **To start a timer again and again takes 2.5 to 2.9 µs on the VM in a loop,** measured alone on 2026-12-25, and V8 takes less than 0.5 µs with all else that a scroll does. In a program that sleeps between two steps, as an editor does, it was 9 to 17 µs for the first timer of a step, and only 0.1 to 0.4 µs for each further one (2026-12-26, 10 pauses at once). The VM has to wake the thread that waits for the next timer, and only when that one changes. An estimate for several pauses with each key must not multiply the first number. **Do not let a timer go on instead, to save the new one.** It was tried twice. On 2026-12-31, with one pause that began again every 30 ms, on an M1, 10 s and 5 runs each, the whole process took these millions of cycles more than without a pause: for 50 ms 17 with a new timer each time and 29 with one that goes on, for 200 ms 21 and 10, for 500 ms 20 and 6. So a long pause alone would gain. But with each key and each scroll a pause of 50 ms begins too, and beside that one the pause of 500 ms took 64 in both ways, against 61 without it.
 - **`-x` is `-0` for 0 on the web,** a floating-point number. V8 then keeps the field that it is added to as one, for all objects of the class. In the interval tree one such place made filling a tree of 30000 nodes take almost twice as long. Write `0 - x`.
 
 ## Behind upstream for a reason
@@ -1585,7 +1585,7 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 1000 cursors: insertLineAfter | 798144584.0 | 10652333.3 | 15459000.0 | 0.01 | 0.02 |
 | 100000 lines, 10000 selected: copyLinesDownAction | 7501125.0 | 4656714.3 | 7842250.0 | 0.62 | 1.05 |
 | 100000 lines, 10000 selected: moveLinesDownAction | 2107273.8 | 77249.4 | 594274.5 | 0.04 | 0.28 |
-| 100000 lines, 10000 selected: indentLines | 17922229.0 | 17260500.0 | 28550500.0 | 0.96 | 1.59 |
+| 100000 lines, 10000 selected: indentLines | 17160000.0 | 9685000.0 | 14230000.0 | 0.56 | 0.83 |
 | 100000 lines, 10000 selected: outdentLines | 14815763.7 | 14012333.3 | 24377000.0 | 0.95 | 1.65 |
 | 100000 lines, 1 cursor: deleteLines | 1507377.2 | 12749.8 | 27263.3 | 0.01 | 0.02 |
 | 100000 lines, 1 cursor: deleteAllLeft | 76592.9 | 14386.9 | 18980.5 | 0.19 | 0.25 |
@@ -1638,7 +1638,7 @@ Before, each key made the expression that finds the brackets of the language aga
 | 100000 lines, 10000 selected in Vietnamese: sortLinesAscending | 40424209.0 | 20021500.0 | 37672000.0 | 0.50 | 0.93 |
 | 10000 lines, 5000 selected in Han: sortLinesAscending | 101143959.0 | 45225000.0 | 95001000.0 | 0.45 | 0.94 |
 
-To indent or outdent many selected lines takes 1.6 times as long on the web. That is 10 ms for 10000 lines, in `ShiftCommand`, which makes an edit for each line. The rows with 1000 edits or 10000 lines that are behind there by up to 16% take 0.5 to 2.4 ms more. What takes the time was not looked for.
+To indent 10000 selected lines was 1.6 times as slow as upstream on the web and is ahead since 2026-12-31, see "Many places changed by one command". The other rows here are from before that. Those with 1000 edits or 10000 lines that are behind on the web by up to 16% took 0.5 to 2.4 ms more, and were not measured again.
 
 The rows of `reverseLines`, of `removeDuplicateLines`, of the case (`transformTo`) and of `sortLinesAscending` are the median of 5 runs without other work. The others are from two single runs while the machine had other work, the second from `deleteLines` on: the rows of the same commands differ by up to 1.3 times between them for the port, one by nearly 2, and one by 3 for upstream. So only what is far apart says something. In a small file only two of them are behind: to transpose and to trim takes 1.38 and 1.32 times as long on the web, 1 and 2 µs more.
 
@@ -1649,6 +1649,31 @@ With 1000 cursors that each have one line there is nothing to sort. The row is 0
 To sort needs memory for the keys of the lines, which goes away afterwards. The most that a process had, with all rows of sorting: 404 to 415 MB in the port ahead of time, 596 to 750 MB on the web, 834 to 907 MB in upstream; with a command that changes two letters 84, 243 and 352 MB. The tables of the order are 0.4 MB while a command runs, and none after it.
 
 The case of 10000 selected lines is up to 1.06 times as slow ahead of time in ASCII, and with Vietnamese up to 1.15 times, but 1.31 times for Pascal case: 5 ms more. That is the work on the letters, 0.2 million characters here, for which Node has compiled code of its own. Dart has none that is right for all letters, see `letter_case.dart`: Pascal case with Vietnamese takes 86 ns for a character against 40, upper case 8 against 3. On the web all of them are 4 to 8 ms behind; what takes the time there was not looked for.
+
+### Many places changed by one command
+
+A command that changes 100,000 places, with its step to undo, which is taken back. On 2026-12-31 each step below was built and all were run in turn with upstream, on an M1, the median of 3 runs, in ms.
+
+| | Tabs | Paste | Comments | 10000 lines |
+|---|---:|---:|---:|---:|
+| Upstream | 146.8 | 147.8 | 174.2 | 17.2 |
+| AOT, before | 155.2 | 183.7 | 157.3 | 16.0 |
+| AOT, injected text asked for once | 119.5 | 147.5 | 120.9 | 12.5 |
+| AOT, no sorting of what is in order | 98.5 | 118.4 | 115.6 | 10.2 |
+| AOT, one byte for a character in the undo step | 101.0 | 124.1 | 118.0 | 10.8 |
+| AOT, columns of ASCII | 101.3 | 122.0 | 118.3 | 9.7 |
+| Web, before | 198.4 | 203.7 | 215.2 | 25.9 |
+| Web, injected text asked for once | 138.2 | 150.9 | 162.9 | 21.7 |
+| Web, no sorting of what is in order | 126.0 | 132.9 | 161.2 | 20.1 |
+| Web, one byte for a character in the undo step | 123.1 | 126.2 | 154.6 | 18.9 |
+| Web, columns of ASCII | 124.7 | 125.9 | 154.0 | 14.2 |
+
+"Tabs" is Convert Indentation to Tabs, "Paste" is a paste with `autoIndentOnPaste`, "Comments" is Add Line Comment to all lines, and "10000 lines" indents a selection of so many.
+
+- **Most of the time went into the view model and not into the text.** It asked for the injected text of each changed line, although a text seldom has any. Now it asks once for lines that follow each other, and not at all if the text has none.
+- **The undo step in fewer bytes is for the memory.** Ahead of time it costs 2 to 6 ms, on the web it gains 1 to 7. One conversion to tabs keeps 4.4 MB and not 7.5 ahead of time, and 0.9 and not 3.9 on the web.
+- **The most memory that a process had** did not grow for the same number of commands: for one of them 93 and 94 MB with 10000 lines, and 111 and 105 MB with the tabs, ahead of time. In the program of the benchmark, which runs for a fixed time, a faster command runs more often. There it was 105 and 148 MB ahead of time for 10000 lines, and 251 and 300 for the tabs. On the web it was 295 and 286, and 565 and 526, in upstream 411 and 613.
+- **A letter, an undo of a small edit and the opening of a file** take as long as before: of 25 rows on both, none is more than 2% slower. With 50 cursors a letter and its undo take 0.21 ms and not 0.27 ahead of time, and 0.32 and not 0.38 on the web. A first version was 3 to 5% slower with a typed letter, because it also looked at the order of a single edit.
 
 ### Comments
 
@@ -1673,11 +1698,11 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 | 100000 lines, 1000 cursors: commentLine again | 12632500.0 | 7981500.0 | 11696333.3 | 0.63 | 0.93 |
 | 100000 lines, all selected: blockComment | 113580.7 | 11428.3 | 23939.9 | 0.10 | 0.21 |
 | 100000 lines, all selected: commentLine | 171120083.0 | 158269000.0 | 214624000.0 | 0.92 | 1.25 |
-| 100000 lines, all selected: addCommentLine | 171950167.0 | 160247000.0 | 214051000.0 | 0.93 | 1.24 |
+| 100000 lines, all selected: addCommentLine | 174200000.0 | 118300000.0 | 154000000.0 | 0.68 | 0.88 |
 | 100000 lines, all selected: removeCommentLine | 5091069.5 | 3993000.0 | 7665250.0 | 0.78 | 1.51 |
 | 100000 lines, all selected: commentLine again | 165686166.0 | 161448000.0 | 208010000.0 | 0.97 | 1.26 |
 
-- **All of 100,000 lines on the web.** The command itself took about 26 of 228 ms there on an M1 Pro, without the edits and the step to undo. The rest is the model, which changes 100,000 places and takes them back, as with `indentLines` above. `removeCommentLine` changes nothing and only reads the lines, 7.7 ms against 5.1.
+- **All of 100,000 lines** took 1.24 times as long as upstream on the web until 2026-12-31. The command itself was a small part of it, about 26 of 228 ms on an M1 Pro. The rest was the change of 100,000 places, see "Many places changed by one command". Only `addCommentLine` was measured again. `removeCommentLine` changes nothing and only reads the lines, 7.7 ms against 5.1.
 - **In CSS,** where these commands make block comments, nothing grows faster than the text, on an M1 Pro with the port alone: 50,000 and 100,000 selected lines without comments take 3 and 6 ms to add and as long to remove, with a comment in each line 21 and 45 ms to add, which finds nothing to do, and 110 and 244 ms to remove. Toggling takes 0.01 ms, as it looks at the first and the last line only. 500 and 1000 cursors take 5 and 9 ms.
 - **A text that a grammar of `dextmate` colors,** 100,000 lines on the VM of an M1 Pro, one run: 14 µs for one cursor against 7 without the grammar, 10.1 ms against 9.1 for 1000 cursors, 220 ms against 197 for all lines.
 
@@ -1731,13 +1756,14 @@ Upstream goes from bracket to bracket through the text and stops after about 60 
 | 100000 lines, right: reindentlines | 899733583.0 | 478980000.0 | 123291000.0 | 0.53 | 0.14 |
 | 100000 lines, right: reindentselectedlines | 13041.2 | 5179.9 | 3094.7 | 0.40 | 0.24 |
 | 100000 lines, right: reindentselectedlines, 1000 cursors | 13172708.3 | 5102666.7 | 2517916.7 | 0.39 | 0.19 |
-| 100000 lines, right: indentationToTabs | 149939417.0 | 156336000.0 | 198110000.0 | 1.04 | 1.32 |
+| 100000 lines, right: indentationToTabs | 146800000.0 | 101300000.0 | 124700000.0 | 0.69 | 0.85 |
 | 100000 lines, right: indentationToSpaces | 152799708.0 | 6968600.0 | 12798000.0 | 0.05 | 0.08 |
 | 100000 lines, wrong: reindentlines | 903860167.0 | 609896000.0 | 380423000.0 | 0.67 | 0.42 |
 | 100000 lines, wrong: reindentselectedlines | 28990.4 | 11616.0 | 20440.9 | 0.40 | 0.71 |
 | 100000 lines, wrong: reindentselectedlines, 1000 cursors | 34412333.0 | 17627000.0 | 23674500.0 | 0.51 | 0.69 |
+| 100000 lines, wrong: indent what is pasted | 147800000.0 | 122000000.0 | 125900000.0 | 0.83 | 0.85 |
 
-- **Convert Indentation to Tabs is behind in a large text:** 156 ms against 150 on the VM and 198 on the web, for 80000 edits. Finding the edits takes 12 ms of 114 on the VM and 18 of 254 on the web of another machine, after each indentation is converted only once. About two thirds of the whole is the model, which makes one operation out of each edit, as with the commands for comments. A user does this once for a file. With 100 lines the port is ahead.
+- **Convert Indentation to Tabs and a paste that indents what is pasted** were behind in a large text until 2026-12-31, see "Many places changed by one command". The rows of these two are from that day, the others from before.
 - **The indentation of a text that is right** needs an answer of four regular expressions for each line, which is what most of the time goes into. They are slower on the VM than in V8, see "Which of many expressions matches first". So each line is looked at once, and a rule is only asked when its answer counts. The first version, which asked as upstream does, was at 1.35 for the selected lines of a text that is right, and now is at 0.40.
 
 ### Providers for a text
