@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/colorized_bracket_pairs_decoration_provider.dart'
     show themingRegistry;
 import 'package:test/test.dart';
@@ -7,6 +8,7 @@ import '../../../../../base/test/common/timers.dart';
 import '../../../../../base/test/common/utils.dart';
 import '../../../../../platform/theme/test/common/test_theme_service.dart';
 import '../../../../test/browser/whole_editor.dart';
+import '../../../../test/common/test_tokenization_support.dart';
 
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
@@ -17,15 +19,14 @@ void main() {
 
   /// The time of the test that runs.
   late TestTimers clock;
+  final contribution = EditorContribution(
+    (editor) => BracketFrames(editor, sinceMove: clock.stopwatch),
+  );
 
   setUp(() {
     services = createTestServices(
       themes: themes = TestThemeService(),
-      contributions: [
-        EditorContribution(
-          (editor) => BracketFrames(editor, sinceMove: clock.stopwatch),
-        ),
-      ],
+      contributions: [contribution],
     );
     final registrations = [
       services.languages.registerLanguage(
@@ -332,6 +333,196 @@ void main() {
       );
       themes.setTheme(TestColorTheme());
       expect(classes(), {null});
+    });
+  });
+
+  test('follows the text around a cursor that stays', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = create(timers, '(ab) (')..position = const Position(1, 2);
+      expect(framesOf(editor), pair(1, 4, isAtCursor: true));
+      editor.text.applyEdits([
+        const .new(range: Range(1, 4, 1, 5), text: 'c'),
+        const .new(range: Range(1, 7, 1, 7), text: ')'),
+      ]);
+      timers.elapse(49);
+      expect(framesOf(editor), isNotEmpty);
+      timers.elapse(1);
+      expect(framesOf(editor), isEmpty);
+    });
+  });
+
+  test('follows the tokens, which tell that a bracket is in a string', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = create(timers, '(a ")" b)')
+        ..position = const Position(1, 1);
+      expect(framesOf(editor), pair(1, 5, isAtCursor: true));
+      final code =
+          services.languages.languageIdCodec.encodeLanguageId(language).value |
+          kBalancedBracketsMask;
+      final registration = tokenizationRegistry.register(
+        language,
+        TestTokenizationSupport(
+          (String line, IState state) => (
+            tokens: [
+              0,
+              code,
+              3,
+              code | StandardTokenType.string.index << kTokenTypeOffset,
+              6,
+              code,
+            ],
+            endState: state,
+          ),
+        ),
+      );
+      addTearDown(registration.dispose);
+      editor.text.tokenization.forceTokenization(1);
+      timers.elapse(1000);
+      expect(framesOf(editor), pair(1, 9, isAtCursor: true));
+      expect(timers.activeCount, 0);
+    });
+  });
+
+  test('looks again when a listener moves the cursor meanwhile', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = create(timers, 'x  (a) (b) (c)');
+      var hasMoved = false;
+      editor.onDidChangeDecorations.listen((_) {
+        if (!hasMoved) {
+          hasMoved = true;
+          timers.elapse(50);
+          editor.position = const Position(1, 13);
+        }
+      });
+      editor.position = const Position(1, 5);
+      expect(hasMoved, true);
+      timers.elapse(50);
+      expect(framesOf(editor), pair(12, 14, isAtCursor: true));
+      editor.position = const Position(1, 1);
+      expect(framesOf(editor), isEmpty);
+    });
+  });
+
+  test('looks again when a listener moves it as the tree is made', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = createWholeEditor(
+        '(a) (b)',
+        services: services,
+        language: language,
+      )..position = const Position(1, 1);
+      timers.elapse(50);
+      editor.text.bracketPairs.onDidChange.listen(
+        (_) => editor.position = const Position(1, 6),
+      );
+      editor.viewModel.hasWidgetFocus = true;
+      timers.elapse(100);
+      expect(framesOf(editor), pair(5, 7, isAtCursor: true));
+      expect(timers.activeCount, 0);
+    });
+  });
+
+  test('shows no frame in a text that comes as the tree is made', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = createWholeEditor(
+        '(a)',
+        services: services,
+        language: language,
+      )..position = const Position(1, 1);
+      final other = services.createText('(b)', language: language);
+      addTearDown(other.dispose);
+      editor.text.bracketPairs.onDidChange.listen((_) => editor.setText(other));
+      editor.viewModel.hasWidgetFocus = true;
+      timers.elapse(50);
+      expect(editor.text, other);
+      expect(framesOf(editor), isEmpty);
+      timers.elapse(50);
+      expect(framesOf(editor), pair(1, 3, isAtCursor: true));
+    });
+  });
+
+  test('leaves the decorations of another text alone', () {
+    withTimers((timers) {
+      clock = timers;
+      final editor = create(timers, '(a) (b)');
+      final CodeEditor(text: first) = editor;
+      ITextModel? next;
+      editor.onDidChangeDecorations.listen((_) {
+        if (next case final text?) {
+          next = null;
+          editor.setText(text);
+          editor.viewModel.hasWidgetFocus = true;
+        }
+      });
+      // The ids begin anew after 52 texts.
+      for (var i = 0; i < 60; i++) {
+        final other = services.createText('(b)', language: language);
+        addTearDown(other.dispose);
+        final ids = other.deltaDecorations(const [], [
+          for (var i = 0; i < 300; i++)
+            ModelDeltaDecoration(
+              range: const Range(1, 1, 1, 2),
+              options: ModelDecorationOptions(description: 'other'),
+            ),
+        ]);
+        editor
+          ..setText(first)
+          ..position = const Position(1, 1)
+          ..viewModel.hasWidgetFocus = true;
+        timers.elapse(50);
+        next = other;
+        editor.position = const Position(1, 6);
+        timers.elapse(50);
+        expect(editor.text, other);
+        expect(framesOf(editor), pair(1, 3, isAtCursor: true));
+        expect(framesOf(editor, first), isEmpty);
+        editor.viewModel.hasWidgetFocus = false;
+        timers.elapse(50);
+        expect(framesOf(editor), isEmpty);
+        expect(ids.map(other.getDecorationRange), everyElement(isNotNull));
+      }
+    });
+  });
+
+  test('all cursors together have one limit of time, the first one before', () {
+    // The pair of the first cursor is far enough for the clock to be looked at, and
+    // the others search all of the text in vain.
+    final text = [
+      for (var i = 0; i < 100; i++) 'a',
+      for (var i = 0; i < 170000; i++) 'a (b) c (d) e (f) g (h) i (j) k',
+      '(',
+      for (var i = 0; i < 150; i++) 'a',
+      ')',
+    ].join('\n');
+    withTimers((timers) {
+      clock = timers;
+      final editor = create(timers, text);
+      expect(editor.text.bracketPairs.hasTree, false);
+      editor.selections = [
+        const Selection(170101, 2, 170101, 2),
+        for (var i = 1; i < 100; i++) Selection(i, 1, i, 1),
+      ];
+      final frames = editor.getContribution(contribution)!;
+      Duration timeOf(void Function() run) {
+        final stopwatch = Stopwatch()..start();
+        run();
+        return stopwatch.elapsed;
+      }
+
+      expect(timeOf(frames.update), lessThan(const Duration(seconds: 1)));
+      final shown = framesOf(editor);
+      expect(shown, [
+        frame(1, line: 170101, isAtCursor: true),
+        frame(1, line: 170252, isAtCursor: true),
+      ]);
+      // The same question is not searched again, which would take 20 ms each time.
+      final times = [for (var i = 0; i < 5; i++) timeOf(frames.update)]..sort();
+      expect(times.first, lessThan(const Duration(milliseconds: 15)));
+      expect(framesOf(editor), shown);
     });
   });
 

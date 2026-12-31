@@ -57,6 +57,9 @@ class BracketFrames(
   /// What it listens to while the option is on.
   late final _listeners = registerDisposable(DisposableStore());
 
+  /// What listens to the brackets of the text that the editor shows.
+  MutableDisposable<IDisposable> _ofBrackets = MutableDisposable();
+
   /// Runs while the frames are to be looked at again after a pause, and never at rest. A
   /// move that comes alone needs none.
   late final _soon = registerDisposable(RunOnceScheduler(update, _pause));
@@ -64,6 +67,7 @@ class BracketFrames(
   /// The decorations in the text that the editor shows.
   List<({String id, bool isAtCursor})> _shown = const [];
   bool _hasOwnColor = false;
+  bool _isUpdating = false;
 
   /// What a search without a tree has found last. How far it comes in its time is not
   /// always the same, but for the same text and cursors the frames should be.
@@ -85,23 +89,26 @@ class BracketFrames(
       ..add(
         _editor.onDidChangeText.listen((_) {
           _shown = const []; // The editor took them out of the old text.
+          _followBrackets();
           _searchAgain();
         }),
       )
       ..add(
-        // A bracket can turn out to be in a string. There can be many of these events
-        // after each other, so that they do not start the pause anew. As they do not end
-        // in a long text for a while, it is not searched each time.
-        _editor.onDidChangeTokens.listen((_) {
-          if (!_soon.isScheduled && _editor.text.bracketPairs.hasTree) {
-            _updateSoon();
-          }
-        }),
-      )
-      ..add(
         _editor.services.themes.onDidColorThemeChange.listen((_) => update()),
-      );
+      )
+      ..add(_ofBrackets = MutableDisposable());
+    _followBrackets();
   }
+
+  /// The tokens can tell that a bracket is in a string, which changes the tree of the
+  /// brackets. There can be many of these events after each other, so that they do not
+  /// start the pause anew. A text without a tree has none of them and is not searched
+  /// again and again while it gets its tokens.
+  void _followBrackets() =>
+      _ofBrackets.value = _editor.text.bracketPairs.onDidChange.listen((_) {
+        // When the first question makes the tree, its answer comes after this.
+        if (!_isUpdating && !_soon.isScheduled) _updateSoon();
+      });
 
   void _follow(CursorStateChangedEvent event) {
     final sinceMove = _sinceMove.elapsed;
@@ -131,11 +138,29 @@ class BracketFrames(
   }
 
   /// Shows the frames for where the cursors are now.
+  ///
+  /// It tells listeners of the new tree and of the decorations. What one of them does to
+  /// the editor is looked at after a pause.
   void update() {
+    if (_isUpdating) {
+      _updateSoon();
+      return;
+    }
     _soon.cancel();
+    _isUpdating = true;
+    try {
+      _show();
+    } finally {
+      _isUpdating = false;
+    }
+  }
+
+  void _show() {
     if (!_editor.hasOpenText) return;
+    final text = _editor.text;
     final frames = _editor.hasWidgetFocus ? _find() : const <Range, bool>{};
     if (frames.isEmpty && _shown.isEmpty) return;
+    if (!_editor.hasOpenText || _editor.text != text) return;
 
     final hasOwnColor =
         _editor.services.themes.colorTheme.getColor(
@@ -144,8 +169,8 @@ class BracketFrames(
         null;
     if (hasOwnColor == _hasOwnColor && _areShown(frames)) return;
     _hasOwnColor = hasOwnColor;
-    final ids = _editor.changeDecorations(
-      (accessor) => accessor.deltaDecorations(
+    _editor.changeDecorations((accessor) {
+      final ids = accessor.deltaDecorations(
         [for (final (:id, isAtCursor: _) in _shown) id],
         [
           for (final MapEntry(key: range, value: isAtCursor) in frames.entries)
@@ -157,13 +182,12 @@ class BracketFrames(
               ),
             ),
         ],
-      ),
-    );
-    _shown = [
-      if (ids != null)
+      );
+      _shown = [
         for (final (i, isAtCursor) in frames.values.indexed)
           (id: ids[i], isAtCursor: isAtCursor),
-    ];
+      ];
+    });
   }
 
   _Frames _find() {

@@ -455,6 +455,12 @@ void main() {
         }
         expect(count, greaterThan(15));
       }
+      // Nothing is outside of the text, also not beside its last bracket.
+      final closed = create('(a)').bracketPairs;
+      for (final position in const [Position(1, 50), Position(9, 1)]) {
+        expect(closed.matchBracket(position), isNull, reason: '$position');
+      }
+      expect(closed.matchBracket(const Position(1, 4)), isNotNull);
     });
 
     test('counts the equal brackets around a pair', () {

@@ -185,7 +185,11 @@ class BracketPairsTree(
     Position position,
   ) {
     final ast = _flushQueue();
-    return (_PairFinder(.fromPosition(position))..visit(ast, .zero, 0)).result;
+    final finder = _PairFinder(.fromPosition(position));
+    if (finder._position.isLessThanOrEqualTo(ast.length)) {
+      finder.visit(ast, .zero, 0);
+    }
+    return finder.result;
   }
 
   bool hasUnmatchedClosingBracketAfter(
@@ -349,7 +353,7 @@ abstract class _Collector(final Length _start, final Length _end) {
       start.isLessThanOrEqualTo(_end) && end.isGreaterThanOrEqualTo(_start);
 }
 
-/// Finds the pairs at [_position]. It goes down to there once and makes the ranges of
+/// Finds the pairs at [_position] in a node that touches it. It goes down to there once and makes the ranges of
 /// what it found at the end, not those of each pair around.
 class _PairFinder(final Length _position) {
   ({PairAstNode node, Length offset, Length bracket})? _match;

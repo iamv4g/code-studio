@@ -38,7 +38,7 @@ class BracketPairsTextModelPart(
   BracketPairsTree? _tree;
 
   @override
-  bool get hasTree => _tree != null;
+  bool get hasTree => _tree != null && _canBuildTree;
 
   @override
   void dispose() {
