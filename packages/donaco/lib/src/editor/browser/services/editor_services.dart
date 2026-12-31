@@ -67,6 +67,11 @@ class EditorServices({
   /// The settings of the application, of which some are for a language, such as its
   /// brackets.
   final IConfigurationService configuration = const _NoConfiguration(),
+
+  /// The parts that each editor gets when it is made, in this order. One that is there
+  /// twice counts once.
+  final List<EditorContribution<IDisposable>> contributions =
+      defaultContributions,
 }) extends Disposable {
   static void _say(String message) {}
 
@@ -117,6 +122,9 @@ class EditorServices({
     ...LinesCommands.keyBindings,
     ...WordPartCommands.keyBindings,
   ];
+
+  /// Those of VS Code that are ported.
+  static const defaultContributions = <EditorContribution<IDisposable>>[];
 
   /// The options of a new text, as VS Code has them before a user changes a
   /// setting. The indentation is guessed from the text, and one step of it is as

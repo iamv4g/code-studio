@@ -1,4 +1,4 @@
-# The seconds for a fault of a file, where they are far from 11. From 48 parts of the nightly run 52619084791.
+# The seconds for a fault of a file, where they are far from 11. From 48 parts of the nightly run 52619084791; those of the view of fonaco from the run 52900905054 of a pull request.
 packages/dextmate/lib/src/encoded_token_attributes.dart	4
 packages/dextmate/lib/src/grammar/token_encoder.dart	4
 packages/dextmate/lib/src/grammar/tokenize_string.dart	5
@@ -128,15 +128,17 @@ packages/fonaco/lib/src/editor/browser/view_parts/decorations/decorations.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/editor_scrollbar.dart	6
 packages/fonaco/lib/src/editor/browser/view_parts/editor_scrollbar/wheel_scroller.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/indent_guides/indent_guides.dart	2
-packages/fonaco/lib/src/editor/browser/view_parts/line_numbers/line_numbers.dart	2
+packages/fonaco/lib/src/editor/browser/view_parts/line_numbers/line_numbers.dart	6
 packages/fonaco/lib/src/editor/browser/view_parts/overview_ruler/decorations_overview_ruler.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/overview_ruler/overview_ruler.dart	2
 packages/fonaco/lib/src/editor/browser/view_parts/selections/selections.dart	1
 packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/cursor_blink.dart	1
-packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart	3
-packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	2
-packages/fonaco/lib/src/editor/browser/view_parts/view_lines/view_lines.dart	5
-packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	1
-packages/fonaco/lib/src/editor/browser/view_parts/widget_layer.dart	18
+packages/fonaco/lib/src/editor/browser/view_parts/view_cursors/view_cursors.dart	7
+packages/fonaco/lib/src/editor/browser/view_parts/view_lines/glyph_pairs.dart	2
+packages/fonaco/lib/src/editor/browser/view_parts/view_lines/glyph_sheet.dart	2
+packages/fonaco/lib/src/editor/browser/view_parts/view_lines/line_text.dart	4
+packages/fonaco/lib/src/editor/browser/view_parts/view_lines/view_lines.dart	30
+packages/fonaco/lib/src/editor/browser/view_parts/whitespace/whitespace.dart	7
+packages/fonaco/lib/src/editor/browser/view_parts/widget_layer.dart	37
 packages/fonaco/lib/src/platform/session_bus.dart	2
 packages/fonaco/lib/src/platform/system_screen_reader.dart	1

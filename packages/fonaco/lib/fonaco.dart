@@ -17,5 +17,6 @@ export 'src/editor/browser/view_parts/view_zones/zone_widgets.dart'
 export 'src/editor/browser/widget/code_editor/code_editor_view.dart';
 export 'src/platform/announce.dart';
 export 'src/platform/frames.dart';
+export 'src/platform/immediate_frames.dart' show ImmediateFrames;
 export 'src/platform/platform.dart';
 export 'src/platform/system_screen_reader.dart';

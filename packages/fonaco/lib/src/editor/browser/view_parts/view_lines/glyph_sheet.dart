@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'painted_baseline.dart';
+
 /// How one of the characters in a [GlyphAtlas] looks. The color belongs to it:
 /// the engine makes light letters thicker than dark ones, so that the letters
 /// of one color cannot be tinted into those of another one.
@@ -45,14 +47,13 @@ class const GlyphPrinter({
       size.width * size.height * 4;
 
   /// Draws each of [keys] into its slot, all of them [dx] and [dy] pixels beside their
-  /// places. [baselines] gets where the engine says that the baseline of each is.
+  /// places.
   void _drawSlots(
     Canvas canvas,
     Iterable<(int slot, GlyphKey key)> keys,
     SlotRoom room, {
     double dx = 0,
     double dy = 0,
-    List<double>? baselines,
   }) {
     final paragraphs = <(int, GlyphStyle), Paragraph>{};
     try {
@@ -61,8 +62,6 @@ class const GlyphPrinter({
           String.fromCharCode(charCode),
           style,
         );
-        final baseline = paragraph.alphabeticBaseline;
-        baselines?.add(baseline);
         final slot = slotAt(i, room);
         canvas
           ..save()
@@ -75,7 +74,7 @@ class const GlyphPrinter({
             Offset(
               (slot.left + left + quarter / 4 + dx) / ratio,
               (slot.top + room.baseline + dy) / ratio -
-                  baseline.roundToDouble(),
+                  paragraph.paintedBaseline,
             ),
           )
           ..restore();
@@ -125,17 +124,15 @@ class const GlyphPrinter({
   /// [room]. Fails if there are no graphics, such as while the application is
   /// in the background.
   Future<GlyphSheet> draw(List<GlyphKey> keys, SlotRoom room) async {
-    final baselines = <double>[];
     final size = sizeOf(keys.length, room);
     final image = await imageOf(
-      (canvas) => _drawSlots(canvas, keys.indexed, room, baselines: baselines),
+      (canvas) => _drawSlots(canvas, keys.indexed, room),
       size,
     );
     try {
       final pixels = await bytesOf(image);
       return GlyphSheet(
         keys,
-        baselines,
         image,
         room: room,
         byteCount: byteCountOf(size),
@@ -297,7 +294,7 @@ class const GlyphPrinter({
             Offset(
               // A little behind the place that belongs to this quarter
               (placeOf(i) + quarter / 4 + 0.05 + left) / ratio,
-              -paragraph.alphabeticBaseline.roundToDouble(),
+              -paragraph.paintedBaseline,
             ),
           )
           ..restore();
@@ -382,9 +379,6 @@ class const GlyphPrinter({
 /// One of the images, with what is drawn from it next.
 class GlyphSheet(
   final List<GlyphKey> keys,
-
-  /// Where the engine says that the baseline of each is.
-  final List<double> baselines,
   final Image _image, {
   required final SlotRoom room,
   required final int byteCount,
