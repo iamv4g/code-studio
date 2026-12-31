@@ -1,5 +1,3 @@
-import 'package:collection/collection.dart';
-
 import '../../base/common/event.dart';
 import '../../base/common/lifecycle.dart';
 import '../../base/common/scrollable.dart';
@@ -18,7 +16,9 @@ class ViewModelEventDispatcher() extends Disposable {
   final _onEvent = Emitter<OutgoingViewModelEvent>();
   Event<OutgoingViewModelEvent> get onEvent => _onEvent.event;
 
-  final List<ViewEventHandler> _eventHandlers = [];
+  /// Another list after each change, because handlers can remove themselves while they
+  /// hear of something.
+  List<ViewEventHandler> _eventHandlers = const [];
   List<ViewEvent> _viewEventQueue = [];
   bool _isConsumingViewEventQueue = false;
   ViewModelEventsCollector? _collector;
@@ -36,9 +36,9 @@ class ViewModelEventDispatcher() extends Disposable {
   }
 
   void _addOutgoingEvent(OutgoingViewModelEvent event) {
-    for (final (index, earlier) in _outgoingEvents.indexed) {
-      if (earlier.mergeWith(event) case final merged?) {
-        _outgoingEvents[index] = merged;
+    for (var i = 0; i < _outgoingEvents.length; i++) {
+      if (_outgoingEvents[i].mergeWith(event) case final merged?) {
+        _outgoingEvents[i] = merged;
         return;
       }
     }
@@ -50,7 +50,10 @@ class ViewModelEventDispatcher() extends Disposable {
       return; // They wait for the view events.
     }
     while (_outgoingEvents.isNotEmpty) {
-      final event = _outgoingEvents.removeAt(0);
+      // Most often there is one, and the last one is taken faster on the web.
+      final event = _outgoingEvents.length == 1
+          ? _outgoingEvents.removeLast()
+          : _outgoingEvents.removeAt(0);
       if (!event.isNoOp) {
         _onEvent.fire(event);
       }
@@ -62,11 +65,11 @@ class ViewModelEventDispatcher() extends Disposable {
       !_eventHandlers.contains(eventHandler),
       'A part of the view would hear of each event twice.',
     );
-    _eventHandlers.add(eventHandler);
+    _eventHandlers = [..._eventHandlers, eventHandler];
   }
 
   void removeViewEventHandler(ViewEventHandler eventHandler) =>
-      _eventHandlers.remove(eventHandler);
+      _eventHandlers = [..._eventHandlers]..remove(eventHandler);
 
   /// Collects the events of [change] and sends them after it, also if it
   /// throws. A change inside of another one is a part of that.
@@ -88,7 +91,9 @@ class ViewModelEventDispatcher() extends Disposable {
       final ViewModelEventsCollector(:outgoingEvents, :viewEvents) =
           _collector!;
       _collector = null;
-      outgoingEvents.forEach(_addOutgoingEvent);
+      for (var i = 0; i < outgoingEvents.length; i++) {
+        _addOutgoingEvent(outgoingEvents[i]);
+      }
       if (viewEvents.isNotEmpty) {
         _emitViewEvents(viewEvents);
       }
@@ -117,7 +122,11 @@ class ViewModelEventDispatcher() extends Disposable {
       collectViewEvents((collector) => collector.emitViewEvent(event));
 
   void _emitViewEvents(List<ViewEvent> events) {
-    _viewEventQueue.addAll(events);
+    if (_viewEventQueue.isEmpty) {
+      _viewEventQueue = events;
+    } else {
+      _viewEventQueue.addAll(events);
+    }
     if (_isConsumingViewEventQueue) {
       return;
     }
@@ -127,9 +136,9 @@ class ViewModelEventDispatcher() extends Disposable {
         // Events might come in while sending these off.
         final events = _viewEventQueue;
         _viewEventQueue = [];
-        // The handlers might remove themselves.
-        for (final eventHandler in _eventHandlers.toList()) {
-          eventHandler.handleEvents(events);
+        final eventHandlers = _eventHandlers;
+        for (var i = 0; i < eventHandlers.length; i++) {
+          eventHandlers[i].handleEvents(events);
         }
       }
     } finally {
@@ -277,7 +286,16 @@ class const CursorStateChangedEvent({
   @override
   bool get isNoOp =>
       oldModelVersionId == modelVersionId &&
-      const ListEquality<Selection>().equals(oldSelections, selections);
+      oldSelections != null &&
+      _areEqual(oldSelections!, selections);
+
+  static bool _areEqual(List<Selection> a, List<Selection> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   @override
   CursorStateChangedEvent? mergeWith(OutgoingViewModelEvent later) =>
