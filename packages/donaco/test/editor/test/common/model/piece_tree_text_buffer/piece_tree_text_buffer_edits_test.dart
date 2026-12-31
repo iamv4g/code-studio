@@ -4,6 +4,8 @@ import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree
 import 'package:donaco/src/editor/common/model/piece_tree_text_buffer/piece_tree_text_buffer_builder.dart';
 import 'package:test/test.dart';
 
+import '../../test_text_model.dart';
+
 final _anyEol = RegExp(r'\r\n|\r|\n');
 
 PieceTreeTextBuffer _buffer(String text) =>
@@ -227,6 +229,41 @@ void main() {
       ]);
       expect(result.changes, isEmpty);
       expect(result.reverseEdits, hasLength(2));
+    });
+
+    test('takes edits in any order', () {
+      const edits = [
+        SingleEditOperation(range: Range(1, 1, 1, 2), text: 'x'),
+        SingleEditOperation(range: Range(1, 3, 1, 3), text: 'y'),
+        SingleEditOperation(range: Range(2, 1, 2, 2), text: null),
+      ];
+      for (final order in const [
+        [0, 1, 2],
+        [0, 2, 1],
+        [1, 0, 2],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+      ]) {
+        final model = createTextModel('abc\ndef');
+        addTearDown(model.dispose);
+        model.applyEdits([for (final i in order) edits[i]]);
+        expect(model.getValue(), 'xbyc\nef', reason: '$order');
+      }
+
+      // Of two at the same place, the first comes first in the text.
+      SingleEditOperation insert(int line, String text) =>
+          SingleEditOperation(range: Range(line, 1, line, 1), text: text);
+      for (final edits in [
+        [insert(1, 'a'), insert(1, 'b'), insert(2, 'x')],
+        [insert(2, 'x'), insert(1, 'a'), insert(1, 'b')],
+        [insert(1, 'a'), insert(2, 'x'), insert(1, 'b')],
+      ]) {
+        final model = createTextModel('one\ntwo');
+        addTearDown(model.dispose);
+        model.applyEdits(edits);
+        expect(model.getValue(), 'abone\nxtwo');
+      }
     });
 
     test('makes one edit of 1000 edits unless one is tracked', () {

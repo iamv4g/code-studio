@@ -237,7 +237,7 @@ class PieceTreeTextBuffer implements ITextBuffer {
         _validate(rawOperations[i], i),
     ];
     if (operations.length > 1) {
-      operations.sort(_compareAscending);
+      operations = _sorted(operations);
     }
     final hasTouchingRanges = _checkRanges(operations);
     if (!rawOperations.any((operation) => operation.isTracked)) {
@@ -539,6 +539,20 @@ class PieceTreeTextBuffer implements ITextBuffer {
       previousNewEnd = end;
     }
     return result;
+  }
+
+  /// [operations] in the order of the text. Most come in that order already, or in
+  /// the opposite one, which [List.sort] does not notice.
+  static List<ValidatedEditOperation> _sorted(
+    List<ValidatedEditOperation> operations,
+  ) {
+    if (operations.isSorted(_compareAscending)) {
+      return operations;
+    }
+    final reversed = operations.reversed.toList();
+    return reversed.isSorted(_compareAscending)
+        ? reversed
+        : (operations..sort(_compareAscending));
   }
 
   /// Never gives 0, because no two edits have the same `sortIndex`.
