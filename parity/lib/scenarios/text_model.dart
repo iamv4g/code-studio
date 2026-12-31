@@ -1228,6 +1228,10 @@ class _Snapshot(final List<String> _parts) implements ITextSnapshot {
 ///
 /// [TextModelScenario] seldom has two edits at one place. Here most are, because
 /// the port collects such text and joins it when somebody reads it.
+///
+/// In one input of twenty some of the texts are long, because the port keeps a
+/// long text of basic ASCII for an undo with fewer bytes than upstream. There the
+/// size of an undo step is asked for but not compared.
 class TypingScenario extends Scenario {
   const TypingScenario();
 
@@ -1249,10 +1253,24 @@ class TypingScenario extends Scenario {
       [for (var i = rng.below(max + 1); i > 0; i--) _texts[rng.below(kinds)]]
           .join();
 
+  /// Around the 256 characters from which on the port keeps a text in another
+  /// way, or longer, and sometimes with another character near its end. Not
+  /// often, because one such character counts for all that is joined with it.
+  static String _longText(Rng rng) => [
+    ('\tif (a > 1) { ~ }\n' * 60).substring(
+      0,
+      rng.below(3) == 0 ? 300 + rng.below(700) : 250 + rng.below(12),
+    ),
+    if (rng.below(6) == 0) ...[_texts[rng.below(_texts.length)], 'z'],
+  ].join();
+
   @override
   Object? generate(Rng rng) {
+    final isLong = rng.below(20) == 0;
     // Often only the first texts, so that a flag of the text stays unset.
-    final kinds = [8, 11, 20, _texts.length][rng.below(4)];
+    final kinds = isLong && rng.below(4) > 0
+        ? 8
+        : [8, 11, 20, _texts.length][rng.below(4)];
     final text = _text(rng, 12, rng.below(3) == 0 ? _texts.length : kinds);
     return {
       // The buffer does not know of half a pair at the end of the file.
@@ -1262,13 +1280,17 @@ class TypingScenario extends Scenario {
         _ => text,
       },
       'crlf': rng.below(3) == 0,
+      'isLong': isLong,
       'operations': [
         for (var i = 1 + rng.below(40); i > 0; i--)
           [
-            rng.below(32),
+            // Often a new undo step, so that not all is joined
+            isLong && rng.below(6) == 0 ? 23 : rng.below(32),
             rng.below(1 << 20),
-            rng.below(4),
-            _text(rng, 1 + rng.below(2), kinds),
+            isLong && rng.below(4) == 0 ? rng.below(400) : rng.below(4),
+            isLong && rng.below(4) == 0
+                ? _longText(rng)
+                : _text(rng, 1 + rng.below(2), kinds),
             rng.below(4) == 0,
           ],
       ],
@@ -1377,7 +1399,8 @@ class TypingScenario extends Scenario {
         case 28:
           return elements().join('; ');
         case 29:
-          return elements().lastOrNull?.heapSize(model.uri);
+          final size = elements().lastOrNull?.heapSize(model.uri);
+          return input['isLong']! as bool ? null : size;
         case 30:
           final line = model.getPositionAt(cursor).lineNumber;
           return [

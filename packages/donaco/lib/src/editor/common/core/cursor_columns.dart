@@ -39,10 +39,27 @@ String _textBefore(String lineContent, int column) =>
 
 /// Returns a visible column from a column.
 int visibleColumnFromColumn(String lineContent, int column, int tabSize) {
+  // Most texts are only of ASCII, of which each character stands for itself.
+  // The commands that indent ask for each line that they change.
+  final end = (column - 1).clamp(0, lineContent.length);
+  var result = 0;
+  for (var offset = 0; ; offset++) {
+    if (offset == end) {
+      return result;
+    }
+    final unit = lineContent.codeUnitAt(offset);
+    if (unit == CharCode.tab) {
+      result = nextRenderTabStop(result, tabSize);
+    } else if (unit >= CharCode.space && unit < 0x7f) {
+      result++;
+    } else {
+      break;
+    }
+  }
+
   final text = _textBefore(lineContent, column);
   final iterator = strings.GraphemeIterator(text);
-
-  var result = 0;
+  result = 0;
   while (!iterator.eol) {
     final codePoint = strings.getNextCodePoint(
       text,

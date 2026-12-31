@@ -210,20 +210,11 @@ class ViewModelLinesFromProjectedModel({
 
   /// The breaks of all lines, or null if each is shown as it is.
   List<ModelLineProjectionData?>? _computeLineBreaks() {
-    // To ask for the injected text of each line takes longer than all else.
-    final injected = {
-      for (final LineInjectedText(:lineNumber)
-          in LineInjectedText.fromDecorations(
-            _model.getInjectedTextDecorations(ownerId: _editorId),
-          ))
-        lineNumber,
-    };
-    if (_wrapping.wrappingColumn == -1 && injected.isEmpty) {
+    if (_wrapping.wrappingColumn == -1 &&
+        _model.getInjectedTextDecorations(ownerId: _editorId).isEmpty) {
       return null;
     }
-    final computer = createLineBreaksComputer(
-      _ModelLines(_model, _editorId, injected),
-    );
+    final computer = createLineBreaksComputer();
     final lineCount = _model.lineCount;
     for (var line = 1; line <= lineCount; line++) {
       computer.addRequest(line, null);
@@ -1031,21 +1022,41 @@ List<Range> _joinLines(List<Range> ranges) {
 }
 
 /// The lines of a text model with the texts that one editor sees in them.
-class const _ModelLines(
-  final ITextModel _model,
-  final int _editorId, [
-
-  /// The lines that have injected text. Null if that is not known.
-  final Set<int>? _injected,
-]) implements ILineBreaksComputerContext {
+class const _ModelLines(final ITextModel _model, final int _editorId)
+    implements ILineBreaksComputerContext {
   @override
   String getLineContent(int lineNumber) => _model.getLineContent(lineNumber);
 
+  /// Asks the model once for lines that follow each other, in either direction,
+  /// as the lines of an edit do. The lines between two edits are not looked at.
   @override
-  List<LineInjectedText>? getLineInjectedText(int lineNumber) =>
-      _injected != null && !_injected.contains(lineNumber)
-      ? null
-      : _model.getLineInjectedText(lineNumber, ownerId: _editorId);
+  Map<int, List<LineInjectedText>> getInjectedTexts(List<int> lineNumbers) {
+    if (lineNumbers.isEmpty) {
+      return const {};
+    }
+    Map<int, List<LineInjectedText>>? result;
+    void ask(int from, int to) {
+      final texts = _model.getLinesInjectedText(from, to, ownerId: _editorId);
+      if (texts.isNotEmpty) {
+        // Two edits of one line ask for it twice.
+        (result ??= {}).addAll(groupBy(texts, (text) => text.lineNumber));
+      }
+    }
+
+    var from = lineNumbers.first;
+    var to = from;
+    for (final lineNumber in lineNumbers) {
+      if (lineNumber < from - 1 || lineNumber > to + 1) {
+        ask(from, to);
+        from = to = lineNumber;
+      } else {
+        from = math.min(from, lineNumber);
+        to = math.max(to, lineNumber);
+      }
+    }
+    ask(from, to);
+    return result ?? const {};
+  }
 }
 
 /// The lines of the text as they are, for one that is too large for more.

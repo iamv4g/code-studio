@@ -151,13 +151,24 @@ class _MonospaceLineBreaksComputer(
   ) => _lineNumbers.add(lineNumber);
 
   @override
-  List<ModelLineProjectionData?> finalize() => [
-    for (final lineNumber in _lineNumbers)
-      _wrap(
-        _context.getLineContent(lineNumber),
-        _context.getLineInjectedText(lineNumber) ?? const [],
-      ),
-  ];
+  List<ModelLineProjectionData?> finalize() {
+    final injected = _context.getInjectedTexts(_lineNumbers);
+    final isWrapping = _wrappingColumn != -1;
+    if (!isWrapping && injected.isEmpty) {
+      return List.filled(_lineNumbers.length, null);
+    }
+    return [
+      for (final lineNumber in _lineNumbers)
+        switch (injected[lineNumber]) {
+          // The line is shown as it is, so that its text is not needed.
+          null when !isWrapping => null,
+          final texts => _wrap(
+            _context.getLineContent(lineNumber),
+            texts ?? const [],
+          ),
+        },
+    ];
+  }
 
   ModelLineProjectionData? _wrap(
     String text,
@@ -166,9 +177,6 @@ class _MonospaceLineBreaksComputer(
     final wrapsOnLineFeeds =
         _wrapOnEscapedLineFeeds && text.contains('"') && text.contains(r'\n');
     if (injectedTexts.isEmpty) {
-      if (_wrappingColumn == -1) {
-        return null;
-      }
       if (!wrapsOnLineFeeds) {
         final result = _wrapNarrow(text);
         if (!identical(result, _kNotNarrow)) {

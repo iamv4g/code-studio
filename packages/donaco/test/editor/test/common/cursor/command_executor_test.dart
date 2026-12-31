@@ -53,6 +53,26 @@ class _SelectionsOfHistory implements IViewModel {
   }
 }
 
+/// The indexes of [edits] that `_getLoserCursorMap` of upstream finds.
+Set<int> _losersOfUpstream(List<Range> edits) {
+  final losers = <int>{};
+  final left = [...edits.indexed]
+    ..sort((a, b) => Range.compareRangesUsingEnds(b.$2, a.$2));
+  for (var i = 1; i < left.length;) {
+    final (previousIndex, previous) = left[i - 1];
+    final (index, range) = left[i];
+    if (previous.startPosition.isBefore(range.endPosition)) {
+      final loser = previousIndex > index ? previousIndex : index;
+      losers.add(loser);
+      left.removeWhere((it) => it.$1 == loser);
+      i = 1;
+    } else {
+      i++;
+    }
+  }
+  return losers;
+}
+
 /// Upstream tests the executor through the editor. These are the cases that
 /// decide which command loses; the scenario `cursorDelete` has the others.
 void main() {
@@ -196,6 +216,14 @@ void main() {
     expect(result, cursors([1, 6]));
   });
 
+  test('cursors behind the last command keep their place', () {
+    final result = executeCommands(model, cursors([1, 5, 9]), const [
+      ReplaceCommand(Range(1, 1, 1, 4), '1'),
+    ]);
+    expect(model.getValue(), '1 two three');
+    expect(result, cursors([2, 5, 9]));
+  });
+
   test('of overlapping commands the first one wins', () {
     final result = executeCommands(model, cursors([1, 3, 9]), const [
       ReplaceCommand(Range(1, 1, 1, 5), 'A'),
@@ -206,6 +234,41 @@ void main() {
     // But the third met the second before and lost.
     expect(model.getValue(), 'Atwo three');
     expect(result, cursors([2]));
+  });
+
+  test('any three edits have the losers that upstream finds', () {
+    model.setValue('one\ntwo');
+    const places = [
+      Position(1, 1),
+      Position(1, 2),
+      Position(1, 4),
+      Position(2, 1),
+      Position(2, 3),
+    ];
+    final ranges = [
+      for (final (i, start) in places.indexed)
+        for (final end in places.skip(i)) Range.fromPositions(start, end),
+    ];
+    for (final a in ranges) {
+      for (final b in ranges) {
+        for (final c in ranges) {
+          final edits = [a, b, c];
+          final losers = _losersOfUpstream(edits);
+          final result = executeCommands(model, cursors([1, 1, 1]), [
+            for (final (i, range) in edits.indexed)
+              _Command(
+                (builder) => builder.addEditOperation(range, 'x'),
+                select: (_) => Selection(1, 1, 1, i + 1),
+              ),
+          ]);
+          expect(result?.map((it) => it.positionColumn - 1), [
+            for (var i = 0; i < 3; i++)
+              if (!losers.contains(i)) i,
+          ], reason: '$edits');
+          model.undo();
+        }
+      }
+    }
   });
 
   test('redo does not bring back the cursor of a command that lost', () {

@@ -1,5 +1,6 @@
-/// The part of the names to which `benchmark.dart` limits the operations.
-const _only = String.fromEnvironment('only');
+/// The part of the names to which `benchmark.dart` limits the operations. It is
+/// encoded, because `dart compile` cuts a value at each comma.
+final String _only = Uri.decodeComponent(const String.fromEnvironment('only'));
 
 /// Whether some operation of [part] can be wanted, whose names start with it and
 /// a colon. A program asks before it prepares a large file.

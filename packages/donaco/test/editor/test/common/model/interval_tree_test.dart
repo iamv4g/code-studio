@@ -165,6 +165,17 @@ void main() {
     _expectTreeInvariants(IntervalTree());
   });
 
+  test('a tree is empty as long as it has no node, not in upstream', () {
+    final tree = IntervalTree();
+    expect(tree.isEmpty, isTrue);
+    final node = IntervalNode('a', 1, 1)
+      ..options = ModelDecorationOptions(description: 'test');
+    tree.insert(node);
+    expect(tree.isEmpty, isFalse);
+    tree.delete(node);
+    expect(tree.isEmpty, isTrue);
+  });
+
   test(
     'acceptReplace tells whether the order is another one, not in upstream',
     () {

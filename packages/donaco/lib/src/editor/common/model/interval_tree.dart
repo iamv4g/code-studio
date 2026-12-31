@@ -309,6 +309,8 @@ final IntervalNode kSentinel = IntervalNode('', 0, 0)..color = .black;
 class IntervalTree {
   IntervalNode root = kSentinel;
 
+  bool get isEmpty => root == kSentinel;
+
   bool _needsNormalizedDelta = false;
 
   /// Returns the nodes that overlap with the interval from [start] to [end] or

@@ -36,7 +36,7 @@ Future<void> main(List<String> arguments) async {
     runProgram('dart', [
       'compile',
       'exe',
-      '-Donly=$only',
+      defineOnly(only),
       '-o',
       '$target.exe',
       '$source.dart',

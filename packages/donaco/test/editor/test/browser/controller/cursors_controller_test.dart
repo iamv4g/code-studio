@@ -629,6 +629,71 @@ void main() {
       );
     });
 
+    group(
+      'without emptySelectionClipboard cut leaves a cursor in its place',
+      () {
+        for (final (name, selections, expected, after) in [
+          (
+            'in another line',
+            const [Selection(3, 2, 3, 2), Selection(1, 1, 1, 3)],
+            'e\ntwo\nthree',
+            [_at(3, 2), _at(1, 1)],
+          ),
+          (
+            'also when lines above it go away',
+            const [Selection(3, 3, 3, 3), Selection(1, 1, 2, 1)],
+            'two\nthree',
+            [_at(2, 3), _at(1, 1)],
+          ),
+          (
+            'behind a selection in its line',
+            const [Selection(1, 4, 1, 4), Selection(1, 1, 1, 3)],
+            'e\ntwo\nthree',
+            [_at(1, 2), _at(1, 1)],
+          ),
+          (
+            'with two selections that touch',
+            const [
+              Selection(3, 2, 3, 2),
+              Selection(1, 2, 1, 3),
+              Selection(1, 1, 1, 2),
+            ],
+            'e\ntwo\nthree',
+            [_at(3, 2), _at(1, 1)],
+          ),
+        ]) {
+          for (final (order, isReversed) in [
+            ('', false),
+            (', reversed', true),
+          ]) {
+            test('$name$order', () {
+              withTestCodeEditor(
+                _kText,
+                options: EditorOptions(emptySelectionClipboard: false),
+                (editor) {
+                  final before = isReversed
+                      ? selections.reversed.toList()
+                      : selections;
+                  editor
+                    ..viewModel.hasFocus = true
+                    ..selections = before
+                    ..viewModel.cut();
+                  expect(editor.value, expected);
+                  expect(editor.selections, unorderedEquals(after));
+                  editor.model.undo();
+                  expect(editor.value, _kText);
+                  expect(editor.selections, before);
+                  editor.model.redo();
+                  expect(editor.value, expected);
+                  expect(editor.selections, unorderedEquals(after));
+                },
+              );
+            });
+          }
+        }
+      },
+    );
+
     test('executeCommand leaves only the primary cursor', () {
       withTestCodeEditor(_kText, (editor) {
         editor
