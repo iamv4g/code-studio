@@ -1652,14 +1652,34 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 
 ### Comments
 
-`comments`. A row is one command with its step to undo, which is taken back, in nanoseconds.
+`comments`, median of 5 runs on an M1. A row is one command with its step to undo, which is taken back, in nanoseconds. "Again" is the same command where the comments are there already. `removeCommentLine` finds none to remove.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1 cursor: blockComment | 42538.4 | 8525.5 | 18750.6 | 0.20 | 0.44 |
-| 100000 lines, 1 cursor: blockComment | 46147.1 | 8630.0 | 18451.9 | 0.19 | 0.40 |
-| 100000 lines, 1000 cursors: blockComment | 11649916.7 | 7723250.0 | 10305333.3 | 0.66 | 0.88 |
-| 100000 lines, all selected: blockComment | 110737.4 | 11112.0 | 24425.9 | 0.10 | 0.22 |
+| 100 lines, 1 cursor: blockComment | 40122.3 | 8491.4 | 15907.9 | 0.21 | 0.40 |
+| 100 lines, 1 cursor: commentLine | 52392.2 | 8316.4 | 15755.7 | 0.16 | 0.30 |
+| 100 lines, 1 cursor: addCommentLine | 57102.3 | 8315.3 | 15689.5 | 0.15 | 0.27 |
+| 100 lines, 1 cursor: removeCommentLine | 3079.7 | 863.4 | 1216.8 | 0.28 | 0.40 |
+| 100 lines, 1 cursor: commentLine again | 61780.6 | 8427.3 | 15862.4 | 0.14 | 0.26 |
+| 100000 lines, 1 cursor: blockComment | 43304.3 | 8727.7 | 17149.2 | 0.20 | 0.40 |
+| 100000 lines, 1 cursor: commentLine | 56669.4 | 8676.2 | 16968.8 | 0.15 | 0.30 |
+| 100000 lines, 1 cursor: addCommentLine | 60560.1 | 8668.9 | 16930.8 | 0.14 | 0.28 |
+| 100000 lines, 1 cursor: removeCommentLine | 3102.7 | 861.6 | 1260.9 | 0.28 | 0.41 |
+| 100000 lines, 1 cursor: commentLine again | 64681.5 | 8748.3 | 17119.0 | 0.14 | 0.26 |
+| 100000 lines, 1000 cursors: blockComment | 11958166.7 | 7815250.0 | 10255000.0 | 0.65 | 0.86 |
+| 100000 lines, 1000 cursors: commentLine | 12803000.0 | 7917000.0 | 11904000.0 | 0.62 | 0.93 |
+| 100000 lines, 1000 cursors: addCommentLine | 12865403.0 | 7990500.0 | 11857666.7 | 0.62 | 0.92 |
+| 100000 lines, 1000 cursors: removeCommentLine | 3562356.6 | 772820.5 | 981838.7 | 0.22 | 0.28 |
+| 100000 lines, 1000 cursors: commentLine again | 12632500.0 | 7981500.0 | 11696333.3 | 0.63 | 0.93 |
+| 100000 lines, all selected: blockComment | 113580.7 | 11428.3 | 23939.9 | 0.10 | 0.21 |
+| 100000 lines, all selected: commentLine | 171120083.0 | 158269000.0 | 214624000.0 | 0.92 | 1.25 |
+| 100000 lines, all selected: addCommentLine | 171950167.0 | 160247000.0 | 214051000.0 | 0.93 | 1.24 |
+| 100000 lines, all selected: removeCommentLine | 5091069.5 | 3993000.0 | 7665250.0 | 0.78 | 1.51 |
+| 100000 lines, all selected: commentLine again | 165686166.0 | 161448000.0 | 208010000.0 | 0.97 | 1.26 |
+
+- **All of 100,000 lines on the web.** The command itself took about 26 of 228 ms there on an M1 Pro, without the edits and the step to undo. The rest is the model, which changes 100,000 places and takes them back, as with `indentLines` above. `removeCommentLine` changes nothing and only reads the lines, 7.7 ms against 5.1.
+- **In CSS,** where these commands make block comments, nothing grows faster than the text, on an M1 Pro with the port alone: 50,000 and 100,000 selected lines without comments take 3 and 6 ms to add and as long to remove, with a comment in each line 21 and 45 ms to add, which finds nothing to do, and 110 and 244 ms to remove. Toggling takes 0.01 ms, as it looks at the first and the last line only. 500 and 1000 cursors take 5 and 9 ms.
+- **A text that a grammar of `dextmate` colors,** 100,000 lines on the VM of an M1 Pro, one run: 14 µs for one cursor against 7 without the grammar, 10.1 ms against 9.1 for 1000 cursors, 220 ms against 197 for all lines.
 
 ### Providers for a text
 
