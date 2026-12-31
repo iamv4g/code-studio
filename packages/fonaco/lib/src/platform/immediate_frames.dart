@@ -14,10 +14,11 @@ import 'set_timeout_native.dart'
 /// Draws typed text on Windows at once, without waiting for the next frame of Flutter.
 ///
 /// This rests on what the engine of Flutter does and nobody promises, see
-/// `port/notes/view.md`. So it is off until the application sets [isEnabled], and it ends
-/// by itself when a picture gets lost.
+/// `port/notes/view.md`. So it ends by itself when a picture gets lost, and an application
+/// can switch it off.
 abstract final class ImmediateFrames {
-  /// Whether the application wants it. On another system than Windows nothing follows.
+  /// Whether it is wanted. `initializePlatform` switches it on. On another system than
+  /// Windows nothing follows.
   ///
   /// To be set where `runApp` is called: all frames run in that zone from then on.
   static bool get isEnabled => _isEnabled;
