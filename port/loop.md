@@ -53,11 +53,12 @@ The 1500 inputs are the first ones that CI compares. When CI finds a difference,
    ```sh
    git worktree add --detach <copy> <open>
    ln -s "$PWD/upstream" <copy>/upstream
+   ln -s "$PWD/upstream_packages" <copy>/upstream_packages
    ln -s "$PWD/parity/node_modules" <copy>/parity/node_modules
    (cd <copy> && flutter pub get --enforce-lockfile)
    ```
 
-   `<copy>` is a new path in the scratch directory. Tell the reviewers to work there and to change nothing. Afterwards remove the two links first, then the copy with `git worktree remove <copy>`.
+   `<copy>` is a new path in the scratch directory. Tell the reviewers to work there and to change nothing. Afterwards remove the three links first, then the copy with `git worktree remove <copy>`.
 3. Create the next branch with `git switch -c <next> <open>`. Read upstream, write the port and its tests, and commit there. When the group is complete, do step 1 for it too, with `<open>` as its base: `gh pr create --draft --base <open>`, and link the two, see "Stacks" below. CI then tries only the faults of the new group. Keep the pull request a draft, and never merge it into `<open>`. Its green round counts for `main` only when both are merged together; otherwise step 8 starts the round that counts.
 4. When the review reports, or CI fails, commit what is there and go back to `<open>`. Fix the findings, check as for a later push, and push. Then `git rebase <open> <next>`. Do not push `<next>` only because `<open>` moved, that would stop its round: push it with its own next fixes. If GitHub reports a conflict between the two, push at once, because it starts no CI for such a pull request.
 5. Read the survivors in the logs of the fault jobs when they have ended, also when only some of them failed. First look whether a test of another unit finds the fault: only the test files in the ledger row of the changed file are run, so name that file there too. Else add a test or better inputs, or a row in `equivalent_mutants.tsv`. Try only the file concerned on the machine: `dart run tools/mutate.dart FILE`. Push these fixes together with those of the review, because each push starts CI again and stops the run before it. So does a change of the title or the description: write them before the draft opens, and change them only together with a push or after CI has ended. Mark the pull request as ready with `gh pr ready` when no finding is open.
@@ -82,7 +83,7 @@ A pull request that lies on another open one is linked with it as a [stack](http
 
 Several sessions can port at the same time when a session named `Coordinator` divides the work, see `coordinator.md`. A session that it started, or that it gave work to, differs in these points:
 
-- Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links. Never `cd` through one of them: the session is then outside of its worktree, and its guard can refuse every command. Name paths from the root of the worktree.
+- Work in your own worktree, never in the directory of another session. Before the first gate, link `upstream`, `upstream_packages` and `parity/node_modules` to those of the main directory as shown above and run `flutter pub get --enforce-lockfile`. Do not commit the links. Never `cd` through one of them: the session is then outside of its worktree, and its guard can refuse every command. Name paths from the root of the worktree.
 - Port only the units you were given. If you need another one, ask for it.
 - Write to `Coordinator` by this name, never to the address from which its last message came: a new session takes the name over, the address ends with the old one.
 - Send every question to `Coordinator` by message, at once, also one that the owner must answer. Never wait for an answer in your own window, where nobody reads it. Say what you need, the choices and what you recommend, and go on with work that does not depend on the answer.
