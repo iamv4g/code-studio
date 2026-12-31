@@ -28,7 +28,8 @@ class SkipCommand(final Selection _selection) implements ICommand {
 }
 
 /// Runs [commands] on [model] as one edit. Each belongs to the selection at the
-/// same place of [selectionsBefore]; null is a cursor that does nothing.
+/// same place of [selectionsBefore]; null is a cursor that does nothing, and so is one
+/// behind the last command.
 ///
 /// Of two commands whose edits overlap only the one that comes first is run,
 /// and the selection of the other goes away. Returns the selections after the
@@ -106,8 +107,8 @@ List<Selection>? _execute(
         return [
           for (var i = 0; i < selectionsBefore.length; i++)
             if (!losers.contains(i))
-              switch (editsOf[i]) {
-                null => switch (commands[i]) {
+              switch (editsOf.elementAtOrNull(i)) {
+                null => switch (commands.elementAtOrNull(i)) {
                   final SkipCommand command => command.computeCursorState(
                     model,
                     _CursorStateComputerData(const [], tracked),

@@ -22,6 +22,7 @@ import { ColorScheme } from '../../upstream/src/vs/platform/theme/common/theme.j
 import { IColorTheme, IThemeService } from '../../upstream/src/vs/platform/theme/common/themeService.js';
 import { changedOptions } from './cursorConfiguration.js';
 import { computeOptions, createConfigurations, createModel } from './cursorSetup.js';
+import './cutCursors.js';
 import { describeViewLine } from './lineProjection.js';
 import { deleteLines, recompute, useWidthOfSpaces } from './linesLayout.js';
 import { useRuleOfLastLine } from './guideRules.js';

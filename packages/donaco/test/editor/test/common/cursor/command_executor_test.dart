@@ -216,6 +216,14 @@ void main() {
     expect(result, cursors([1, 6]));
   });
 
+  test('cursors behind the last command keep their place', () {
+    final result = executeCommands(model, cursors([1, 5, 9]), const [
+      ReplaceCommand(Range(1, 1, 1, 4), '1'),
+    ]);
+    expect(model.getValue(), '1 two three');
+    expect(result, cursors([2, 5, 9]));
+  });
+
   test('of overlapping commands the first one wins', () {
     final result = executeCommands(model, cursors([1, 3, 9]), const [
       ReplaceCommand(Range(1, 1, 1, 5), 'A'),

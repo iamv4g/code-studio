@@ -6,6 +6,8 @@ import { CursorUndoRedoController } from '../../upstream/src/vs/editor/contrib/c
 import { SelectionAnchorController } from '../../upstream/src/vs/editor/contrib/anchorSelect/browser/anchorSelect.js';
 import { EditorAction, EditorExtensionsRegistry } from '../../upstream/src/vs/editor/browser/editorExtensions.js';
 import { CursorContext } from '../../upstream/src/vs/editor/common/cursor/cursorContext.js';
+import { DeleteOperations } from '../../upstream/src/vs/editor/common/cursor/cursorDeleteOperations.js';
+import { TypeOperations } from '../../upstream/src/vs/editor/common/cursor/cursorTypeOperations.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { ILanguageService } from '../../upstream/src/vs/editor/common/languages/language.js';
@@ -21,6 +23,7 @@ import { DisposableStore } from '../../upstream/src/vs/base/common/lifecycle.js'
 import { createCodeEditorServices, instantiateTestCodeEditor, TestCodeEditor } from '../../upstream/src/vs/editor/test/browser/testCodeEditor.js';
 import { instantiateTextModel } from '../../upstream/src/vs/editor/test/common/testTextModel.js';
 import { describeSelection } from './cursors.js';
+import './cutCursors.js';
 import { followBeforeTelling, holdWhileFollowing } from './editsWithinEdits.js';
 import { endQuietly, ignoreIfDisposed } from './textModel.js';
 import { correct } from './viewModel.js';
@@ -35,14 +38,55 @@ interface Input {
 	steps: Step[];
 }
 
+/** For which selections upstream has made the commands of a result. */
+const madeFor = new WeakMap<object, Selection[]>();
+
+/** Keeps in `madeFor` what the function `name` gets in its argument `index`. */
+function rememberSelections(operations: any, name: string, index: number): void {
+	const make = operations[name];
+	operations[name] = function (...args: any[]) {
+		const selections = [...args[index]]; // `cut` sorts its own.
+		const result = make.apply(this, args);
+		if (result) {
+			madeFor.set(result, selections);
+		}
+		return result;
+	};
+}
+rememberSelections(TypeOperations, 'typeWithInterceptors', 4);
+rememberSelections(TypeOperations, 'typeWithoutInterceptors', 3);
+rememberSelections(TypeOperations, 'compositionType', 3);
+rememberSelections(TypeOperations, 'compositionEndWithInterceptors', 4);
+rememberSelections(TypeOperations, 'paste', 2);
+rememberSelections(DeleteOperations, 'cut', 2);
+
 /**
- * Two rules of the port for a listener that uses the editor in the middle of an edit:
+ * The rules of the port for a listener that uses the editor in the middle of an edit:
  * - After `executeEdits` the edit around it is still one of the editor itself. Upstream takes the rest of it for that of
  *   somebody else, looks for cursors that are not tracked, and reports a `TypeError`.
  * - When the cursors are not in the text any more, nothing is known of what a composition has typed.
+ * - The commands of a key belong to the cursors that they were made for. To make them can compute the brackets of the
+ *   text, and who hears of that can change the cursors. Upstream runs them with the new ones: it then has a cursor of each
+ *   kind, or reports a `TypeError` when there are fewer.
  */
 function editWithin(cursor: any): void {
-	const { executeEdits, setSelections, startComposition, endComposition, _model: model } = cursor;
+	const { executeEdits, setSelections, startComposition, endComposition, _executeEditOperation, _model: model } = cursor;
+	cursor._executeEditOperation = (result: any, reason: unknown) => {
+		const selections = result && madeFor.get(result);
+		if (selections) {
+			// Upstream asks once, just before it runs the commands.
+			const cursors = cursor._cursors;
+			cursors.getSelections = () => {
+				delete cursors.getSelections;
+				return selections;
+			};
+		}
+		try {
+			_executeEditOperation.call(cursor, result, reason);
+		} finally {
+			delete cursor._cursors.getSelections; // It does not ask when the text is gone.
+		}
+	};
 	cursor.executeEdits = (...args: unknown[]) => {
 		const wasHandling = cursor._isHandling;
 		cursor.setSelections = (...selections: unknown[]) => {
@@ -313,13 +357,16 @@ export function codeEditor(input: Input): unknown {
 		editor['_attachModel'] = model => {
 			held.push([]);
 			isAttaching = true;
-			staysFocused = isLost || !!model?.isDisposed();
+			staysFocused = isLost || !!model?.isDisposed() || !model && editor.hasTextFocus();
 			isLost = false;
 			try {
 				_attachModel.call(editor, staysFocused ? null : model);
 			} finally {
 				isAttaching = false;
 			}
+			// The rule of the port: everybody hears whether the focus is there. The event of the old text can wait behind
+			// another one, whose listener shows the new text or disposes of the old one. Upstream forgets it then.
+			setValue.call(textFocus, editor.hasTextFocus());
 		};
 		editor['_postDetachModelCleanup'] = model => {
 			_postDetachModelCleanup.call(editor, model);
