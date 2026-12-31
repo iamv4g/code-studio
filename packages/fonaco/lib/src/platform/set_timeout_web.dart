@@ -9,6 +9,9 @@ import 'package:donaco/donaco.dart' show IDisposable;
 const IDisposable Function(void Function() callback) kPlatformSetTimeout0 =
     _postCall;
 
+/// Only for Windows.
+const bool Function()? kPlatformHasMoreKeys = null;
+
 @JS('MessageChannel')
 extension type _MessageChannel._(JSObject _) implements JSObject {
   external new();

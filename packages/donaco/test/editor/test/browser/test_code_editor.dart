@@ -100,6 +100,9 @@ class TestCodeEditor(
   final Map<String, Object?> settings = {};
 
   @override
+  final languageFeatures = LanguageFeatures();
+
+  @override
   Object? getSetting(String name) => settings[name];
 
   @override
@@ -282,6 +285,9 @@ class TestViewModel({
   /// What commands wanted to show.
   final List<Object> revealed = [];
 
+  /// The ranges of the view that commands wanted to show, also by one of the others.
+  final List<Object> revealedRanges = [];
+
   @override
   void revealPosition(Position position, {bool smooth = true}) {
     revealed.add((position, smooth: smooth));
@@ -304,6 +310,29 @@ class TestViewModel({
       source,
       horizontally: horizontally,
       minimally: minimally,
+    );
+  }
+
+  @override
+  void revealRange(
+    String source,
+    Range viewRange, {
+    VerticalRevealType verticalType = .simple,
+    bool horizontally = true,
+    ScrollType scrollType = .smooth,
+  }) {
+    revealedRanges.add((
+      viewRange,
+      source,
+      verticalType: verticalType,
+      horizontally: horizontally,
+    ));
+    super.revealRange(
+      source,
+      viewRange,
+      verticalType: verticalType,
+      horizontally: horizontally,
+      scrollType: scrollType,
     );
   }
 

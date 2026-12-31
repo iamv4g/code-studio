@@ -380,6 +380,7 @@ void main() {
       .columnSelection,
       .comments,
       .copyWithSyntaxHighlighting,
+      .smartSelect,
       .tabFocusMode,
       // Only the mouse reads these.
       .doubleClickSelectsBlock,

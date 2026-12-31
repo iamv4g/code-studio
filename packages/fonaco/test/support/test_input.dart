@@ -68,6 +68,9 @@ class TestCommandEditor(
   }
 
   @override
+  LanguageFeatures get languageFeatures => throw UnimplementedError();
+
+  @override
   Object? getSetting(String name) => null;
 
   @override

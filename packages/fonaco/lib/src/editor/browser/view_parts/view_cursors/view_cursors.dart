@@ -437,7 +437,8 @@ class ViewCursors(
     }
     final expands = _options.get(.cursorBlinking) == .expand;
     for (final cursor in _cursors) {
-      final box = _boxOnScreen(_boxNow(cursor), look);
+      final exact = _boxNow(cursor);
+      final box = _boxOnScreen(exact, look);
       if (!_isSeen(box, look)) {
         continue;
       }
@@ -458,12 +459,19 @@ class ViewCursors(
       } else {
         canvas.save();
       }
-      _paintCursor(canvas, cursor, box, look);
+      _paintCursor(canvas, cursor, box, exact.shift(look.origin), look);
       canvas.restore();
     }
   }
 
-  void _paintCursor(Canvas canvas, _Cursor cursor, Rect box, _Look look) {
+  /// [exact] is the box as it is before it goes to whole pixels, for the text.
+  void _paintCursor(
+    Canvas canvas,
+    _Cursor cursor,
+    Rect box,
+    Rect exact,
+    _Look look,
+  ) {
     final (:foreground, :background) = cursor.index == 0
         ? look.firstColors
         : look.otherColors;
@@ -484,11 +492,11 @@ class ViewCursors(
             ..clipRect(box);
           _typesetter?.paintAlone(
             canvas,
-            Offset(box.left + left - cursor.box.left, box.top),
+            Offset(box.left + left - cursor.box.left, exact.top),
             character,
             classNames: classNames,
             color: background,
-            lineHeight: box.height,
+            lineHeight: exact.height,
           );
           canvas.restore();
         }

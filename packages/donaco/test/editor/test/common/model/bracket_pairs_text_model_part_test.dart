@@ -522,6 +522,66 @@ void main() {
     });
   });
 
+  test('The pairs around a place, with a tree and without one', () {
+    const text = '{(begin () a) (}\n}{ end )';
+    final model = create(text);
+    final long = store.add(
+      BracketPairsTextModelPart(model, languages, maxLengthForTree: 0),
+    );
+    const outer = (Range(1, 1, 1, 2), Range(1, 16, 1, 17));
+    const inner = (Range(1, 2, 1, 3), Range(1, 13, 1, 14));
+    const empty = (Range(1, 9, 1, 10), Range(1, 10, 1, 11));
+    for (final (column, pairs) in const [
+      (1, <(Range, Range)>[]),
+      (2, [outer]),
+      (3, [inner, outer]),
+      (5, [inner, outer]),
+      (10, [empty, inner, outer]),
+      (13, [inner, outer]),
+      (14, [outer]),
+      (16, [outer]),
+    ]) {
+      for (final part in [model.bracketPairs, long]) {
+        expect(
+          part.getPairsAround(Position(1, column)),
+          pairs,
+          reason: '$column, ${part == long ? 'without' : 'with'} a tree',
+        );
+      }
+    }
+  });
+
+  test('The pairs around a place without a tree', () {
+    BracketPairsTextModelPart part(String text) => store.add(
+      BracketPairsTextModelPart(create(text), languages, maxLengthForTree: 0),
+    );
+    // A bracket that closes nothing is only text.
+    expect(part('((a } b) } )').getPairsAround(const Position(1, 3)), const [
+      (Range(1, 2, 1, 3), Range(1, 8, 1, 9)),
+      (Range(1, 1, 1, 2), Range(1, 12, 1, 13)),
+    ]);
+    // One bracket more would be looked at than the time is asked for.
+    final far = part('(${'{}' * 50})');
+    expect(far.getPairsAround(const Position(1, 2)), hasLength(1));
+    expect(far.getPairsAround(const Position(1, 2), Duration.zero), isEmpty);
+  });
+
+  test('Pairs that cross are not both around a place', () {
+    final model = create('{a (b} c)');
+    final long = store.add(
+      BracketPairsTextModelPart(model, languages, maxLengthForTree: 0),
+    );
+    const curly = (Range(1, 1, 1, 2), Range(1, 6, 1, 7));
+    for (final part in [model.bracketPairs, long]) {
+      expect(part.getPairsAround(const Position(1, 5)), [curly]);
+    }
+    expect(model.bracketPairs.getPairsAround(const Position(1, 8)), isEmpty);
+    // The search line by line counts each kind of bracket alone, as upstream.
+    expect(long.getPairsAround(const Position(1, 8)), const [
+      (Range(1, 4, 1, 5), Range(1, 9, 1, 10)),
+    ]);
+  });
+
   group('A text that is too long for a tree', () {
     BracketPairsTextModelPart createLimited(TextModel model, [int max = 0]) =>
         store.add(

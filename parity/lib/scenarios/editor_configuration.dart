@@ -295,6 +295,10 @@ Map<String, Object?> _settings(Rng rng, int share) {
     }),
     'comments': () =>
         parts({'insertSpace': boolean, 'ignoreEmptyLines': boolean}),
+    'smartSelect': () => parts({
+      'selectLeadingAndTrailingWhitespace': boolean,
+      'selectSubwords': boolean,
+    }),
     'quickSuggestions': () => rng.below(3) == 0
         ? _oneOf(rng, [true, false, 'on', 'inline'])
         : parts({

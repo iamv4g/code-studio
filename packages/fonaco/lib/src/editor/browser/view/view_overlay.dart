@@ -137,33 +137,34 @@ abstract class ViewOverlay(super.context) extends ViewPart {
     if (viewport == null) {
       return;
     }
+    final ViewportData(:startLineNumber, :endLineNumber) = viewport;
+    final (left, width) = room;
+    for (var i = startLineNumber; i <= endLineNumber; i++) {
+      final (:top, :height) = exactPlaceOf(i);
+      paintLine(canvas, i, snap(Rect.fromLTWH(left, top, width, height)));
+    }
+  }
+
+  /// Where a line in view begins and how high it is, not in whole pixels of the
+  /// screen as the box that [paintLine] gets. A text needs this, or it can stand a
+  /// pixel beside that of its line.
+  @protected
+  ({double top, double height}) exactPlaceOf(int lineNumber) {
     final layout = context.viewLayout;
     final PartialViewLinesViewportData(
       :startLineNumber,
       :relativeVerticalOffset,
       :bigNumbersDelta,
-    ) = viewport.lines;
-    final top = bigNumbersDelta - layout.currentScrollTop;
-    final (left, width) = room;
-    for (final (i, offset) in relativeVerticalOffset.indexed) {
-      final lineNumber = startLineNumber + i;
-      paintLine(
-        canvas,
-        lineNumber,
-        snap(
-          Rect.fromLTWH(
-            left,
-            (top + offset).toDouble(),
-            width,
-            layout.getLineHeightForLineNumber(lineNumber).toDouble(),
-          ),
-        ),
-      );
-    }
+    ) = _viewport!.lines;
+    final offset = relativeVerticalOffset[lineNumber - startLineNumber];
+    return (
+      top: (bigNumbersDelta - layout.currentScrollTop + offset).toDouble(),
+      height: layout.getLineHeightForLineNumber(lineNumber).toDouble(),
+    );
   }
 
   /// Paints what it has for the line at [lineNumber], which takes the room of
-  /// [box].
+  /// [box], in whole pixels of the screen.
   @protected
   void paintLine(Canvas canvas, int lineNumber, Rect box);
 }

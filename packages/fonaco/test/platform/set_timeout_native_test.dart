@@ -17,6 +17,26 @@ void main() {
     );
   });
 
+  test('the messages of keys are those of Windows', () {
+    // From "Keyboard Input Notifications" and "PeekMessageW" in Microsoft's documentation.
+    // No test can put a key of the user into its queue, which would notice a wrong one.
+    expect(kKeyDown, 0x0100, reason: 'WM_KEYDOWN');
+    expect(kSystemKeyUp, 0x0105, reason: 'WM_SYSKEYUP');
+    expect(kLookAtInput, 0x1c070000, reason: 'QS_INPUT << 16');
+  });
+
+  test('only a key counts as one more key', () {
+    expect(kPlatformHasMoreKeys, Platform.isWindows ? isNotNull : isNull);
+    bool more(int waits, {required bool isThere}) =>
+        hasMoreKeys(whatWaits: () => waits, looksForKey: () => isThere);
+    expect(more(0, isThere: true), isFalse);
+    expect(more(_kKey, isThere: true), isTrue);
+    expect(more(kInput, isThere: true), isTrue);
+    expect(more(kInput & ~_kKey | kWindowTimer, isThere: true), isFalse);
+    // The bit can still stand for the key that is handled.
+    expect(more(_kKey, isThere: false), isFalse);
+  });
+
   group('Calls after the input', () {
     const ms = Duration(milliseconds: 1);
 
@@ -185,6 +205,19 @@ void main() {
           'KillTimer',
         );
     expect(whatWaitsInQueue(), 0);
+    expect(kPlatformHasMoreKeys!(), isFalse);
+    expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
+    // Only the input counts, so not a key that a program has posted to itself.
+    final threadId = DynamicLibrary.open(
+      'kernel32.dll',
+    ).lookupFunction<Uint32 Function(), int Function()>('GetCurrentThreadId')();
+    final post = user32
+        .lookupFunction<
+          Int32 Function(Uint32, Uint32, IntPtr, IntPtr),
+          int Function(int, int, int, int)
+        >('PostThreadMessageW');
+    expect(post(threadId, kKeyDown, 0x41, 0), isNot(0));
+    expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
     // Nobody can send a key to a test. A timer of Windows waits in the same way.
     final id = setTimer(0, 0, 10, 0);
     try {

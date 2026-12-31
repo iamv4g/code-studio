@@ -270,6 +270,9 @@ class LinesEditor(
   }
 
   @override
+  final languageFeatures = LanguageFeatures();
+
+  @override
   Object? getSetting(String name) =>
       name == 'files.trimTrailingWhitespaceInRegexAndStrings'
       ? _trimsStrings
