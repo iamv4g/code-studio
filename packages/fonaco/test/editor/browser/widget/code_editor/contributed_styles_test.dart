@@ -31,6 +31,13 @@ void main() {
     expect(styleOf('other', .dark), isNull);
   });
 
+  test('the anchor of a selection is a line', () {
+    // background-color and width in anchorSelect.css
+    final style = styleOf('selection-anchor', .dark)!;
+    expect(style.background?.toARGB32(), 0xff007acc);
+    expect(style.width, 2);
+  });
+
   test('has a frame in high contrast', () {
     for (final (className, width, lineStyle, isOutside) in const [
       ('findMatch', 1.0, DecorationLineStyle.dotted, false),

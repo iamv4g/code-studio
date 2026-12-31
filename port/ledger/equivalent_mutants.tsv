@@ -956,3 +956,4 @@ packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_findRoom
 packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_onMeasured: covered > 0 => covered >= 0 #1	With 0 it scrolls to where the text is.
 packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	build: false => true #1	Nothing asks this node for the focus, and Tab goes its own way.
 packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	build: true => false #3	It cannot take the focus, so that a walk leaves it out anyway.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_icons.dart	paint: 3 => 4 #1	The upright line of the arrow up begins one unit lower, with a round end that the point of the arrow covers. Drawn at the usual size, 2 pixels at its edge differ, by 31 of 255 at most.
