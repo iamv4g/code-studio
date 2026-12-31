@@ -68,11 +68,22 @@ class TestCommandEditor(
   }
 
   @override
+  LanguageFeatures get languageFeatures => throw UnimplementedError();
+
+  @override
   Object? getSetting(String name) => null;
 
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       clipboard_utils.useClipboard(action, _clipboard, viewModel, _commands);
+
+  @override
+  IQuickInputService? get quickInput => null;
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
 }
 
 /// The system beside the application, with a text of its own. It answers as the

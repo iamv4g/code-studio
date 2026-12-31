@@ -6,6 +6,7 @@ import '../../../platform/configuration/common/configuration.dart';
 import '../../../platform/dialogs/common/dialogs.dart';
 import '../../../platform/notification/common/notification.dart';
 import '../../../platform/notification/common/notification_message.dart';
+import '../../../platform/quickinput/common/quick_input.dart';
 import '../../../platform/theme/common/theme_service.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../../../platform/undo_redo/common/undo_redo_service.dart';
@@ -15,11 +16,20 @@ import '../../common/languages/language_configuration_registry.dart';
 import '../../common/languages/modes_registry.dart';
 import '../../common/model.dart';
 import '../../common/model/text_model.dart';
+import '../../common/services/language_features.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/bracket_matching/browser/bracket_matching.dart';
+import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
+import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
+import '../../contrib/indentation/browser/indentation.dart';
+import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
+import '../../contrib/line_selection/browser/line_selection.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
+import '../../contrib/smart_select/browser/smart_select.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
+import '../../contrib/word_part_operations/browser/word_part_operations.dart';
 import '../config/font_measurements.dart';
 import '../controller/edit_context/clipboard_utils.dart';
 import '../core_commands.dart';
@@ -47,6 +57,9 @@ class EditorServices({
   final IDialogService dialogs = const _NoDialogs(),
   final INotificationService notifications = const _NoNotifications(),
 
+  /// Without it a command that needs the user to pick something does nothing.
+  final IQuickInputService? quickInput,
+
   /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,
 
@@ -63,8 +76,19 @@ class EditorServices({
   /// The settings of the application, of which some are for a language, such as its
   /// brackets.
   final IConfigurationService configuration = const _NoConfiguration(),
+
+  /// Who tells of the text of each language what the editor does not know itself.
+  LanguageFeatures? languageFeatures,
+
+  /// The parts that each editor gets when it is made, in this order. One that is there
+  /// twice counts once.
+  final List<EditorContribution<IDisposable>> contributions =
+      defaultContributions,
 }) extends Disposable {
   static void _say(String message) {}
+
+  final LanguageFeatures languageFeatures =
+      languageFeatures ?? LanguageFeatures();
 
   final LanguageService _languages = LanguageService();
   ILanguageService get languages => _languages;
@@ -93,8 +117,15 @@ class EditorServices({
     ...CoreEditingCommands.all,
     ...WordCommands.all,
     ...ClipboardCommands.all,
+    ...BracketCommands.all,
+    ...CaretCommands.all,
     ...CommentCommands.all,
+    ...FinalNewLineCommands.all,
+    ...IndentationCommands.all,
+    ...LineSelectionCommands.all,
     ...LinesCommands.all,
+    ...SmartSelectCommands.all,
+    ...WordPartCommands.all,
   ]);
 
   /// Those of VS Code.
@@ -103,8 +134,18 @@ class EditorServices({
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
     ...ClipboardCommands.keyBindings,
+    ...BracketCommands.keyBindings,
+    ...CaretCommands.keyBindings,
     ...CommentCommands.keyBindings,
+    ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
+    ...SmartSelectCommands.keyBindings,
+    ...WordPartCommands.keyBindings,
+  ];
+
+  /// Those of VS Code that are ported.
+  static const defaultContributions = <EditorContribution<IDisposable>>[
+    AutoIndentOnPaste.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

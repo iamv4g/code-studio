@@ -36,6 +36,7 @@ import { event } from './event.js';
 import { glob } from './glob.js';
 import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
+import { indentationCommands } from './indentationCommands.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
@@ -48,6 +49,9 @@ import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
+import { smartSelect } from './smartSelect.js';
+import { bracketCommands } from './bracketCommands.js';
+import { caretCommands } from './caretCommands.js';
 import { comments } from './comments.js';
 import { linesOperations } from './linesOperations.js';
 import { lineRangeMapping } from './lineRangeMapping.js';
@@ -149,6 +153,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cursorTyping,
 	cursorWords,
 	indentation,
+	indentationCommands,
 	cursors,
 	debounce,
 	diffAlgorithms,
@@ -176,6 +181,9 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	lineProjection,
 	linesLayout,
 	linesOperations,
+	bracketCommands,
+	caretCommands,
+	smartSelect,
 	comments,
 	lineRange,
 	lineRangeMapping,

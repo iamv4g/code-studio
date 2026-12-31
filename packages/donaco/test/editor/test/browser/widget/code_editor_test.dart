@@ -47,6 +47,57 @@ class _View() extends ViewEventHandler {
   }
 }
 
+/// Keeps something for an editor.
+class _Notes(final CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Notes.new);
+
+  final int created = editor.text.lineCount;
+  final List<String> calls = [];
+  void Function() onDispose = () {};
+
+  @override
+  void dispose() {
+    calls.add('${editor.text.lineCount} lines');
+    // The widgets go after it, and others have heard of the end.
+    expect(editor.services.editors, isNot(contains(editor)));
+    onDispose();
+  }
+}
+
+/// Needs the notes, which stand before it in the list.
+class _Later(CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Later.new);
+
+  final _Notes notes = editor.getContribution(_Notes.contribution)!;
+
+  @override
+  void dispose() => notes.calls.add('later');
+}
+
+/// Fails when it is made or at the end.
+class _Fails(CodeEditor editor) implements IDisposable {
+  static const whenMade = EditorContribution<_Fails>(_make);
+  static const atTheEnd = EditorContribution(_Fails.new);
+
+  static _Fails _make(CodeEditor editor) => throw 'made';
+
+  @override
+  void dispose() => throw 'end';
+}
+
+/// Disposes of the editor at once.
+class _Ends(CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Ends.new);
+  static int disposed = 0;
+
+  this {
+    editor.dispose();
+  }
+
+  @override
+  void dispose() => disposed++;
+}
+
 /// Runs [_act] when the editor asks how many texts were copied.
 class _Copied(final void Function() _act) extends ListBase<String> {
   @override
@@ -724,6 +775,113 @@ void main() {
       expect(other.contentWidgets.contains(widget), isTrue);
     });
 
+    group('contributions', () {
+      EditorServices createServices(
+        List<EditorContribution<IDisposable>> contributions,
+      ) {
+        final services = EditorServices(
+          fontMeasurements: font,
+          themes: themes,
+          scheduleAtNextAnimationFrame: (_) => Disposable.none,
+          clipboard: TestClipboard(),
+          contributions: contributions,
+        );
+        addTearDown(services.dispose);
+        return services;
+      }
+
+      test('each editor has its own, and a command finds it', () {
+        final services = createServices(const [_Notes.contribution]);
+        final heard = <int>[];
+        services.onDidAddEditor.listen((editor) {
+          // It is there before others hear of the editor.
+          heard.add(editor.getContribution(_Notes.contribution)!.created);
+        });
+        final text = createText('one\ntwo');
+        final one = CodeEditor(services, text: text);
+        final other = CodeEditor(services);
+        addTearDown(other.dispose);
+        final notes = one.getContribution(_Notes.contribution)!;
+        expect(notes.editor, one);
+        expect(notes.created, 2, reason: 'the lines of the first text');
+        expect(heard, [2, 1]);
+        expect(one.getContribution(_Notes.contribution), same(notes));
+        expect(other.getContribution(_Notes.contribution), isNot(same(notes)));
+        expect(one.getContribution(_Later.contribution), isNull);
+
+        one.dispose();
+        expect(one.getContribution(_Notes.contribution), isNull);
+        expect(other.getContribution(_Notes.contribution)!.calls, isEmpty);
+      });
+
+      test('are made and disposed of in their order, with the text there', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Later.contribution,
+        ]);
+        final editor = CodeEditor(services, text: createText('one\ntwo'));
+        final notes = editor.getContribution(_Notes.contribution)!;
+        expect(editor.getContribution(_Later.contribution)!.notes, notes);
+        var isGone = false;
+        editor.onDidDispose.listen((_) => isGone = true);
+        notes.onDispose = () => expect(isGone, isFalse);
+        editor
+          ..dispose()
+          ..dispose();
+        expect(notes.calls, ['2 lines', 'later']);
+      });
+
+      test('the one that fails does not harm the editor and the others', () {
+        final reported = expectReportedErrors();
+        final services = createServices(const [
+          _Fails.whenMade,
+          _Fails.atTheEnd,
+          _Notes.contribution,
+        ]);
+        final text = createText('one\ntwo');
+        final editor = CodeEditor(services, text: text);
+        expect(reported, ['made']);
+        expect(services.editors, [editor]);
+        expect(editor.getContribution(_Fails.whenMade), isNull);
+        final notes = editor.getContribution(_Notes.contribution)!;
+        var isGone = false;
+        editor.onDidDispose.listen((_) => isGone = true);
+        editor.dispose();
+        expect(reported, ['made', 'end']);
+        expect(notes.calls, ['2 lines']);
+        expect(isGone, isTrue);
+      });
+
+      test('one that is there twice is made once', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Later.contribution,
+          _Notes.contribution,
+        ]);
+        final editor = CodeEditor(services, text: createText('one'));
+        final notes = editor.getContribution(_Notes.contribution)!;
+        expect(editor.getContribution(_Later.contribution)!.notes, notes);
+        editor.dispose();
+        expect(notes.calls, ['1 lines', 'later']);
+      });
+
+      test('one can dispose of the editor when it is made', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Ends.contribution,
+          _Fails.whenMade,
+        ]);
+        final added = <CodeEditor>[];
+        services.onDidAddEditor.listen(added.add);
+        _Ends.disposed = 0;
+        final editor = CodeEditor(services, text: createText('one'));
+        expect(editor.isDisposed, isTrue);
+        expect(_Ends.disposed, 1);
+        expect(added, isEmpty);
+        expect(services.editors, isEmpty);
+      });
+    });
+
     test('who changes the zones can let go of the text', () {
       final editor = create('one\ntwo');
       final zone = ViewZone(afterLineNumber: 1);
@@ -843,6 +1001,53 @@ void main() {
       expect(editor.isComposing, isFalse);
       editor.endComposition();
       expect(log, hasLength(2));
+    });
+
+    test(
+      'a line that goes above that of the cursor is where it is said to be',
+      () {
+        final editor = create('one\n  two');
+        final ranges = <Range>[];
+        editor.onDidPaste.listen((event) => ranges.add(event.range));
+        void paste(
+          Selection selection,
+          String text, {
+          bool pasteOnNewLine = true,
+        }) {
+          editor
+            ..selection = selection
+            ..paste(text, pasteOnNewLine: pasteOnNewLine);
+          final Selection(:startPosition) = editor.selection;
+          expect(ranges, hasLength(1));
+          expect(ranges.single.endLineNumber, startPosition.lineNumber);
+        }
+
+        paste(const Selection(2, 4, 2, 4), 'x\n');
+        expect(editor.text.getValue(), 'one\nx\n  two');
+        expect(editor.selection, const Selection(3, 4, 3, 4));
+        expect(ranges.single, const Range(2, 1, 3, 1));
+        ranges.clear();
+        // Not in place of a selection, nor without the wish, nor for several lines
+        paste(const Selection(3, 3, 3, 5), 'y\n');
+        expect(ranges.single, const Range(3, 3, 4, 1));
+        ranges.clear();
+        paste(const Selection(1, 2, 1, 2), 'z\n', pasteOnNewLine: false);
+        expect(ranges.single, const Range(1, 2, 2, 1));
+        ranges.clear();
+        paste(const Selection(1, 2, 1, 2), 'z\nz');
+        expect(ranges.single, const Range(1, 2, 2, 2));
+      },
+    );
+
+    test('a read-only text has no line that was pasted', () {
+      final editor = create('abc')
+        ..updateOptions(EditorOptions(readOnly: true));
+      final ranges = <Range>[];
+      editor
+        ..onDidPaste.listen((event) => ranges.add(event.range))
+        ..position = const Position(1, 2)
+        ..paste('x\n', pasteOnNewLine: true);
+      expect(ranges, [const Range(1, 2, 1, 2)]);
     });
 
     test('no text is said to be pasted into another one', () {

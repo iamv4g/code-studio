@@ -54,6 +54,8 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     EditorAutoIndentStrategy.brackets,
     'brackets',
   ),
+  .autoIndentOnPaste: (false, true, true),
+  .autoIndentOnPasteWithinString: (true, false, false),
   .autoSurround: (
     EditorAutoSurroundStrategy.languageDefined,
     EditorAutoSurroundStrategy.quotes,
@@ -232,6 +234,14 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     EditorCommentsOptions(insertSpace: false, ignoreEmptyLines: false),
     {'insertSpace': false, 'ignoreEmptyLines': false},
   ),
+  .smartSelect: (
+    EditorSmartSelectOptions(),
+    EditorSmartSelectOptions(
+      selectLeadingAndTrailingWhitespace: false,
+      selectSubwords: false,
+    ),
+    {'selectLeadingAndTrailingWhitespace': false, 'selectSubwords': false},
+  ),
   .quickSuggestions: (
     EditorQuickSuggestionsOptions(),
     EditorQuickSuggestionsOptions(other: .off, comments: .on, strings: .inline),
@@ -391,6 +401,8 @@ final _allSet = EditorOptions(
   autoClosingOvertype: .never,
   autoClosingQuotes: .always,
   autoIndent: .brackets,
+  autoIndentOnPaste: true,
+  autoIndentOnPasteWithinString: false,
   autoSurround: .quotes,
   columnSelection: true,
   folding: false,
@@ -472,6 +484,10 @@ final _allSet = EditorOptions(
   comments: const EditorCommentsOptions(
     insertSpace: false,
     ignoreEmptyLines: false,
+  ),
+  smartSelect: const EditorSmartSelectOptions(
+    selectLeadingAndTrailingWhitespace: false,
+    selectSubwords: false,
   ),
   quickSuggestions: const EditorQuickSuggestionsOptions(
     other: .off,
@@ -1454,6 +1470,18 @@ void main() {
         (it) => it.ignoreEmptyLines,
       ),
     ], (value) => EditorOptions(comments: value));
+    check<EditorSmartSelectOptions>(.smartSelect, [
+      (
+        const EditorSmartSelectOptions(
+          selectLeadingAndTrailingWhitespace: false,
+        ),
+        (it) => it.selectLeadingAndTrailingWhitespace,
+      ),
+      (
+        const EditorSmartSelectOptions(selectSubwords: false),
+        (it) => it.selectSubwords,
+      ),
+    ], (value) => EditorOptions(smartSelect: value));
     check<EditorQuickSuggestionsOptions>(.quickSuggestions, [
       (const EditorQuickSuggestionsOptions(other: .off), (it) => it.other),
       (

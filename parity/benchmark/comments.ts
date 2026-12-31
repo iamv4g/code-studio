@@ -9,6 +9,9 @@ import { check, measure } from './measure.js';
 
 const ids = [
 	'editor.action.blockComment',
+	'editor.action.commentLine',
+	'editor.action.addCommentLine',
+	'editor.action.removeCommentLine',
 ];
 
 TokenizationRegistry.register(twoLanguageNames[0], twoLanguagesTokenizer);
@@ -37,6 +40,15 @@ for (const lines of [100, 100000]) {
 				model.undo();
 			});
 		}
+		// With comments there
+		viewModel.setSelections('api', start, CursorChangeReason.NotSet);
+		execute('editor.action.commentLine');
+		measure(`${lines} lines, ${name}: commentLine again`, 1, () => {
+			viewModel.setSelections('api', start, CursorChangeReason.NotSet);
+			execute('editor.action.commentLine');
+			model.undo();
+		});
+		model.undo();
 	};
 
 	rows('1 cursor', 1);

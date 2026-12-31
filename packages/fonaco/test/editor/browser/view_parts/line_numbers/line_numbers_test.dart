@@ -9,6 +9,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/line_numbers/line_numbers.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
 
 import '../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
 import '../../../../support/test_editor.dart';
@@ -87,7 +88,7 @@ void main() {
           (offset.dx * 1000).round() / 1000,
           // On the baseline of the text beside it
           offset.dy +
-              paragraph.alphabeticBaseline -
+              paragraph.paintedBaseline -
               editor.lines.typesetter.baselineIn(24),
         ),
     ];
