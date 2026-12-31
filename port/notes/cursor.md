@@ -46,7 +46,6 @@
 - **Each text of `SurroundSelectionCommand` can be empty.** Upstream allows that only for the one behind; without a text before, it changes the text and then throws while it looks for the selection. Nobody calls it so.
 - **`trimTrailingWhitespace` returns ranges**, upstream edits without a text.
 - **The scenario `indentation`** compares all of this with languages that contain each other, with several cursors, and with lines whose tokens are not made yet: each function is sometimes the first that is called.
-- **Left out here:** the commands of `contrib/indentation`, with their tests.
 
 ## Typing (`cursorTypeOperations.ts`, `cursorTypeEditOperations.ts`)
 
@@ -143,3 +142,24 @@
   - **Two tokens that share a character:** VS Code takes `abc/*/d` for a comment and makes `ab*` of it. Here it is none, and a new one is added. HTML has the same with `<!-->`.
 - **Kept as upstream:** near one of the two tokens of a comment that begins and ends with the same one, such as `"""` in Python, it counts for both, so that `""" hell|o """` gets a comment inside. The command toggles by the lines where the selection begins and ends; a cursor in a line between them begins a new comment.
 - **The scenario `comments` runs upstream's own actions** with several cursors in a text of two languages, of which each has the comments of JavaScript, CSS, HTML, Python, Batch or none. For the first two of these cases upstream gets the right edit there, and nothing is left out.
+
+## Indentation of a text (`contrib/indentation`)
+
+- **The commands that convert the indentation have one `ConvertIndentationCommand`** for both ways. `reindentLines` and `reindentSelectedLines` of `common/indentation.dart` are `getReindentEditOperations` of upstream, which takes two lines.
+- **Detect Indentation from Content** asks for the settings `editor.tabSize` and `editor.insertSpaces` with `ICommandEditor.getSetting`, for the language and the address of the text. An application without settings has the values of VS Code, 4 and spaces.
+- **To reindent keeps lines without text as they are.** VS Code 1.151.1 fills each of them with the indentation of the lines around it: `a`, an empty line and `b` between `{` and `}` get four spaces each. White space that nobody sees is no use to a user, and shows up as a change in the history of a file. Agreed with the owner on 2026-12-31.
+- **To reindent keeps the form of a comment of several lines.** VS Code takes its lines for code: ` * x` below `/**` loses the space before the star, also in a comment that was right. Here all lines of a comment move by as many columns as the line where it begins. Agreed with the owner on 2026-12-31. What follows from that:
+  - Whether the lines begin with `*` does not matter. A text or an example in the comment keeps its own indentation.
+  - A comment that begins behind code moves with the line of that code.
+  - A comment that begins above the selected lines stays as it is, because its first line does not move.
+  - What moves is counted in columns, with a tab up to its next stop, and written as the options of the text want it. Without a move the white space stays as it was, tabs too. A line goes to column 1 at the most.
+  - Several comments of one line, one below the other, are lines as all others.
+  - The tokens tell where a comment is, as for strings. In a language without a tokenizer its lines are as in VS Code.
+- **What VS Code gets wrong and the port does not.** It was tried in VS Code 1.151.1, each with a similar case beside it that is right there:
+  - **To convert with several cursors** moves only the first one with the text. With two cursors behind the `a` of `abc`, each behind a tab, the second one is in the middle of the new spaces. Here all go with the text.
+  - **To convert a text that is right already** makes an edit that changes nothing, a new version of the text and a step to undo. Here nothing happens, and neither when lines are reindented to what they have.
+  - **To reindent selected lines with two cursors in one line** indents it twice, by 8 columns instead of 4, or throws "Overlapping ranges are not allowed!" if it had an indentation. Two selections in lines after each other: the second one follows from where the first one was before. Here lines that touch are one block, and what one block has found out goes on for the next.
+  - **To reindent selected lines below a blank line** moves them to column 1, and **below the only statement of an `if (x)`** as far as that statement. To reindent all lines leaves both where they are. The base of the selected lines, whose indentation they follow, is the line above in VS Code. Here it is the next line above that has text, is not ignored by the rules of the language and begins neither in a string nor in a comment. If that line is the single statement below one such as `if (x)`, which indents only the next line, the base is the `if (x)`, the first one if there are several. The lines from the base to the selected ones count for the rules, but do not change. Without such a line the base is the first one of the text.
+- **Not seen in VS Code, only read in its source:** a line of 2048 characters or more that begins in a string is reindented if its tokens are not there yet, which changes the string. Here all tokens up to the last line are made first, which the rules need anyway. A tokenizer of the port makes those of a line of any length when it is asked; `avide_textmate` gives up a line only after its limit of time.
+- **Kept as upstream:** the first line of a text stays and is the base of all others. One step less from 6 columns goes to 4, as everywhere in the editor. A tab counts in full when it is converted, so that text behind a space and a tab moves. A cursor at the end of a line of white space keeps its column when that becomes longer. Undo gives the text back, but not the option to use spaces.
+- **The scenario `indentationCommands`** runs upstream's own actions with several cursors in texts of two languages, with strings and comments of several lines. For the cases above upstream's functions get another base and edits that change nothing are left out; no input is.
