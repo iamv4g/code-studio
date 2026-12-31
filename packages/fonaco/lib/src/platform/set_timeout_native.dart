@@ -146,8 +146,40 @@ final bool Function()? kPlatformHasMoreKeys = Platform.isWindows
 
 /// Whether more keys are in the queue already. A key that the engine gives back to the
 /// system does not go through it, and so is none of them.
-bool hasMoreKeys([int Function() whatWaits = whatWaitsInQueue]) =>
-    whatWaits() & _kKey != 0;
+///
+/// While a key is handled, `QS_KEY` still stands for that one: Windows takes the bit away
+/// only when somebody looks for the next. So [looksForKey] does that.
+bool hasMoreKeys({
+  int Function() whatWaits = whatWaitsInQueue,
+  bool Function() looksForKey = _looksForKey,
+}) => whatWaits() & _kKey != 0 && looksForKey();
+
+/// Only looks at the input, and takes nothing out. The messages that other programs send
+/// stay where they are, as they would be handled here, in the middle of something else.
+bool _looksForKey() =>
+    _peekMessage(_message, nullptr, _kKeyDown, _kSystemKeyUp, _kLookAtInput) !=
+    0;
+
+/// `WM_KEYDOWN` to `WM_SYSKEYUP` are all messages of keys.
+const _kKeyDown = 0x0100;
+const _kSystemKeyUp = 0x0105;
+
+/// `PM_NOREMOVE | PM_QS_INPUT`.
+const _kLookAtInput = kInput << 16;
+
+/// Room for one `MSG`, which nobody reads.
+final Pointer<Void> _message = DynamicLibrary.open('kernel32.dll')
+    .lookupFunction<
+      Pointer<Void> Function(Uint32, Size),
+      Pointer<Void> Function(int, int)
+    >('LocalAlloc')(0, 64);
+
+/// Not a leaf, so that nothing breaks if a message is handled within it after all.
+final _peekMessage = DynamicLibrary.open('user32.dll')
+    .lookupFunction<
+      Int32 Function(Pointer<Void>, Pointer<Void>, Uint32, Uint32, Uint32),
+      int Function(Pointer<Void>, Pointer<Void>, int, int, int)
+    >('PeekMessageW');
 
 final _getQueueStatus = DynamicLibrary.open('user32.dll')
     .lookupFunction<Uint32 Function(Uint32), int Function(int)>(

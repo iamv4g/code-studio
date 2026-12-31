@@ -19,11 +19,14 @@ void main() {
 
   test('only a key counts as one more key', () {
     expect(kPlatformHasMoreKeys, Platform.isWindows ? isNotNull : isNull);
-    expect(hasMoreKeys(() => 0), isFalse);
-    expect(hasMoreKeys(() => _kKey), isTrue);
-    expect(hasMoreKeys(() => kInput), isTrue);
-    // The mouse, and a timer of the window
-    expect(hasMoreKeys(() => kInput & ~_kKey | kWindowTimer), isFalse);
+    bool more(int waits, {required bool isThere}) =>
+        hasMoreKeys(whatWaits: () => waits, looksForKey: () => isThere);
+    expect(more(0, isThere: true), isFalse);
+    expect(more(_kKey, isThere: true), isTrue);
+    expect(more(kInput, isThere: true), isTrue);
+    expect(more(kInput & ~_kKey | kWindowTimer, isThere: true), isFalse);
+    // The bit can still stand for the key that is handled.
+    expect(more(_kKey, isThere: false), isFalse);
   });
 
   group('Calls after the input', () {
@@ -195,6 +198,7 @@ void main() {
         );
     expect(whatWaitsInQueue(), 0);
     expect(kPlatformHasMoreKeys!(), isFalse);
+    expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
     // Nobody can send a key to a test. A timer of Windows waits in the same way.
     final id = setTimer(0, 0, 10, 0);
     try {
