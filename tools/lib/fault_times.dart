@@ -20,6 +20,10 @@ class const FaultTimes(final Map<String, int> _seconds) {
   /// faults up to the last line that says how many were tried. The [source] stands
   /// in the first line.
   ///
+  /// A slow machine takes 1.6 times as long as a fast one, and a file often lies on
+  /// one alone. So the times are those of a machine in the middle, by how long each
+  /// took for all stored inputs. A part without a fault in the core does not say it.
+  ///
   /// It has only the files that take longer or shorter than others by five
   /// minutes and more, for all their faults together.
   static String tableOf(Iterable<String> logs, {required String source}) {
@@ -35,7 +39,15 @@ class const FaultTimes(final Map<String, int> _seconds) {
       );
     }
 
+    final speeds = [
+      for (final log in logs)
+        if (_allInputs.firstMatch(log) case final match?) int.parse(match[1]!),
+    ]..sort();
     for (final log in logs) {
+      final factor = switch (_allInputs.firstMatch(log)) {
+        final match? => speeds[speeds.length ~/ 2] / int.parse(match[1]!),
+        null => 1.0,
+      };
       DateTime? begin;
       // The file that is not finished, and how far it has come.
       var file = '';
@@ -44,12 +56,13 @@ class const FaultTimes(final Map<String, int> _seconds) {
         final match = _line.firstMatch(line);
         if (match == null) continue;
         final time = DateTime.parse(match[1]!);
+        Duration since(DateTime begin) => time.difference(begin) * factor;
         final text = match[2]!;
         if (_begin.firstMatch(text) case final match?) {
           (begin, file, tried) = (time, match[1]!, null);
         }
         if (_progress.firstMatch(text) case final match? when begin != null) {
-          tried = (int.parse(match[1]!), time.difference(begin));
+          tried = (int.parse(match[1]!), since(begin));
         }
         final result = _result.firstMatch(text);
         if (result == null || begin == null) continue;
@@ -57,7 +70,7 @@ class const FaultTimes(final Map<String, int> _seconds) {
           for (var i = 2; i <= 4; i++) int.parse(result[i]!),
         ];
         final withRow = survived - unexplained;
-        add(result[1]!, faults, withRow, time.difference(begin));
+        add(result[1]!, faults, withRow, since(begin));
         (begin, tried) = (time, null);
       }
       // Which of them have a row is not known here.
@@ -75,6 +88,10 @@ class const FaultTimes(final Map<String, int> _seconds) {
   }
 
   static final _line = RegExp(r'^\uFEFF?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*?)\r?$');
+
+  static final _allInputs = RegExp(
+    r'The step "all stored inputs" takes (\d+) s\.',
+  );
 
   /// The time before the first file is for the inputs without a fault.
   static final _begin = RegExp(r'^(packages/\S+): begins\.$');
