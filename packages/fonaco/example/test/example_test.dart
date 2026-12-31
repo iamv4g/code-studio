@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/fonaco.dart';
 import 'package:fonaco_example/main.dart';
 
+import '../../test/support/test_system.dart';
+
 void main() {
   setUpAll(initializePlatform);
   tearDown(() => editorZoom.level = 0);
@@ -94,7 +96,7 @@ void main() {
 
   testWidgets(
     'the menu reaches the editor',
-    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    variant: SystemVariant.only(TargetPlatform.macOS),
     (tester) async {
       Map<String, Object?>? menus;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

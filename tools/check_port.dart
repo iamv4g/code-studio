@@ -36,7 +36,7 @@ void main() {
     }
   }
 
-  for (final file in dartFiles('packages/fonaco/test')) {
+  for (final file in dartFiles('packages/fonaco')) {
     final source = file.readAsStringSync();
     for (final problem in checkTestSystems(file.path, source)) {
       problems.add('${file.path}: $problem');
