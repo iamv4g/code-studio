@@ -436,6 +436,29 @@ void main() {
     });
   });
 
+  test('nothing is drawn at once while a window changes its size', () async {
+    final view = binding.platformDispatcher.implicitView!;
+    addTearDown(view.resetPhysicalSize);
+    await untilTurn();
+    onLook = () => fail('the look can let another size in');
+    for (var i = 0; i < 4; i++) {
+      view.physicalSize = Size(800, 600.0 + i);
+      await type(_kMs * 90);
+    }
+    expect(immediate(), everyElement(isFalse));
+    expect(contents().last, text.value);
+    // One for each picture and none for a place.
+    expect(engine.beginCount, engine.pictures.length);
+    onLook = null;
+    // 90 of the 150 are over.
+    await time.pass(_kMs * 70);
+    await type(_kMs * 100);
+    expect(immediate().last, isFalse, reason: 'there is no place yet');
+    await type(_kMs * 100);
+    expect(immediate().last, isTrue);
+    expect(engine.lost, isEmpty);
+  });
+
   test('a window without any size', () async {
     final view = engine.implicitView!;
     addTearDown(view.resetPhysicalSize);
@@ -443,7 +466,8 @@ void main() {
     await type(_kMs * 100);
     expect(immediate(), [false]);
     view.resetPhysicalSize();
-    await time.pass(_kMs * 100);
+    await time.pass(_kMs * 200);
+    await type(_kMs * 100);
     await type();
     expect(immediate().last, isTrue);
   });
@@ -644,9 +668,10 @@ void main() {
       time.zone.run(binding.handleMetricsChanged);
       await time.pass(TestEngine.turn);
       expect(immediate(), [false]);
-      await time.pass(_kMs * 100);
+      await time.pass(_kMs * 200);
+      await type(_kMs * 100);
       await type();
-      expect(immediate(), [false, true]);
+      expect(immediate(), [false, false, true]);
     });
 
     test('hot reload', () async {

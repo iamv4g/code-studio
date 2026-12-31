@@ -101,7 +101,7 @@ class ImmediateFrameDrawer({
 
   /// Microseconds on the clock of the engine.
   final int Function() _now = _timelineNow,
-}) {
+}) with WidgetsBindingObserver {
   final WidgetsBinding _binding = WidgetsBinding.instance;
   late final _dispatcher = _binding.platformDispatcher;
 
@@ -117,6 +117,9 @@ class ImmediateFrameDrawer({
 
   /// When somebody typed last, or a text got the focus.
   int _typedAt = 0;
+
+  /// When a window got another size last.
+  int _resizedAt = -_kResize.inMicroseconds;
 
   /// Whether the next begin was asked for here, to get a place.
   bool _waitsForPlace = false;
@@ -141,7 +144,8 @@ class ImmediateFrameDrawer({
   this {
     _binding
       ..ensureFrameCallbacksRegistered()
-      ..addPersistentFrameCallback((_) => _onPicture());
+      ..addPersistentFrameCallback((_) => _onPicture())
+      ..addObserver(this);
     _beginOfFramework = _dispatcher.onBeginFrame!;
     _drawOfFramework = _dispatcher.onDrawFrame!;
     _dispatcher
@@ -176,7 +180,7 @@ class ImmediateFrameDrawer({
   /// picture of it. Within a timer that could not come before the look is over.
   void ask() {
     _typedAt = _now();
-    if (!isWorking || !_hasPlace) {
+    if (!isWorking || !_hasPlace || _isResizing) {
       return;
     }
     if (_hasMoreKeys()) {
@@ -241,6 +245,14 @@ class ImmediateFrameDrawer({
       }
     }
   }
+
+  @override
+  void didChangeMetrics() => _resizedAt = _now();
+
+  /// While a window changes its size, the program waits for a picture of each one. More
+  /// pictures and begins between them would keep it from its keys. The first letter after
+  /// it finds no place yet, unless the cursor has blinked.
+  bool get _isResizing => _now() - _resizedAt < _kResize.inMicroseconds;
 
   /// The engine does not tell of a picture without any size, which it drops.
   bool get _canDraw =>
@@ -310,6 +322,7 @@ class ImmediateFrameDrawer({
   bool get _needsPlace =>
       _isWanted &&
       _trust != .lost &&
+      !_isResizing &&
       _now() - _typedAt < _kPause.inMicroseconds;
 
   void _askForPlace() {
@@ -382,6 +395,10 @@ const _kQuiet = Duration(milliseconds: 25);
 /// After so long without a letter a cursor that blinks does not ask for a place each time.
 /// The next letter comes with the frame of the engine then, and those after it at once.
 const _kPause = Duration(seconds: 10);
+
+/// After so long without another size a window has the one that it will keep. More than
+/// Windows waits for a picture of a new size.
+const _kResize = Duration(milliseconds: 150);
 
 /// The engine tells of its pictures at least once a second.
 const _kReportTime = Duration(milliseconds: 1250);
