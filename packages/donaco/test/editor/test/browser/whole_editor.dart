@@ -69,11 +69,17 @@ class RevealedRanges(CodeEditor editor) extends ViewEventHandler {
     addTearDown(dispose);
   }
 
-  final List<(Range, VerticalRevealType, ScrollType)> ranges = [];
+  final List<(Range, VerticalRevealType, ScrollType, {bool horizontally})>
+  ranges = [];
 
   @override
   void handleEvents(List<ViewEvent> events) => ranges.addAll([
     for (final event in events.whereType<ViewRevealRangeRequestEvent>())
-      (event.range, event.verticalType, event.scrollType),
+      (
+        event.range,
+        event.verticalType,
+        event.scrollType,
+        horizontally: event.revealsHorizontally,
+      ),
   ]);
 }

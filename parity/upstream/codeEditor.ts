@@ -148,7 +148,7 @@ export function codeEditor(input: Input): unknown {
 		const result = editors[0].run(step) ?? null;
 		return [result, log.slice(), ...editors.map(editor => editor.describe()), texts.map(text => text.isDisposed() ? null : [
 			text.getValue(), text.getAttachedEditorCount(),
-			text.getAllDecorations().filter(decoration => decoration.options.description === 'test').map(decoration => String(decoration.range)),
+			text.getAllDecorations().filter(decoration => ['test', 'selection-anchor'].includes(decoration.options.description)).map(decoration => String(decoration.range)),
 		])];
 	}
 
@@ -408,6 +408,9 @@ export function codeEditor(input: Input): unknown {
 					return;
 				case 'tabSize':
 					model.updateOptions({ tabSize: args[0] });
+					return;
+				case 'width':
+					editor.getViewModel()!.viewLayout.setMaxLineWidth(args[0]);
 					return;
 				case 'scroll':
 					editor.setScrollPosition({ scrollTop: args[0], scrollLeft: args[1] });

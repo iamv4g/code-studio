@@ -82,18 +82,38 @@ void main() {
   });
 
   test('shows the part of the text that was in view', () {
-    final editor = createWholeEditor('aaaa\n' * 100)
-      ..scrollTo(top: 100, left: 3);
-    final left = editor.scrollLeft;
+    final editor = createWholeEditor('aaaa\n' * 100);
+    editor.viewModel.viewLayout.maxLineWidth = 3000;
+    editor.scrollTo(top: 100, left: 700);
     editor
       ..position = const Position(50, 1)
       ..scrollTo(top: 900, left: 0);
     undo.execute(editor, null);
-    expect((editor.scrollTop, editor.scrollLeft), (100, left));
+    expect((editor.scrollTop, editor.scrollLeft), (100, 700));
     expect(editor.position, const Position(1, 1));
     redo.execute(editor, null);
     expect((editor.scrollTop, editor.scrollLeft), (900, 0));
     expect(editor.position, const Position(50, 1));
+  });
+
+  test('does not keep a place twice', () {
+    final editor = createWholeEditor('abcdef')
+      ..selections = [at(2)]
+      ..selections = [at(3)];
+    // Who hears that the cursor is back at 2 moves it to 1, where it was before.
+    late final IDisposable listener;
+    listener = editor.onDidChangeCursor.listen((_) {
+      listener.dispose();
+      editor.selections = [at(1)];
+    });
+    undo.execute(editor, null);
+    expect(editor.selections, [at(1)]);
+    editor.selections = [at(5)];
+    undo.execute(editor, null);
+    undo.execute(editor, null);
+    expect(editor.selections, [at(1)]);
+    redo.execute(editor, null);
+    expect(editor.selections, [at(5)]);
   });
 
   test('keeps the last 50 places', () {

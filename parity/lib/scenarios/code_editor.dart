@@ -135,6 +135,7 @@ class CodeEditorScenario extends Scenario {
     'reactions': const <String, Object?>{},
     'steps': [
       ['text', 0],
+      ['width', 700],
       for (var i = 15 + rng.below(40); i > 0; i--)
         switch (rng.below(24)) {
           < 8 => [
@@ -142,7 +143,7 @@ class CodeEditorScenario extends Scenario {
             [for (var i = 1 + rng.below(3); i > 0; i--) _selection(rng)],
           ],
           < 18 => _place(rng),
-          18 => ['scroll', rng.below(100), rng.below(60)],
+          18 => ['scroll', rng.below(100), rng.below(600)],
           19 => [
             'edit',
             _range(rng),
@@ -415,7 +416,10 @@ class _Run(final Map<String, Object?> input) {
                   text.attachedEditorCount,
                   [
                     for (final decoration in text.getAllDecorations())
-                      if (decoration.options.description == 'test')
+                      if (const [
+                        'test',
+                        'selection-anchor',
+                      ].contains(decoration.options.description))
                         '${decoration.range}',
                   ],
                 ],
@@ -564,6 +568,8 @@ class _Editor(final _Run _run, final int _number) {
         text.setLanguage(id);
       case ['tabSize', final int size]:
         text.updateOptions(tabSize: size);
+      case ['width', final int width]:
+        _editor.viewModel.viewLayout.maxLineWidth = width.toDouble();
       case ['scroll', final int top, final int left]:
         _editor.scrollTo(top: top.toDouble(), left: left.toDouble());
       case ['place', final String id]:

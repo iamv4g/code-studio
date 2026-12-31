@@ -40,6 +40,7 @@ void main() {
           Range(1, 1, 1, 1),
           VerticalRevealType.centerIfOutsideViewport,
           ScrollType.smooth,
+          horizontally: true,
         ),
       ]);
     });
@@ -119,7 +120,34 @@ void main() {
     editor.setText(text);
     expect(anchorOf(editor), null);
     expect(shown(editor), isEmpty);
-    editor.setText(null);
+  });
+
+  test('is not taken for a decoration of another text with the same id', () {
+    final services = createTestServices();
+    final editor = createWholeEditor('abc', services: services);
+    set.execute(editor, null);
+    for (var i = 0; i < 60; i++) {
+      final other = services.createText('def');
+      addTearDown(other.dispose);
+      other.deltaDecorations(const [], [
+        ModelDeltaDecoration(
+          range: const Range(1, 2, 1, 3),
+          options: ModelDecorationOptions(description: 'test'),
+        ),
+      ]);
+      editor.setText(other);
+      expect(anchorOf(editor), null, reason: '$i');
+    }
+  });
+
+  test('is not there without a text', () {
+    final announced = <String>[];
+    final editor = createWholeEditor(
+      'abc',
+      services: createTestServices(announce: announced.add),
+    )..setText(null);
+    set.execute(editor, null);
+    expect(announced, isEmpty);
     expect(cancel.canRun(editor), false);
   });
 

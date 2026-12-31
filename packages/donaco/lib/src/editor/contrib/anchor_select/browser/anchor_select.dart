@@ -37,6 +37,7 @@ class SelectionAnchor(final CodeEditor _editor) implements IDisposable {
 
   /// Puts it at the first cursor.
   void set() {
+    if (!_editor.hasOpenText) return;
     final position = _editor.selection.position;
     _replace([
       ModelDeltaDecoration(
