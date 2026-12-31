@@ -597,7 +597,14 @@ void main() {
     // One bracket more would be looked at than the time is asked for.
     final far = part('(${'{}' * 50})');
     expect(far.getPairsAround(const Position(1, 2)), hasLength(1));
-    expect(far.getPairsAround(const Position(1, 2), Duration.zero), isEmpty);
+    // Less than zero, as the clock of a browser can stand still for a while.
+    expect(
+      far.getPairsAround(
+        const Position(1, 2),
+        const Duration(microseconds: -1),
+      ),
+      isEmpty,
+    );
   });
 
   test('Pairs that cross are not both around a place', () {
