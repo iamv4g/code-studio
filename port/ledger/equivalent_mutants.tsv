@@ -743,10 +743,23 @@ packages/donaco/lib/src/editor/common/languages/text_to_html_tokenizer.dart	writ
 packages/fonaco/lib/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart	reveal: 0 => 1 #1	The left side of a rectangle for EditorView.reveal, which reads neither the left nor the width of one that is not in the text, as isInText: false says.
 packages/fonaco/lib/src/editor/browser/view_parts/content_widgets/content_widget_layer.dart	reveal: 0 => 1 #2	The width of a rectangle for EditorView.reveal, which reads neither the left nor the width of one that is not in the text, as isInText: false says.
 packages/fonaco/lib/src/editor/browser/view_parts/widget_layer.dart	_isEditorSeen: false => true #1	Each layout sets it before anything reads it but wasSeen. That only says whether the kept widgets are looked through once, and a new layer has none.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_typedAt: 0 => 1 #1	Read only while the drawer is wanted, and `isWanted` sets it before.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_beganAt: 0 => 1 #1	Read only for a picture that has a place. Only a begin of the engine gives one, and sets this before.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_pictureAt: 0 => 1 #1	Only whether 25 ms have passed since. The clock is that of the computer, and far beyond that when an application starts.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_onBegin: time > _time => time >= _time #1	Of two equal times it does not matter which one is kept.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_onPicture: _pictureAt - last >= _kQuiet.inMicroseconds => _pictureAt - last > _kQuiet.inMicroseconds #1	A microsecond earlier or later.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_askWhenQuiet: 0 => 1 #1	A microsecond earlier or later.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_needsPlace: _now() - _typedAt < _kPause.inMicroseconds => _now() - _typedAt <= _kPause.inMicroseconds #1	A microsecond earlier or later, after 10 seconds.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_checkReport: 0 => 1 #1	A microsecond earlier or later.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_kQuiet: 25 => 26 #1	A time between two others, 17 and 33 ms, as its comment says. Each value between them does.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_kReportTime: 1250 => 1251 #1	A time after the second in which the engine tells. Each value a little above it does.
 packages/fonaco/lib/src/platform/set_timeout_native.dart	whatWaitsInQueue: kInput | kWindowTimer => kInput & kWindowTimer #1	It runs on Windows alone, where the test "Windows says whether something waits" notices it.
 packages/fonaco/lib/src/platform/set_timeout_native.dart	whatWaitsInQueue: _getQueueStatus(kInput | kWindowTimer) >> 16 => _getQueueStatus(kInput | kWindowTimer) << 16 #1	It runs on Windows alone, where the test "Windows says whether something waits" notices it.
 packages/fonaco/lib/src/platform/set_timeout_native.dart	whatWaitsInQueue: 16 => 17 #1	It runs on Windows alone, where the test "Windows says whether something waits" notices it.
 packages/fonaco/lib/src/platform/set_timeout_native.dart	_getQueueStatus: true => false #1	`isLeaf` changes only how fast the call is: the function calls nothing back.
+packages/fonaco/lib/src/platform/set_timeout_native.dart	_looksForKey: _peekMessage(_message, nullptr, kKeyDown, kSystemKeyUp, kLookAtInput) != 0 => _peekMessage(_message, nullptr, kKeyDown, kSystemKeyUp, kLookAtInput) == 0 #1	It runs on Windows alone, where the test "Windows says whether something waits" notices it.
+packages/fonaco/lib/src/platform/set_timeout_native.dart	_looksForKey: 0 => 1 #1	It runs on Windows alone, where the test "Windows says whether something waits" notices it.
+packages/fonaco/lib/src/platform/set_timeout_native.dart	_message: 64 => 65 #1	One byte more than there has to be: `MSG` has 48.
 packages/dextmate/lib/src/regex/case_folding.dart	fold: 0x80 => 129 #1	U+0080 is a control character: the tables of Oniguruma do not fold it, so that both ways return it.
 packages/dextmate/lib/src/regex/case_folding.dart	fold: codePoint < 0x80 => codePoint <= 0x80 #1	U+0080 is a control character: the tables of Oniguruma do not fold it, so that both ways return it.
 packages/dextmate/lib/src/regex/next_mask.dart	_words: 5 => 6 #1	One more number of 32 bits, which is 0 in each mask: 5 hold 160 kinds, and there are 130.
