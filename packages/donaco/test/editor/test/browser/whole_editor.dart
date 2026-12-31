@@ -1,0 +1,79 @@
+import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/view_event_handler.dart';
+import 'package:donaco/src/editor/common/view_events.dart';
+import 'package:test/test.dart';
+
+import '../../../platform/theme/test/common/test_theme_service.dart';
+import '../common/test_font_info.dart';
+import 'test_clipboard.dart';
+
+class _Font() extends FontMeasurements {
+  this : super((_, _) => const []);
+
+  @override
+  FontInfo readFontInfo(BareFontInfo font) => createTestFontInfo();
+}
+
+/// Services as an application has them, for the rest of the test.
+EditorServices createTestServices({
+  void Function(String message) announce = _say,
+  List<EditorContribution<IDisposable>> contributions =
+      EditorServices.defaultContributions,
+}) {
+  final font = _Font();
+  final themes = TestThemeService();
+  final services = EditorServices(
+    fontMeasurements: font,
+    themes: themes,
+    scheduleAtNextAnimationFrame: (_) => Disposable.none,
+    clipboard: TestClipboard(),
+    announce: announce,
+    contributions: contributions,
+  );
+  addTearDown(() {
+    services.dispose();
+    themes.dispose();
+    font.dispose();
+  });
+  return services;
+}
+
+void _say(String message) {}
+
+/// A real editor on [text] with its contributions, for the rest of the test. In view
+/// are [linesInView] lines.
+CodeEditor createWholeEditor(
+  String text, {
+  EditorServices? services,
+  EditorOptions? options,
+  int linesInView = 10,
+}) {
+  services ??= createTestServices();
+  final model = services.createText(text);
+  final editor = CodeEditor(services, text: model, options: options);
+  editor.configuration.environment = EditorEnvironment(
+    width: 500,
+    height: linesInView * createTestFontInfo().lineHeight.toDouble(),
+  );
+  addTearDown(() {
+    editor.dispose();
+    model.dispose();
+  });
+  return editor;
+}
+
+/// Notes what a view would be asked to show.
+class RevealedRanges(CodeEditor editor) extends ViewEventHandler {
+  this {
+    editor.viewModel.addViewEventHandler(this);
+    addTearDown(dispose);
+  }
+
+  final List<(Range, VerticalRevealType, ScrollType)> ranges = [];
+
+  @override
+  void handleEvents(List<ViewEvent> events) => ranges.addAll([
+    for (final event in events.whereType<ViewRevealRangeRequestEvent>())
+      (event.range, event.verticalType, event.scrollType),
+  ]);
+}

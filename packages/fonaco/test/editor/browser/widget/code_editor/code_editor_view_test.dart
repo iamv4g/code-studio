@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/widget/code_editor/code_editor_view.dart';
 import 'package:fonaco/src/platform/colors.dart';
 import 'package:fonaco/src/platform/frames.dart';
@@ -1172,6 +1173,45 @@ void main() {
     ]);
     expect(styles, {'text'});
     expect(boxes, {'box'});
+  });
+
+  testWidgets('shows the anchor of a selection, unless the application does', (
+    tester,
+  ) async {
+    const blue = Color(0xff007acc);
+    const red = Color(0xffff0000);
+    final editor = create('abc')..position = const Position(1, 3);
+    SelectionAnchorCommands.setSelectionAnchor.execute(editor, null);
+
+    /// The boxes of these two colors that are painted.
+    Future<List<(Rect, Color)>> boxesOf(CodeEditorView view) async {
+      final result = <(Rect, Color)>[];
+      await show(tester, [view]);
+      expect(
+        find.byWidget(view),
+        paints..everything((method, arguments) {
+          if (arguments case [final Rect rect, final Paint paint]
+              when paint.color == blue || paint.color == red) {
+            result.add((rect, paint.color));
+          }
+          return true;
+        }),
+      );
+      return result;
+    }
+
+    final left = editor.getOption(.layoutInfo).contentLeft + 2.0 * 12;
+    expect(await boxesOf(CodeEditorView(editor: editor)), [
+      (Rect.fromLTWH(left, 0, 2, 24), blue),
+    ]);
+    final other = CodeEditorView(
+      key: UniqueKey(),
+      editor: editor,
+      boxStyleOfDecoration: (className) => className == 'selection-anchor'
+          ? const DecorationStyle(background: red, width: 5)
+          : null,
+    );
+    expect(await boxesOf(other), [(Rect.fromLTWH(left, 0, 5, 24), red)]);
   });
 
   testWidgets('has the keys of its services, and those of words', (
