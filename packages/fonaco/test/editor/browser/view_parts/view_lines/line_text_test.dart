@@ -96,6 +96,7 @@ void main() {
   FontInfo fontOf(
     double size, {
     double letterSpacing = 0,
+    double pixelRatio = 2,
     String family = kTestFontFamily,
   }) {
     final fonts = FontMeasurements(readCharWidths);
@@ -107,7 +108,7 @@ void main() {
           fontSize: size,
           letterSpacing: letterSpacing,
         ).validate(),
-        pixelRatio: 2,
+        pixelRatio: pixelRatio,
       ),
     );
   }
@@ -2373,6 +2374,22 @@ void main() {
       expect(baseline.floor(), below);
       // So little that nobody sees it, but the errors of the engine are smaller.
       expect(baseline - below, 1 / 256);
+    }
+  });
+
+  test('small errors do not move the characters by a pixel', () {
+    for (final (size, height, ratio, below) in [
+      // The font reaches 4.5 pixels down, for which Chrome takes 5.
+      (15.0, 23.0, 1.0, 16),
+      // A browser at 90%: the line has 17.9999995 pixels.
+      (12.0, 20.0, 0.8999999761581421, 13),
+    ]) {
+      final it = typesetterOf(fontOf(size, pixelRatio: ratio));
+      expect(
+        it.baselineIn(height) * ratio,
+        moreOrLessEquals(below + 1 / 256),
+        reason: '$size',
+      );
     }
   });
 
