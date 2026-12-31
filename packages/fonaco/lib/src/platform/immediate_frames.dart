@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:donaco/donaco.dart' show IDisposable, toDisposable;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'set_timeout_native.dart'
@@ -103,6 +104,9 @@ class ImmediateFrameDrawer({
   /// Whether the frame that the engine has begun brings no picture.
   bool _isEmpty = false;
   bool _isAsked = false;
+
+  /// Whether a picture was not drawn because of a key in the queue.
+  bool _isHeldBack = false;
   bool _isDrawing = false;
 
   /// The time of the last begin, on the clock of the engine, and what has passed since.
@@ -144,6 +148,7 @@ class ImmediateFrameDrawer({
   set isWanted(bool value) {
     if (value != _isWanted) {
       _isWanted = value;
+      _letGo();
       _askForPlace();
     }
   }
@@ -175,8 +180,11 @@ class ImmediateFrameDrawer({
         !_isWanted ||
         !_canDraw ||
         // The picture for trial may get lost, so it must not have anything new.
-        _binding.hasScheduledFrame == isTrial ||
-        !isTrial && _hasMoreKeys()) {
+        _binding.hasScheduledFrame == isTrial) {
+      return;
+    }
+    if (!isTrial && _hasMoreKeys()) {
+      _holdBack();
       return;
     }
     if (isTrial) {
@@ -187,6 +195,30 @@ class ImmediateFrameDrawer({
     _time += _sinceBegin.elapsed;
     _sinceBegin.reset();
     _binding.handleBeginFrame(_time);
+  }
+
+  /// What waits can be that the key of the letter goes up: a remote desktop and a
+  /// keyboard on the screen send both at once.
+  void _holdBack() {
+    if (!_isHeldBack) {
+      _isHeldBack = true;
+      HardwareKeyboard.instance.addHandler(_onKey);
+    }
+  }
+
+  void _letGo() {
+    if (_isHeldBack) {
+      _isHeldBack = false;
+      HardwareKeyboard.instance.removeHandler(_onKey);
+    }
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is KeyUpEvent) {
+      _letGo();
+      ask();
+    }
+    return false;
   }
 
   /// Comes after the microtasks of [_begin], as in a frame of the engine.
@@ -249,6 +281,7 @@ class ImmediateFrameDrawer({
   /// Called for each picture, whoever draws it.
   void _onPicture() {
     _hasPlace = false;
+    _letGo();
     if (_isDrawing) {
       return;
     }

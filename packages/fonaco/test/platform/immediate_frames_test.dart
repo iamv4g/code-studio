@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart' hide testWidgets;
 import 'package:fonaco/src/platform/immediate_frames.dart';
@@ -224,6 +225,53 @@ void main() {
     final letter = await type(_ms * 400);
     expect(contents(), [letter]);
     expect(immediate(), [false]);
+  });
+
+  group('a letter whose key goes up at once', () {
+    void send(KeyEvent event) =>
+        HardwareKeyboard.instance.handleKeyEvent(event);
+    void down(PhysicalKeyboardKey place, LogicalKeyboardKey key) => send(
+      KeyDownEvent(physicalKey: place, logicalKey: key, timeStamp: .zero),
+    );
+    void up(PhysicalKeyboardKey place, LogicalKeyboardKey key) =>
+        send(KeyUpEvent(physicalKey: place, logicalKey: key, timeStamp: .zero));
+
+    test('is drawn when that has come', () async {
+      await untilTurn();
+      down(.keyA, .keyA);
+      hasMoreKeys = true;
+      final letter = await type(_ms);
+      expect(engine.pictures, isEmpty);
+      hasMoreKeys = false;
+      up(.keyA, .keyA);
+      await time.pass(_ms);
+      expect(contents(), [letter]);
+      expect(immediate(), [true]);
+      // Not again with the next one.
+      text.value = 'no letter';
+      down(.keyB, .keyB);
+      up(.keyB, .keyB);
+      await time.pass(_ms * 400);
+      expect(immediate(), [true, false]);
+    });
+
+    test('but not before a letter that has come too', () async {
+      await untilTurn();
+      hasMoreKeys = true;
+      down(.keyA, .keyA);
+      await type(_ms);
+      up(.keyA, .keyA);
+      await time.pass(_ms);
+      hasMoreKeys = false;
+      down(.keyB, .keyB);
+      await time.pass(_ms);
+      expect(engine.pictures, isEmpty);
+      final letter = await type(_ms);
+      up(.keyB, .keyB);
+      await time.pass(_ms * 400);
+      expect(contents(), [letter]);
+      expect(immediate(), [true]);
+    });
   });
 
   test('pictures in a series have no begin without a picture', () async {

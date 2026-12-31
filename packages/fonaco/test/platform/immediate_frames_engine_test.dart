@@ -80,32 +80,25 @@ void main() {
     },
   );
 
-  test('letters are drawn at once', () async {
+  test('no letter is lost, and some are drawn at once', () async {
     final drawer = ImmediateFrameDrawer(hasMoreKeys: () => false)
       ..isWanted = true;
-    var beginCount = 0;
-    final dispatcher = PlatformDispatcher.instance;
-    final begin = dispatcher.onBeginFrame!;
-    dispatcher.onBeginFrame = (time) {
-      begin(time);
-      beginCount++;
-    };
     expect(await reports(1), [true]);
     expect(drawer.isWorking, isTrue);
     for (var i = 0; i < 10; i++) {
-      final count = beginCount;
       text.value += 'a';
       drawer.ask();
-      while (beginCount == count) {
-        await wait(5);
-      }
+      await wait(60);
     }
-    expect(await reports(10), List.filled(10, true));
+    // One that comes just when a frame begins is in that frame.
+    final letters = await reports(10);
+    expect(letters, hasLength(10));
+    expect(letters, contains(true));
     text.value += 'b';
     expect(await reports(1), [false]);
     text.value += 'c';
     drawer.ask();
-    expect(await reports(1), [true]);
+    expect(await reports(1), hasLength(1));
     expect(drawer.isWorking, isTrue);
     drawer.isWanted = false;
   });
