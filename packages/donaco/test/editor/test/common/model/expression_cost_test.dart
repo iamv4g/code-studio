@@ -234,6 +234,24 @@ void main() {
       }
     });
 
+    test('from a place on finds all while there is time', () {
+      final model = create('ab\nab\nab');
+      for (final (pattern, count) in [('a.', 2), (r'b\na', 1)]) {
+        final found = TextModelSearch(model).findMatchesFrom(
+          params(pattern, isRegex: true, matchCase: true, wordSeparators: null),
+          model.fullModelRange,
+          const Position(2, 1),
+          captureMatches: false,
+          budget: SearchBudget.of(
+            pattern,
+            matchCase: true,
+            limit: const Duration(minutes: 1),
+          ),
+        );
+        expect(found, hasLength(count), reason: pattern);
+      }
+    });
+
     test('ends when the time is over', () {
       // The clock of a browser can still stand.
       const time = Duration(microseconds: -1);

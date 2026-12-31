@@ -295,6 +295,31 @@ void main() {
       expect(enabled(box), contains(FindBoxButton.replaceAll));
     });
 
+    test('replace as long as the count stands, and go on in any case', () {
+      final (editor, find) = create('foo foo');
+      final box = open(editor)
+        ..press(.toggleReplace)
+        ..type(.find, 'foo');
+      for (final (status, count, replaces) in <(FindStatus, String, bool)>[
+        (.done, '1 of 2', true),
+        (.begun, '1 of 2', true),
+        (.searching, 'Searching...', false),
+      ]) {
+        find.state.changeMatchInfo(
+          matchesPosition: 1,
+          matchesCount: status == .searching ? 0 : 2,
+          status: status,
+        );
+        expect(box.count, count);
+        for (final FindBoxButton it in const [.replace, .replaceAll]) {
+          expect(box.isEnabled(it), replaces, reason: '$status $it');
+        }
+        for (final FindBoxButton it in const [.previous, .next]) {
+          expect(box.isEnabled(it), isTrue, reason: '$status $it');
+        }
+      }
+    });
+
     test('stop at the ends if the search does', () {
       final (editor, _) = create(
         'foo foo',

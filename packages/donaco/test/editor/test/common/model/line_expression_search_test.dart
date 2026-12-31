@@ -82,6 +82,13 @@ void main() {
         limitResultCount: 100000,
       );
       expect([for (final match in found) match.range.startLineNumber], lines);
+      // It has found them itself, and did not leave the lines to the slow way.
+      final atOnce = LineExpressionSearch.of(
+        model,
+        RegExp('a.', unicode: true),
+        lineCount: model.lineCount,
+      )!.find(model.fullModelRange, null, captureMatches: false, limit: 100000);
+      expect(atOnce, hasLength(lines.length));
       expect(
         {
           for (final match in found)
