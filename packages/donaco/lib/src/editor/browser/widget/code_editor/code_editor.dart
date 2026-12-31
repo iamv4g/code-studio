@@ -2,6 +2,7 @@ import '../../../../base/common/errors.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../../nls.dart';
+import '../../../../platform/quickinput/common/quick_input.dart';
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/edit_operation.dart';
 import '../../../common/core/position.dart';
@@ -750,6 +751,9 @@ class CodeEditor(
     name,
     .new(overrideIdentifier: text.languageId, resource: text.uri),
   );
+
+  @override
+  IQuickInputService? get quickInput => services.quickInput;
 
   @override
   LanguageFeatures get languageFeatures => services.languageFeatures;

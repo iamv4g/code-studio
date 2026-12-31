@@ -20,6 +20,7 @@ import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/comm
 import { ProcessedIndentRulesSupport } from '../../upstream/src/vs/editor/common/languages/supports/indentationLineProcessor.js';
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
+import { IQuickInputService } from '../../upstream/src/vs/platform/quickinput/common/quickInput.js';
 import { IModelService } from '../../upstream/src/vs/editor/common/services/model.js';
 import { ModelService } from '../../upstream/src/vs/editor/common/services/modelService.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
@@ -189,7 +190,7 @@ function findBase(model: ITextModel, service: ILanguageConfigurationService, fir
 
 const actions = new Map([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action]));
 /** Runs an action by its id in an editor that has only what the actions ask for. The benchmark uses it too, without the corrections. */
-export function createIndentationEditor(model: TextModel, configuration: IEditorConfiguration, viewModel: ViewModel, service: ILanguageConfigurationService, settings: Record<string, unknown> = {}, corrects = false): (id: string) => void {
+export function createIndentationEditor(model: TextModel, configuration: IEditorConfiguration, viewModel: ViewModel, service: ILanguageConfigurationService, settings: Record<string, unknown> = {}, corrects = false, lists: unknown[] = []): (id: string, args?: { tabSize: number } | null) => void {
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
 	const executeCommands = (source: string, commands: ICommand[]) => {
 		const selections = viewModel.getSelections();
@@ -228,7 +229,18 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 		executeEdits: (source: string, edits: ISingleEditOperation[]) => viewModel.executeEdits(source, edits, () => null, undefined!),
 	} as unknown as ICodeEditor;
 	const modelService = { getCreationOptions: () => (ModelService as any)._readModelOptions({ editor: settings }, false) };
-	const accessor = { get: (id: unknown) => id === IModelService ? modelService : service } as unknown as ServicesAccessor;
+	/** Picks this size at once. Without one the user cancels, and the list is noted down. */
+	let size: number | undefined;
+	const quickInputService = {
+		pick: (items: { label: string; description?: string }[], { placeHolder, activeItem }: { placeHolder: string; activeItem: { label: string } }) => {
+			if (size === undefined) {
+				lists.push([items.map(({ label, description }) => [label, description ?? null]), placeHolder, activeItem.label]);
+			}
+			return { then: (callback: (item?: { label: string }) => void) => callback(items.find(({ label }) => label === String(size))) };
+		},
+	};
+	const services = new Map<unknown, unknown>([[IModelService, modelService], [IQuickInputService, quickInputService]]);
+	const accessor = { get: (id: unknown) => services.get(id) ?? service } as unknown as ServicesAccessor;
 	const hasRules = !!service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport;
 
 	/**
@@ -286,9 +298,9 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 			model.pushStackElement();
 		}
 	};
-	return id => {
-		// The precondition of each of them but one.
-		if (isReadOnly && id !== 'editor.action.detectIndentation') {
+	return (id, args) => {
+		// The precondition of those that change the text.
+		if (isReadOnly && /reindent|indentationTo/.test(id)) {
 			return;
 		}
 		if (corrects && hasRules && id === 'editor.action.reindentselectedlines') {
@@ -296,7 +308,15 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 		} else if (corrects && hasRules && id === 'editor.action.reindentlines') {
 			reindent([[1, model.getLineCount()]]);
 		} else {
-			actions.get(id)!.run(accessor, editor, {});
+			size = args?.tabSize;
+			const { setTimeout } = globalThis;
+			// Upstream waits 50 ms before it opens the list.
+			globalThis.setTimeout = ((callback: () => void, delay?: number, ...args: unknown[]) => delay === 50 ? callback() : setTimeout(callback, delay, ...args)) as any;
+			try {
+				actions.get(id)!.run(accessor, editor, {});
+			} finally {
+				globalThis.setTimeout = setTimeout;
+			}
 		}
 	};
 }
@@ -308,7 +328,8 @@ export function indentationCommands(input: Input): unknown {
 	const { tabSize, indentSize, insertSpaces } = input;
 	const model = createModel(input.lines.join(input.eol), service, { tabSize, indentSize, insertSpaces, languages: twoLanguageNames });
 	const { configuration, viewModel } = createViewModel(model, input.options, service);
-	const execute = createIndentationEditor(model, configuration, viewModel, service, input.settings, true);
+	const lists: unknown[] = [];
+	const execute = createIndentationEditor(model, configuration, viewModel, service, input.settings, true, lists);
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
 	/**
 	 * Pastes, and calls upstream's `trigger` as the event does. Upstream takes the line behind whole lines for one of them, fills lines
@@ -368,7 +389,7 @@ export function indentationCommands(input: Input): unknown {
 				case 'undo': if (!isReadOnly) { model.undo(); } break;
 				case 'redo': if (!isReadOnly) { model.redo(); } break;
 				// How many lines have tokens then is not the same as in the port, and a paste asks for it.
-				default: execute(kind); model.tokenization.forceTokenization(model.getLineCount());
+				default: execute(kind, argument); model.tokenization.forceTokenization(model.getLineCount());
 			}
 			const options = model.getOptions();
 			return [
@@ -376,7 +397,7 @@ export function indentationCommands(input: Input): unknown {
 				model.getVersionId() !== version, options.tabSize, options.indentSize, options.insertSpaces,
 			];
 		});
-		return [results, errors];
+		return [results, errors, lists];
 	} finally {
 		viewModel.dispose();
 		model.dispose();

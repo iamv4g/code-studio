@@ -6,6 +6,7 @@ import '../../../platform/configuration/common/configuration.dart';
 import '../../../platform/dialogs/common/dialogs.dart';
 import '../../../platform/notification/common/notification.dart';
 import '../../../platform/notification/common/notification_message.dart';
+import '../../../platform/quickinput/common/quick_input.dart';
 import '../../../platform/theme/common/theme_service.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../../../platform/undo_redo/common/undo_redo_service.dart';
@@ -57,6 +58,9 @@ class EditorServices({
   /// Without it nobody is asked: what needs an answer is not done.
   final IDialogService dialogs = const _NoDialogs(),
   final INotificationService notifications = const _NoNotifications(),
+
+  /// Without it a command that needs the user to pick something does nothing.
+  final IQuickInputService? quickInput,
 
   /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,

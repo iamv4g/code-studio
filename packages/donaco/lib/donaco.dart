@@ -138,7 +138,7 @@ export 'src/editor/contrib/cursor_undo/browser/cursor_undo.dart'
 export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
     show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'
-    show IndentationCommands;
+    show ChangeIndentationSizeEditorCommand, IndentationCommands;
 export 'src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart'
     show FinalNewLineCommands;
 export 'src/editor/contrib/line_selection/browser/line_selection.dart'
@@ -155,6 +155,7 @@ export 'src/platform/configuration/common/configuration.dart';
 export 'src/platform/dialogs/common/dialogs.dart';
 export 'src/platform/notification/common/notification.dart';
 export 'src/platform/notification/common/notification_message.dart';
+export 'src/platform/quickinput/common/quick_input.dart';
 export 'src/platform/theme/common/color_registry.dart';
 export 'src/platform/theme/common/theme.dart';
 export 'src/platform/theme/common/theme_service.dart';
