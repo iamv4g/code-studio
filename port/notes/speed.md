@@ -1652,14 +1652,34 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 
 ### Comments
 
-`comments`. A row is one command with its step to undo, which is taken back, in nanoseconds.
+`comments`, median of 5 runs on an M1. A row is one command with its step to undo, which is taken back, in nanoseconds. "Again" is the same command where the comments are there already. `removeCommentLine` finds none to remove.
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 100 lines, 1 cursor: blockComment | 42538.4 | 8525.5 | 18750.6 | 0.20 | 0.44 |
-| 100000 lines, 1 cursor: blockComment | 46147.1 | 8630.0 | 18451.9 | 0.19 | 0.40 |
-| 100000 lines, 1000 cursors: blockComment | 11649916.7 | 7723250.0 | 10305333.3 | 0.66 | 0.88 |
-| 100000 lines, all selected: blockComment | 110737.4 | 11112.0 | 24425.9 | 0.10 | 0.22 |
+| 100 lines, 1 cursor: blockComment | 40122.3 | 8491.4 | 15907.9 | 0.21 | 0.40 |
+| 100 lines, 1 cursor: commentLine | 52392.2 | 8316.4 | 15755.7 | 0.16 | 0.30 |
+| 100 lines, 1 cursor: addCommentLine | 57102.3 | 8315.3 | 15689.5 | 0.15 | 0.27 |
+| 100 lines, 1 cursor: removeCommentLine | 3079.7 | 863.4 | 1216.8 | 0.28 | 0.40 |
+| 100 lines, 1 cursor: commentLine again | 61780.6 | 8427.3 | 15862.4 | 0.14 | 0.26 |
+| 100000 lines, 1 cursor: blockComment | 43304.3 | 8727.7 | 17149.2 | 0.20 | 0.40 |
+| 100000 lines, 1 cursor: commentLine | 56669.4 | 8676.2 | 16968.8 | 0.15 | 0.30 |
+| 100000 lines, 1 cursor: addCommentLine | 60560.1 | 8668.9 | 16930.8 | 0.14 | 0.28 |
+| 100000 lines, 1 cursor: removeCommentLine | 3102.7 | 861.6 | 1260.9 | 0.28 | 0.41 |
+| 100000 lines, 1 cursor: commentLine again | 64681.5 | 8748.3 | 17119.0 | 0.14 | 0.26 |
+| 100000 lines, 1000 cursors: blockComment | 11958166.7 | 7815250.0 | 10255000.0 | 0.65 | 0.86 |
+| 100000 lines, 1000 cursors: commentLine | 12803000.0 | 7917000.0 | 11904000.0 | 0.62 | 0.93 |
+| 100000 lines, 1000 cursors: addCommentLine | 12865403.0 | 7990500.0 | 11857666.7 | 0.62 | 0.92 |
+| 100000 lines, 1000 cursors: removeCommentLine | 3562356.6 | 772820.5 | 981838.7 | 0.22 | 0.28 |
+| 100000 lines, 1000 cursors: commentLine again | 12632500.0 | 7981500.0 | 11696333.3 | 0.63 | 0.93 |
+| 100000 lines, all selected: blockComment | 113580.7 | 11428.3 | 23939.9 | 0.10 | 0.21 |
+| 100000 lines, all selected: commentLine | 171120083.0 | 158269000.0 | 214624000.0 | 0.92 | 1.25 |
+| 100000 lines, all selected: addCommentLine | 171950167.0 | 160247000.0 | 214051000.0 | 0.93 | 1.24 |
+| 100000 lines, all selected: removeCommentLine | 5091069.5 | 3993000.0 | 7665250.0 | 0.78 | 1.51 |
+| 100000 lines, all selected: commentLine again | 165686166.0 | 161448000.0 | 208010000.0 | 0.97 | 1.26 |
+
+- **All of 100,000 lines on the web.** The command itself took about 26 of 228 ms there on an M1 Pro, without the edits and the step to undo. The rest is the model, which changes 100,000 places and takes them back, as with `indentLines` above. `removeCommentLine` changes nothing and only reads the lines, 7.7 ms against 5.1.
+- **In CSS,** where these commands make block comments, nothing grows faster than the text, on an M1 Pro with the port alone: 50,000 and 100,000 selected lines without comments take 3 and 6 ms to add and as long to remove, with a comment in each line 21 and 45 ms to add, which finds nothing to do, and 110 and 244 ms to remove. Toggling takes 0.01 ms, as it looks at the first and the last line only. 500 and 1000 cursors take 5 and 9 ms.
+- **A text that a grammar of `dextmate` colors,** 100,000 lines on the VM of an M1 Pro, one run: 14 µs for one cursor against 7 without the grammar, 10.1 ms against 9.1 for 1000 cursors, 220 ms against 197 for all lines.
 
 ### Providers for a text
 
@@ -1816,3 +1836,31 @@ On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in p
 - **With a grammar that takes 1 ms for each line** the colors are as late as before, 96 ms after the key on both sides. It ends after 2.0 ms at most, and the 50 ms do the rest. A line that takes 10 ms takes them here too.
 - **In a file whose lines all have some indentation** a jump far ahead mostly has its colors at once as well. But the start of the file can change them after the 50 ms.
 - **A page of a file that has all its colors already** is on the screen 28 ms after the key, as in VS Code, 60 keys each. VS Code was not measured beside it for a page that has none yet.
+
+### A letter at once on Windows
+
+`ImmediateFrames.isEnabled`, see [view.md](view.md), "Typed text at once, on Windows". On 2026-12-31: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in release mode, priority normal, a file of TypeScript with 9999 lines and its colors. A program of its own sent the keys and read the screen. Three rounds, in turns and each second one backwards. From the key to the changed pixels in ms, median and 90%:
+
+| | Letters | VS Code | Without | With |
+|---|---:|---:|---:|---:|
+| letters, nothing else to do | 120 | 33.6, 38.0 | 26.3, 36.6 | 21.4, 26.7 |
+| beside 16 programs in the background | 120 | 25.4, 33.9 | 23.4, 30.4 | 18.0, 23.2 |
+| beside 16 programs at full speed | 120 | 21.3, 29.1 | 21.1, 27.1 | 14.7, 19.2 |
+
+A window that does nothing but change its color took 15.1, 10.8 and 9.3 in the same rounds. The rest was not measured in VS Code:
+
+| | Letters | Without | With | Pictures | Millions of cycles |
+|---|---:|---:|---:|---:|---:|
+| letters, 90 ms from one to the next | 180 | 25.9, 34.2 | 20.1, 25.0 | 180, 178 | 2654, 2508 |
+| a key held down, each 33 ms | 360 | 24.7, 31.0 | 18.4, 23.2 | 359, 360 | 3261, 2943 |
+| letters each 7 ms | 900 | 21.4, 31.2 | 21.1, 31.1 | 435, 451 | 4825, 4847 |
+| two editors with the same text | 180 | 27.4, 37.4 | 21.7, 27.3 | 179, 180 | 4688, 4567 |
+| two Backspaces and a letter in one go, as UniKey sends them | 120 | 29.9, 49.7 | 29.9, 42.7 | 177, 167 | 2147, 2209 |
+| beside an animation | 180 | 22.5, 28.5 | 22.7, 29.6 | 180, 180 | 11665, 11296 |
+| a page | 60 | 28.7, 37.4 | 27.7, 36.8 | | 1379, 1531 |
+
+- **No letter was lost:** each picture shows how many letters the text has, and this number was read from the screen. It never went back, and in the end it was that of the letters sent. A picture is one whose number is new. The cycles are those of the whole process for each round, and in the first six rows the program also wrote down its frames.
+- **Letters take no more, and a page a little:** for the letters each 90 ms and for the key held down the cycles were less in each round. A page took more in each round, 1427, 1436 and 1729 against 1348, 1388 and 1401, as each one within 10 seconds of a letter brings a begin without a picture. The other rows differ by less than from one round to the next.
+- **At rest,** with a cursor that blinks: 1029 million cycles in 15 seconds without, and 1025 with, three rounds. In the first 10 seconds after a letter it takes 14% more, 960 against 839 in 12 seconds, for the begins without a picture. That is less than half a percent of one core. Before it ended after 10 seconds, it was always so.
+- **The wheel, just after a key was held down:** 54.9 pictures a second without, and 55.9 with, for 9799 and 9871 million cycles, 10 times 5 seconds each.
+- **With a place that something else takes,** see the limits in [view.md](view.md), so that the engine drops the picture: with a cursor that blinks one letter came after 0.57 seconds, and without one after 1.28. Then nothing was drawn at once any more, and all later letters came as without it. This is a fault made on purpose.
