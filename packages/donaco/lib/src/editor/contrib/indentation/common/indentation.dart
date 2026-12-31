@@ -233,10 +233,10 @@ class _Reindenter._(
       final middle = (start + end) ~/ 2;
       final edit = edits[middle];
       switch (edit.range.startLineNumber - line) {
-        case 0:
-          return edit.text!;
         case < 0:
           start = middle + 1;
+        case 0:
+          return edit.text!;
         case _:
           end = middle;
       }

@@ -10,17 +10,20 @@ const _kMaxDuration = Duration(milliseconds: 30);
 /// them, from the innermost pair to the outermost one. A pair of several lines also has
 /// the text before it in its line, or in the line above if both begin in the same
 /// column.
+///
+/// [stopwatch] is for a test, in place of one that begins now.
 List<List<Range>> bracketSelections(
   ITextModel model,
-  List<Position> positions,
-) {
-  final stopwatch = Stopwatch()..start();
+  List<Position> positions, {
+  Stopwatch? stopwatch,
+}) {
+  final clock = stopwatch ?? (Stopwatch()..start());
   return [
     for (final position in positions)
       [
         for (final (open, close) in model.bracketPairs.getPairsAround(
           position,
-          _kMaxDuration - stopwatch.elapsed,
+          _kMaxDuration - clock.elapsed,
         )) ...[
           .fromPositions(open.endPosition, close.startPosition),
           .fromPositions(open.startPosition, close.endPosition),
