@@ -12,7 +12,7 @@ import 'package:fonaco/src/platform/immediate_frames.dart';
 
 import '../support/test_engine.dart';
 
-const _ms = Duration(milliseconds: 1);
+const _kMs = Duration(milliseconds: 1);
 
 class _TestDrawer implements ImmediateFrameDrawer {
   @override
@@ -55,7 +55,7 @@ void main() {
         ),
       );
       binding.addPersistentFrameCallback((_) => engine.render(built));
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
     }),
   );
 
@@ -72,7 +72,7 @@ void main() {
       ..keepsPlace = true
       ..reports = true;
     drawer = create()..isWanted = true;
-    await time.pass(_ms * 1100);
+    await time.pass(_kMs * 1100);
     engine
       ..pictures.clear()
       ..lost.clear()
@@ -82,7 +82,7 @@ void main() {
   tearDown(() async {
     onBuild = null;
     drawer.isWanted = false;
-    await time.pass(_ms * 5000);
+    await time.pass(_kMs * 5000);
     expect(time.hasEvents, isFalse, reason: 'something runs at rest');
     expect(binding.timingsListenerCount, listenerCount);
     expect(engine.hasRequest, isFalse);
@@ -114,7 +114,7 @@ void main() {
     expect(drawer.isWorking, isTrue);
     await untilTurn();
     final start = time.now;
-    final letter = await type(_ms * 400);
+    final letter = await type(_kMs * 400);
     expect(engine.pictures, [(at: start, content: letter, isImmediate: true)]);
     expect(engine.lost, isEmpty);
     // That which the framework had asked for.
@@ -123,26 +123,26 @@ void main() {
 
   test('without asking a change comes with its frame, as always', () async {
     text.value = 'other';
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
     expect(contents(), ['other']);
     expect(immediate(), [false]);
   });
 
   test('nothing new needs no picture', () async {
     drawer.ask();
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
     expect(engine.pictures, isEmpty);
     expect(engine.beginCount, 0);
   });
 
   test('a second letter in the same turn comes with the frame', () async {
     await untilTurn();
-    final letters = [await type(_ms * 5), await type(_ms * 400)];
+    final letters = [await type(_kMs * 5), await type(_kMs * 400)];
     expect(contents(), letters);
     expect(immediate(), [true, false]);
     engine.pictures.clear();
     await type();
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
     expect(immediate(), [true]);
   });
 
@@ -150,13 +150,13 @@ void main() {
     await untilTurn();
     await type();
     engine.pictures.clear();
-    await time.pass(_ms * 100);
+    await time.pass(_kMs * 100);
     engine.pictures.clear();
     text.value = 'a';
     drawer.ask();
     text.value = 'ab';
     drawer.ask();
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
     expect(contents(), ['ab']);
     expect(immediate(), [true]);
   });
@@ -164,8 +164,8 @@ void main() {
   test(
     'a key that is held down: each letter at once, no more pictures',
     () async {
-      final letters = [for (var i = 0; i < 30; i++) await type(_ms * 33)];
-      await time.pass(_ms * 400);
+      final letters = [for (var i = 0; i < 30; i++) await type(_kMs * 33)];
+      await time.pass(_kMs * 400);
       expect(contents(), letters);
       expect(immediate(), everyElement(isTrue));
       expect(engine.beginCount, 30);
@@ -174,12 +174,12 @@ void main() {
 
   test('a held key finds back after a picture between', () async {
     await untilTurn();
-    await type(_ms * 5);
+    await type(_kMs * 5);
     for (var i = 0; i < 10; i++) {
-      await type(_ms * 33);
+      await type(_kMs * 33);
     }
     expect(immediate().skip(3), everyElement(isTrue));
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
   });
 
   test(
@@ -189,12 +189,12 @@ void main() {
       await untilTurn();
       final start = time.now;
       for (var i = 0; i < 100; i++) {
-        last = await type(_ms * 7);
+        last = await type(_kMs * 7);
       }
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
       expect(engine.lost, isEmpty);
       expect(contents().last, last);
-      final turns = _ms * 700 ~/ TestEngine.turn.inMicroseconds;
+      final turns = _kMs * 700 ~/ TestEngine.turn.inMicroseconds;
       expect(
         engine.pictures.length,
         lessThanOrEqualTo(turns.inMicroseconds + 2),
@@ -210,11 +210,11 @@ void main() {
     () async {
       await untilTurn();
       hasMoreKeys = true;
-      await type(_ms * 2);
-      await type(_ms * 2);
+      await type(_kMs * 2);
+      await type(_kMs * 2);
       expect(engine.pictures, isEmpty);
       hasMoreKeys = false;
-      final last = await type(_ms * 400);
+      final last = await type(_kMs * 400);
       expect(contents(), [last]);
       expect(immediate(), [true]);
     },
@@ -222,7 +222,7 @@ void main() {
 
   test('if more keys wait at the end, the frame brings the text', () async {
     hasMoreKeys = true;
-    final letter = await type(_ms * 400);
+    final letter = await type(_kMs * 400);
     expect(contents(), [letter]);
     expect(immediate(), [false]);
   });
@@ -240,18 +240,18 @@ void main() {
       await untilTurn();
       down(.keyA, .keyA);
       hasMoreKeys = true;
-      final letter = await type(_ms);
+      final letter = await type(_kMs);
       expect(engine.pictures, isEmpty);
       hasMoreKeys = false;
       up(.keyA, .keyA);
-      await time.pass(_ms);
+      await time.pass(_kMs);
       expect(contents(), [letter]);
       expect(immediate(), [true]);
       // Not again with the next one.
       text.value = 'no letter';
       down(.keyB, .keyB);
       up(.keyB, .keyB);
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
       expect(immediate(), [true, false]);
     });
 
@@ -259,16 +259,16 @@ void main() {
       await untilTurn();
       hasMoreKeys = true;
       down(.keyA, .keyA);
-      await type(_ms);
+      await type(_kMs);
       up(.keyA, .keyA);
-      await time.pass(_ms);
+      await time.pass(_kMs);
       hasMoreKeys = false;
       down(.keyB, .keyB);
-      await time.pass(_ms);
+      await time.pass(_kMs);
       expect(engine.pictures, isEmpty);
-      final letter = await type(_ms);
+      final letter = await type(_kMs);
       up(.keyB, .keyB);
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
       expect(contents(), [letter]);
       expect(immediate(), [true]);
     });
@@ -282,7 +282,7 @@ void main() {
     expect(engine.beginCount, lessThanOrEqualTo(62));
     expect(engine.pictures, hasLength(60));
     // Then a letter is at once again.
-    await time.pass(_ms * 60);
+    await time.pass(_kMs * 60);
     await type();
     expect(immediate().last, isTrue);
   });
@@ -290,7 +290,7 @@ void main() {
   test('a cursor that blinks: a place for the letter after it', () async {
     for (var i = 0; i < 4; i++) {
       text.value = 'blink $i';
-      await time.pass(_ms * 500);
+      await time.pass(_kMs * 500);
     }
     expect(engine.pictures, hasLength(4));
     expect(engine.beginCount, 8);
@@ -302,14 +302,14 @@ void main() {
     test('nothing is asked and nothing drawn at once', () async {
       drawer.isWanted = false;
       expect(drawer.isWorking, isFalse);
-      await type(_ms * 500);
+      await type(_kMs * 500);
       text.value = 'other';
-      await time.pass(_ms * 500);
+      await time.pass(_kMs * 500);
       expect(immediate(), [false, false]);
       // The first begin without a picture was asked for before.
       expect(engine.beginCount, 2);
       drawer.isWanted = true;
-      await time.pass(_ms * 50);
+      await time.pass(_kMs * 50);
       engine.pictures.clear();
       await type();
       expect(immediate(), [true]);
@@ -318,12 +318,12 @@ void main() {
     test('a letter that was asked for just before still comes', () async {
       final letter = await type();
       engine.pictures.clear();
-      await time.pass(_ms * 50);
+      await time.pass(_kMs * 50);
       text.value = '$letter+';
       drawer
         ..ask()
         ..isWanted = false;
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
       expect(contents(), ['$letter+']);
       expect(immediate(), [false]);
     });
@@ -341,11 +341,11 @@ void main() {
 
     test('goes on with each frame, and letters come with them', () async {
       unawaited(ticker.start());
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       engine.pictures.clear();
       ticks.clear();
       await untilTurn();
-      final letters = [for (var i = 0; i < 20; i++) await type(_ms * 40)];
+      final letters = [for (var i = 0; i < 20; i++) await type(_kMs * 40)];
       expect(contents(), containsAllInOrder(letters));
       expect(immediate(), everyElement(isFalse));
       expect(ticks, hasLength(engine.pictures.length));
@@ -354,13 +354,13 @@ void main() {
         expect((tick - ticks[i - 1]).inMilliseconds, inInclusiveRange(16, 17));
       }
       ticker.stop();
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
     });
 
     test('that starts with a letter after a pause starts at 0', () async {
       await time.pass(const Duration(seconds: 30));
       unawaited(ticker.start());
-      await type(_ms * 100);
+      await type(_kMs * 100);
       expect(immediate().first, isTrue);
       expect(ticks.first, Duration.zero);
       expect(ticks[1], lessThanOrEqualTo(TestEngine.turn * 2));
@@ -370,7 +370,7 @@ void main() {
       // None is lost when the begin was asked for before the letter was drawn.
       expect(ticks.length, inInclusiveRange(6, 8));
       ticker.stop();
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
     });
   });
 
@@ -381,13 +381,13 @@ void main() {
     );
     await untilTurn();
     // Asked for just before the turn, and drawn just after it.
-    await time.pass(_ms * 15);
+    await time.pass(_kMs * 15);
     text.value = 'a';
     await type();
-    engine.onBeginFrame!(time.now - _ms * 100);
+    engine.onBeginFrame!(time.now - _kMs * 100);
     engine.onDrawFrame!();
     text.value = 'late';
-    await time.pass(_ms * 100);
+    await time.pass(_kMs * 100);
     for (final (i, stamp) in stamps.indexed.skip(1)) {
       expect(stamp, greaterThanOrEqualTo(stamps[i - 1]));
     }
@@ -423,7 +423,7 @@ void main() {
         engine.onBeginFrame!(time.now + TestEngine.turn);
         engine.onDrawFrame!();
       });
-      final letter = await type(_ms * 100);
+      final letter = await type(_kMs * 100);
       expect(contents(), [letter, letter]);
       expect(immediate(), [true, false]);
       expect(isLate, isTrue);
@@ -440,11 +440,11 @@ void main() {
     text.addListener(onText);
     final letter = text.value = 'first';
     drawer.ask();
-    await time.pass(_ms);
+    await time.pass(_kMs);
     // Before the picture, so it is in the same one.
     expect(contents(), ['$letter formatted']);
-    time.at(time.now + _ms * 3, () => text.value = 'later');
-    await time.pass(_ms * 400);
+    time.at(time.now + _kMs * 3, () => text.value = 'later');
+    await time.pass(_kMs * 400);
     expect(contents(), ['first formatted', 'later']);
   });
 
@@ -455,10 +455,10 @@ void main() {
     FlutterError.onError = (details) => errors.add(details.exception);
     final letters = <String>[];
     onBuild = () => throw StateError('no');
-    await type(_ms * 100);
+    await type(_kMs * 100);
     expect(errors, [isStateError]);
     onBuild = null;
-    letters.add(await type(_ms * 400));
+    letters.add(await type(_kMs * 400));
     expect(contents().last, letters.last);
     expect(immediate(), [true, true]);
   });
@@ -467,7 +467,7 @@ void main() {
     test('a frame that nobody here has asked for', () async {
       // As `ForceRedraw` does.
       engine.scheduleFrame();
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       expect(engine.pictures, hasLength(1));
     });
 
@@ -475,27 +475,27 @@ void main() {
       await type();
       engine.pictures.clear();
       binding.handleMetricsChanged();
-      await time.pass(_ms * 5);
+      await time.pass(_kMs * 5);
       engine.scheduleFrame();
-      await time.pass(_ms * 15);
+      await time.pass(_kMs * 15);
       // The one with the new size, whatever was asked for before.
       expect(engine.pictures, hasLength(1));
       engine.scheduleFrame();
       await time.pass(TestEngine.turn);
       expect(engine.pictures, hasLength(2));
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       await type();
       expect(immediate(), [false, false, true]);
     });
 
     test('hot reload', () async {
       time.zone.run(binding.scheduleWarmUpFrame);
-      await time.pass(_ms);
+      await time.pass(_kMs);
       expect(immediate(), [true]);
       // It has taken the place, and nobody has asked for another one yet.
       final letter = await type();
       expect(engine.lost, isEmpty);
-      await time.pass(_ms * 400);
+      await time.pass(_kMs * 400);
       expect(contents().last, letter);
       expect(engine.lost, isEmpty);
     });
@@ -505,15 +505,15 @@ void main() {
     void set(List<AppLifecycleState> states) =>
         states.forEach(binding.handleAppLifecycleStateChanged);
     set([.inactive, .hidden]);
-    await time.pass(_ms * 100);
+    await time.pass(_kMs * 100);
     engine
       ..pictures.clear()
       ..beginCount = 0;
-    await type(_ms * 500);
+    await type(_kMs * 500);
     expect(engine.pictures, isEmpty);
     expect(engine.beginCount, 0);
     set([.inactive, .resumed]);
-    await time.pass(_ms * 400);
+    await time.pass(_kMs * 400);
     expect(contents().last, text.value);
     await type();
     expect(immediate().last, isTrue);
@@ -522,34 +522,34 @@ void main() {
   group('trust', () {
     test('there is one picture for trial, which shows nothing new', () async {
       drawer.isWanted = false;
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       text.value = 'known';
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       engine.pictures.clear();
       drawer = create()..isWanted = true;
       expect(drawer.isWorking, isFalse);
-      await time.pass(_ms * 30);
+      await time.pass(_kMs * 30);
       expect(contents(), ['known']);
       expect(immediate(), [true]);
       expect(drawer.isWorking, isFalse);
-      final letter = await type(_ms * 100);
+      final letter = await type(_kMs * 100);
       expect(contents(), ['known', letter]);
       expect(immediate(), [true, false]);
-      await time.pass(_ms * 1000);
+      await time.pass(_kMs * 1000);
       expect(drawer.isWorking, isTrue);
       expect(engine.pictures, hasLength(2));
     });
 
     test('no letter is lost in an engine that keeps no place', () async {
       drawer.isWanted = false;
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       drawer = create()..isWanted = true;
       engine
         ..keepsPlace = false
         ..pictures.clear();
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       expect(engine.lost, [text.value]);
-      final letters = [for (var i = 0; i < 40; i++) await type(_ms * 50)];
+      final letters = [for (var i = 0; i < 40; i++) await type(_kMs * 50)];
       expect(contents(), containsAllInOrder(letters));
       // The picture for trial, which had nothing new. No letter was lost.
       expect(engine.lost, hasLength(1));
@@ -558,7 +558,7 @@ void main() {
 
     test('that picture waits while there is something new', () async {
       drawer.isWanted = false;
-      await time.pass(_ms * 100);
+      await time.pass(_kMs * 100);
       await untilTurn();
       engine.pictures.clear();
       drawer = create()..isWanted = true;
@@ -569,19 +569,19 @@ void main() {
         text.value = 'new';
         engine.onBeginFrame = begin;
       };
-      await time.pass(_ms * 200);
+      await time.pass(_kMs * 200);
       expect(contents(), ['new', 'new']);
       expect(immediate(), [false, true]);
     });
 
     test('a lost picture is drawn again, and it ends', () async {
-      await type(_ms * 100);
+      await type(_kMs * 100);
       engine.keepsPlace = false;
-      await type(_ms * 30);
+      await type(_kMs * 30);
       engine.pictures.clear();
-      final letter = await type(_ms * 30);
+      final letter = await type(_kMs * 30);
       expect(engine.lost, isNotEmpty);
-      await time.pass(_ms * 3000);
+      await time.pass(_kMs * 3000);
       expect(contents().last, letter);
       expect(drawer.isWorking, isFalse);
       expect(binding.timingsListenerCount, listenerCount);
@@ -590,15 +590,15 @@ void main() {
         ..lost.clear()
         ..pictures.clear()
         ..beginCount = 0;
-      await type(_ms * 100);
-      await type(_ms * 5000);
+      await type(_kMs * 100);
+      await type(_kMs * 5000);
       expect(immediate(), [false, false]);
       expect(engine.beginCount, 2);
       // Also for the next text.
       drawer
         ..isWanted = false
         ..isWanted = true;
-      await time.pass(_ms * 2000);
+      await time.pass(_kMs * 2000);
       expect(engine.beginCount, 2);
       expect(drawer.isWorking, isFalse);
     });
@@ -607,14 +607,14 @@ void main() {
       expect(binding.timingsListenerCount, listenerCount);
       await type();
       expect(binding.timingsListenerCount, listenerCount + 1);
-      await time.pass(_ms * 1100);
+      await time.pass(_kMs * 1100);
       expect(binding.timingsListenerCount, listenerCount);
       expect(time.hasEvents, isFalse);
     });
 
     test('it goes on for as long as somebody types', () async {
       for (var i = 0; i < 60; i++) {
-        await type(_ms * 100);
+        await type(_kMs * 100);
       }
       expect(drawer.isWorking, isTrue);
       expect(immediate(), everyElement(isTrue));
@@ -622,12 +622,12 @@ void main() {
     });
 
     test('a computer that has slept has lost nothing', () async {
-      final letter = await type(_ms * 100);
+      final letter = await type(_kMs * 100);
       // No event came meanwhile, and the timers come before the engine tells.
       final reports = engine.onReportTimings!;
       engine.onReportTimings = null;
       time.now += const Duration(hours: 1);
-      await time.pass(_ms);
+      await time.pass(_kMs);
       expect(drawer.isWorking, isTrue);
       engine.onReportTimings = reports;
       reports([
