@@ -155,18 +155,43 @@ void main() {
     expect(File(results).readAsStringSync(), File(cases).readAsStringSync());
   });
 
+  test('JavaScript runs lines side by side', () async {
+    final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
+    File(cases).writeAsStringSync('1\n2\n');
+    final result = await runBatches(
+      cases,
+      results,
+      '(line) => new Promise((done) => setTimeout(() => done(process.pid), 200))',
+    );
+    expect(result.stderr, isEmpty);
+    expect(File(results).readAsLinesSync().toSet(), hasLength(2));
+  });
+
   test('JavaScript fails when a line does, and does not wait', () async {
     final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
     for (final failure in ["throw new Error('no')", 'process.exit(0)']) {
+      // The first line never ends.
       File(cases).writeAsStringSync('1\n2\n3\n');
       final result = await runBatches(
         cases,
         results,
-        '(line) => { if (line === "2") { $failure; } return line; }',
+        '(line) => { while (line === "1"); if (line === "2") { $failure; } return line; }',
       );
       expect(result.exitCode, 1, reason: failure);
       expect(result.stderr, contains('A process that ran batches ended'));
     }
+  });
+
+  test('JavaScript fails when something fails after the last result', () async {
+    final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
+    File(cases).writeAsStringSync('1\n');
+    final result = await runBatches(
+      cases,
+      results,
+      "(line) => { setTimeout(() => { throw new Error('late'); }, 200); return line; }",
+    );
+    expect(result.exitCode, 1);
+    expect(result.stderr, contains('late'));
   });
 
   test('a file that ends early is an error', () {

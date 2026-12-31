@@ -18,9 +18,17 @@ export async function runBatches(casesPath, resultsPath, run) {
 	}
 	const helpers = Array.from({ length: availableParallelism() }, () =>
 		fork(process.argv[1], process.argv.slice(2), { serialization: 'advanced' }));
+	let isDone = false;
 	for (const helper of helpers) {
 		helper.on('exit', (code, signal) => {
+			if (isDone && code === 0) {
+				return;
+			}
 			console.error(`A process that ran batches ended with ${signal ?? code}.`);
+			// One that is in a loop would keep the output open, for which the caller waits.
+			for (const other of helpers) {
+				other.kill('SIGKILL');
+			}
 			process.exit(1);
 		});
 	}
@@ -54,9 +62,10 @@ export async function runBatches(casesPath, resultsPath, run) {
 	} finally {
 		closeSync(results);
 	}
+	// Then they end by themselves, after what the last lines may have left to do.
+	isDone = true;
 	for (const helper of helpers) {
-		helper.removeAllListeners('exit');
-		helper.kill();
+		helper.disconnect();
 	}
 }
 
