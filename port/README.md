@@ -75,7 +75,7 @@ CI runs the tests of `fonaco` on macOS with an Apple chip. GitHub often has no s
 
 The tests take 2 minutes on Intel and 48 seconds on an Apple chip. GitHub has announced this image [until August 2027](https://github.com/actions/runner-images/issues/13045) and none for Intel after it.
 
-CI also runs on Windows, when a change concerns more than documents: the tests of `tools`, `parity`, `donaco` on the VM and `fonaco`, and the comparison of the view with 100 inputs. `gates` does not ask for this job yet.
+CI also runs on Windows, when a change concerns a file that these tests read: the tests of `tools`, `parity`, `donaco` on the VM and `fonaco`, and the comparison of the view with 100 inputs. `gates` needs both parts to pass, and takes a skipped job only when the plan says that the change does not concern it. The owner agreed on 2026-12-31. No other machine stands in when GitHub has none: `gates` is red then, and says to start the failed jobs again. In 241 rounds from 2026-12-28 to 31 GitHub never gave such a job up. A machine came after 70 seconds in the median and 19 minutes at the most, and a job then took 6 minutes, 8 at the most. Five rounds were red, four of them on Windows alone.
 
 Parity and `check_tests.dart` need `dart run tools/fetch_upstream.dart` and `npm ci --prefix parity`. The tests of `donaco` that read the fixtures of the diff, and those of `dextmate` that read the cases of Oniguruma, need only the first. Mutation uses the results the last parity run stored.
 
