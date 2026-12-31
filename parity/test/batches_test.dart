@@ -90,6 +90,17 @@ void main() {
     }
   });
 
+  /// Runs the function [run] of JavaScript for each line of the file [cases].
+  Future<ProcessResult> runBatches(String cases, String results, String run) {
+    final program = File('${directory.path}/run.mjs')
+      ..writeAsStringSync(
+        'import { runBatches } from '
+        '${jsonEncode('${File('batches.mjs').absolute.uri}')};\n'
+        'await runBatches(...process.argv.slice(2), $run);\n',
+      );
+    return Process.run('node', [program.path, cases, results]);
+  }
+
   test('reads back what it wrote', () async {
     final batches = [
       {
@@ -104,32 +115,58 @@ void main() {
     ]);
   });
 
-  test('JavaScript reads what Dart wrote, also over the end of a piece', () async {
-    final batches = [
-      {
-        'a': ['\n\r\u2028', 1],
-      },
-      // Longer than the pieces of 1 MiB, which end within a character here.
-      {
-        'b': ['\u20AC' * 1000000, 'x' * 3000000],
-      },
-      {'c': <Object?>[]},
-    ];
+  test(
+    'JavaScript reads what Dart wrote, also over the end of a piece',
+    () async {
+      final batches = [
+        {
+          'a': ['\n\r\u2028', 1],
+        },
+        // Longer than the pieces of 1 MiB, which end within a character here.
+        {
+          'b': ['\u20AC' * 1000000, 'x' * 3000000],
+        },
+        {'c': <Object?>[]},
+      ];
+      final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
+      writeBatches(cases, batches);
+      final result = await runBatches(cases, results, '(line) => line');
+      expect(result.stderr, isEmpty);
+      expect(
+        File(results).readAsStringSync() == File(cases).readAsStringSync(),
+        isTrue,
+      );
+    },
+  );
+
+  test('JavaScript keeps the order when a line takes longer', () async {
     final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
-    writeBatches(cases, batches);
-    final result = await Process.run('node', [
-      '--input-type=module',
-      '--eval',
-      'import { runBatches } from ${jsonEncode('${File('batches.mjs').absolute.uri}')};'
-          'await runBatches(...process.argv.slice(1), (line) => line);',
+    // More lines than processes may have at once, and the first is the last ready.
+    final count = 5 * Platform.numberOfProcessors;
+    File(cases).writeAsStringSync(
+      [for (var i = 0; i < count; i++) '${i == 0 ? 500 : i * 7 % 5}\n'].join(),
+    );
+    final result = await runBatches(
       cases,
       results,
-    ]);
-    expect(result.stderr, isEmpty);
-    expect(
-      File(results).readAsStringSync() == File(cases).readAsStringSync(),
-      isTrue,
+      '(line) => new Promise((done) => setTimeout(() => done(line), +line))',
     );
+    expect(result.stderr, isEmpty);
+    expect(File(results).readAsStringSync(), File(cases).readAsStringSync());
+  });
+
+  test('JavaScript fails when a line does, and does not wait', () async {
+    final (cases, results) = ('${directory.path}/a', '${directory.path}/b');
+    for (final failure in ["throw new Error('no')", 'process.exit(0)']) {
+      File(cases).writeAsStringSync('1\n2\n3\n');
+      final result = await runBatches(
+        cases,
+        results,
+        '(line) => { if (line === "2") { $failure; } return line; }',
+      );
+      expect(result.exitCode, 1, reason: failure);
+      expect(result.stderr, contains('A process that ran batches ended'));
+    }
   });
 
   test('a file that ends early is an error', () {
