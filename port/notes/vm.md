@@ -22,6 +22,8 @@ What it did here, before the repair:
 
 So builds for release were right, but debug builds and tests were not. That releases were right came from the shape of the program, not from a rule: a small program with the same form is wrong there from the first call.
 
+The three commands for brackets were the first case. They are one class with a function since then, which would no longer be needed.
+
 **The rule:** a base with type parameters does not call such a method on `this`, but through a getter that returns `this`:
 
 ```dart
