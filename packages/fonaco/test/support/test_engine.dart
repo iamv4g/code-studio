@@ -79,6 +79,9 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
   final List<Object?> lost = [];
   int beginCount = 0;
 
+  /// Where the last picture outside of a frame was asked for.
+  Zone? warmUpZone;
+
   bool _isRequested = false;
   Timer? _request;
   bool _hasPlace = false;
@@ -137,6 +140,7 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
     required VoidCallback beginFrame,
     required VoidCallback drawFrame,
   }) {
+    warmUpZone = Zone.current;
     Timer.run(beginFrame);
     Timer.run(drawFrame);
   }

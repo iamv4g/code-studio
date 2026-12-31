@@ -739,6 +739,27 @@ void main() {
     });
   });
 
+  test(
+    'frames run where it was switched on, not where the focus came',
+    () async {
+      final previous = ImmediateFrames.hasMoreKeys;
+      ImmediateFrames.hasMoreKeys = () => false;
+      addTearDown(() {
+        ImmediateFrames.isEnabled = false;
+        ImmediateFrames.drawer = null;
+        ImmediateFrames.hasMoreKeys = previous;
+      });
+      final main = time.zone.fork();
+      main.run(() => ImmediateFrames.isEnabled = true);
+      final added = time.zone.fork().run(ImmediateFrames.addText);
+      engine
+        ..beginNow(time.now)
+        ..drawNow();
+      expect(engine.warmUpZone, same(main));
+      added.dispose();
+    },
+  );
+
   test('elsewhere than on Windows nothing happens', () {
     final (begin, draw) = (engine.onBeginFrame, engine.onDrawFrame);
     ImmediateFrames.isEnabled = true;

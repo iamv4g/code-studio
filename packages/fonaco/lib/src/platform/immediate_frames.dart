@@ -37,6 +37,8 @@ abstract final class ImmediateFrames {
   static int _textCount = 0;
   @visibleForTesting
   static ImmediateFrameDrawer? drawer;
+  @visibleForTesting
+  static bool Function()? hasMoreKeys = kPlatformHasMoreKeys;
 
   /// Says that a text can be typed until the result is disposed.
   @internal
@@ -56,7 +58,7 @@ abstract final class ImmediateFrames {
   static void _update() {
     final isWanted = _isEnabled && _textCount > 0;
     if (isWanted && drawer == null) {
-      if (kPlatformHasMoreKeys case final hasMoreKeys?
+      if (hasMoreKeys case final hasMoreKeys?
           when ImmediateFrameDrawer.isPossible) {
         drawer = _zone.run(
           () => ImmediateFrameDrawer(hasMoreKeys: hasMoreKeys),
