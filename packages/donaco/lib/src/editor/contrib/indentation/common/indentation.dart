@@ -226,7 +226,9 @@ class _Reindenter._(
     _next = _indentation;
     if (_rules.shouldIndentNextLine(base)) {
       _next = _converter.shiftIndent(own);
-      _open = (indentation: own, endsBlock: _rules.shouldDecrease(base));
+      if (_hasCode(base)) {
+        _open = (indentation: own, endsBlock: _rules.shouldDecrease(base));
+      }
     }
   }
 

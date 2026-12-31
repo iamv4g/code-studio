@@ -196,6 +196,10 @@ class A {
         reindent('for (;;)\n    if (x)\n            {'),
         'for (;;)\n    if (x)\n    {',
       );
+      // The brace can also be on the line of one that indents only the next line.
+      expect(reindent('if (x)\n{ (y) =>\nz'), 'if (x)\n{ (y) =>\n    z');
+      // As in VS Code, a comment in the first line indents the next one.
+      expect(reindent('// x =>\n{\n}'), '// x =>\n    {\n}');
       // Not a brace of the text of a comment
       expect(
         reindent('if (x)\n    /*\n{ */\n    a'),

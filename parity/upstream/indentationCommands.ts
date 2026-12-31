@@ -101,6 +101,9 @@ function hasCode(model: ITextModel, line: number): boolean {
 function findIndentation(model: ITextModel, service: ILanguageConfigurationService, { above, outer }: { above: number; outer: number }, line: number, moved: Map<number, string>): string | undefined {
 	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
 	const indentsNext = (line: number) => rules.shouldIndentNextLine(line) && !rules.shouldIncrease(line);
+	const indentationOf = (line: number) => moved.get(line) ?? /^[ \t]*/.exec(model.getLineContent(line))![0];
+	const lastWithCode = (lines: number[]) => lines.filter(i => (hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
+	const isBrace = (line: number) => /^[ \t]*\{/.test(model.getLineContent(line)) && !startsInString(model, line) && !startsInComment(model, line);
 	/** The lines from `start` on that count. A blank line ends the wait for a statement only below `} while (x)`. */
 	const linesFrom = (start: number) => {
 		const lines: number[] = [];
@@ -114,6 +117,11 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 				lines.push(i);
 			}
 			isBegun ||= !rules.shouldIgnore(i);
+			// `{ x =>` below `if (x)` has the indentation of the `if`, so that both indent the next line by one level only.
+			const last = lastWithCode(lines.slice(0, -1));
+			if (lines.at(-1) === i && last && isBrace(i) && indentsNext(last) && indentsNext(i)) {
+				lines.pop();
+			}
 		}
 		return lines;
 	};
@@ -123,9 +131,8 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 		lines = linesFrom(outer);
 	}
 	const old = /^[ \t]*/.exec(model.getLineContent(line))![0];
-	const indentationOf = (line: number) => moved.get(line) ?? /^[ \t]*/.exec(model.getLineContent(line))![0];
-	if (model.getLineContent(line)[old.length] === '{' && !startsInString(model, line)) {
-		const last = lines.filter(i => (hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
+	if (isBrace(line)) {
+		const last = lastWithCode(lines);
 		if (last && indentsNext(last)) {
 			const { indentSize, insertSpaces } = model.getOptions();
 			return indentationOf(last) === old ? undefined : normalizeIndentation(indentationOf(last), indentSize, insertSpaces);
