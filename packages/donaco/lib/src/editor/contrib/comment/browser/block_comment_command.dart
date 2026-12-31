@@ -90,7 +90,7 @@ List<SingleEditOperation> removeBlockComment(
 
 /// The place of the last [token] in [line] that begins at [offset] or before it, or -1.
 int lastIndexOfToken(String line, String token, int offset) =>
-    line.lastIndexOf(token, math.min(offset, line.length));
+    offset < 0 ? -1 : line.lastIndexOf(token, math.min(offset, line.length));
 
 /// The place of the first [token] in [line] that begins at [offset] or after it, or -1.
 /// The [offset] is not behind the end of the line.
