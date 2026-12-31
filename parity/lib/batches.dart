@@ -20,16 +20,19 @@ const batchSize = 1000;
 ///
 /// It also generates the others, because an input takes as many numbers of the
 /// sequence as it needs. So all parts together have the inputs of the whole run.
+///
+/// The inputs have other characters for [leftOut], where those would matter.
 Iterable<Map<String, Object?>> generateBatches(
   List<(Scenario, Rng)> scenarios,
   int count, {
   Part part = const Part.whole(),
+  Set<int> leftOut = const {},
 }) sync* {
   for (final (scenario, rng) in scenarios) {
     for (var start = 0; start < count; start += batchSize) {
       final inputs = [
         for (var i = start; i < count && i < start + batchSize; i++)
-          scenario.generate(rng),
+          scenario.leaveOut(scenario.generate(rng), leftOut),
       ];
       if (part.has(start ~/ batchSize)) yield {scenario.name: inputs};
     }

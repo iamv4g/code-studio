@@ -36,12 +36,26 @@ class ChangeCaseScenario extends Scenario {
             _pieces[rng.below(rng.below(3) == 0 ? _pieces.length : 22)],
         ].join();
 
+  /// A block with such characters becomes a list of those to take.
+  @override
+  Object? leaveOut(Object? input, Set<int> characters) {
+    if (input is! int) return input;
+    final block = _charactersOf(input);
+    return block.any(characters.contains)
+        ? [for (final x in block) lastBefore(characters, x)]
+        : input;
+  }
+
+  static List<int> _charactersOf(int block) => [
+    for (var i = 0; i < _blockLength; i++) block * _blockLength + i,
+  ];
+
   @override
   Object? run(Object? input) {
-    if (input case final int block) {
-      final first = block * _blockLength;
+    if (input is int) input = _charactersOf(input);
+    if (input case final List<Object?> block) {
       final text = StringBuffer();
-      for (var i = first; i < first + _blockLength; i++) {
+      for (final i in block.cast<int>()) {
         // Also what a word around it does.
         if (!isSurrogate(i)) {
           text.write(
