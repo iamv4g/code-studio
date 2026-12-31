@@ -16,6 +16,7 @@ import 'scenarios/code_editor.dart';
 import 'scenarios/collation.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
+import 'scenarios/comments.dart';
 import 'scenarios/completion_item_kinds.dart';
 import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
@@ -173,6 +174,7 @@ const scenarios = <Scenario>[
   LineProjectionScenario(),
   LinesLayoutScenario(),
   LinesOperationsScenario(),
+  CommentsScenario(),
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),
   SequenceOptimizationsScenario(),

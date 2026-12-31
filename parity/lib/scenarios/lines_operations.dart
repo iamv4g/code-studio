@@ -174,13 +174,15 @@ class LinesOperationsScenario extends Scenario {
   }
 }
 
-/// As much of an editor as the commands need, which the benchmark uses too.
+/// As much of an editor as the commands need, which the scenario `comments` and the
+/// benchmarks use too.
 class LinesEditor(
   final TextModel _model,
   @override final ViewModel viewModel, {
   final bool? _trimsStrings,
+  List<EditorCommand<Object?>> commands = LinesCommands.all,
 }) implements ICommandEditor {
-  static final _commands = EditorCommandRegistry(LinesCommands.all);
+  final _commands = EditorCommandRegistry(commands);
 
   bool get _isReadOnly => viewModel.cursorConfig.readOnly;
 

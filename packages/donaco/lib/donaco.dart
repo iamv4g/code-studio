@@ -118,6 +118,7 @@ export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'
     show ClipboardCommand, ClipboardCommands;
+export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
 export 'src/nls.dart' show MessageLookup, messageLookup;

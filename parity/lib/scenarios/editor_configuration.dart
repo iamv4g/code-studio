@@ -293,6 +293,8 @@ Map<String, Object?> _settings(Rng rng, int share) {
       'above': boolean,
       'showLongLineWarning': boolean,
     }),
+    'comments': () =>
+        parts({'insertSpace': boolean, 'ignoreEmptyLines': boolean}),
     'quickSuggestions': () => rng.below(3) == 0
         ? _oneOf(rng, [true, false, 'on', 'inline'])
         : parts({

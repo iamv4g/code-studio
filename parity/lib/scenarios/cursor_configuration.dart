@@ -292,6 +292,10 @@ Object? describeEditorOption(
     hover.above,
     hover.showLongLineWarning,
   ],
+  EditorCommentsOptions(:final insertSpace, :final ignoreEmptyLines) => [
+    insertSpace,
+    ignoreEmptyLines,
+  ],
   EditorQuickSuggestionsOptions(
     :final other,
     :final comments,

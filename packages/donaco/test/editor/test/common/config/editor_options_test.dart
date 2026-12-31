@@ -227,6 +227,11 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     EditorPadding(top: 7, bottom: 8),
     {'top': 7, 'bottom': 8},
   ),
+  .comments: (
+    EditorCommentsOptions(),
+    EditorCommentsOptions(insertSpace: false, ignoreEmptyLines: false),
+    {'insertSpace': false, 'ignoreEmptyLines': false},
+  ),
   .quickSuggestions: (
     EditorQuickSuggestionsOptions(),
     EditorQuickSuggestionsOptions(other: .off, comments: .on, strings: .inline),
@@ -464,6 +469,10 @@ final _allSet = EditorOptions(
   overviewRulerBorder: false,
   overviewRulerLanes: 1,
   padding: const EditorPadding(top: 7, bottom: 8),
+  comments: const EditorCommentsOptions(
+    insertSpace: false,
+    ignoreEmptyLines: false,
+  ),
   quickSuggestions: const EditorQuickSuggestionsOptions(
     other: .off,
     comments: .on,
@@ -1438,6 +1447,13 @@ void main() {
         (it) => it.showLongLineWarning,
       ),
     ], (value) => EditorOptions(hover: value));
+    check<EditorCommentsOptions>(.comments, [
+      (const EditorCommentsOptions(insertSpace: false), (it) => it.insertSpace),
+      (
+        const EditorCommentsOptions(ignoreEmptyLines: false),
+        (it) => it.ignoreEmptyLines,
+      ),
+    ], (value) => EditorOptions(comments: value));
     check<EditorQuickSuggestionsOptions>(.quickSuggestions, [
       (const EditorQuickSuggestionsOptions(other: .off), (it) => it.other),
       (

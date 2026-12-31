@@ -809,6 +809,27 @@ class const EditorHoverOptions({
   };
 }
 
+/// How the commands for comments write them.
+class const EditorCommentsOptions({
+  /// Whether a space comes after the sign of a line comment, and inside of the two
+  /// of a block comment.
+  final bool insertSpace = true,
+
+  /// Whether lines with nothing but white space get no line comment.
+  final bool ignoreEmptyLines = true,
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorCommentsOptions(
+    insertSpace: settings.getBool('insertSpace', true),
+    ignoreEmptyLines: settings.getBool('ignoreEmptyLines', true),
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'insertSpace': insertSpace,
+    'ignoreEmptyLines': ignoreEmptyLines,
+  };
+}
+
 /// Whether suggestions are shown while typing.
 enum QuickSuggestionsValue {
   on,
@@ -1020,6 +1041,12 @@ enum EditorOption<T> {
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
   columnSelection<bool>(_BoolOption(false)),
+  comments<EditorCommentsOptions>(
+    _ObjectOption(
+      EditorCommentsOptions(),
+      fromSettings: EditorCommentsOptions._fromSettings,
+    ),
+  ),
   folding<bool>(_BoolOption(true)),
 
   /// The names of the fonts to look for, as in CSS.
@@ -1930,6 +1957,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoIndentStrategy? autoIndent,
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
+    EditorCommentsOptions? comments,
     bool? folding,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
@@ -2030,6 +2058,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoIndent: ?autoIndent,
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
+         .comments: ?comments,
          .folding: ?folding,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,
