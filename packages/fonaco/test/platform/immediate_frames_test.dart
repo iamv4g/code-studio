@@ -524,6 +524,17 @@ void main() {
     await time.pass(_kMs * 100);
   });
 
+  test('a frame in which this begins is drawn to its end', () async {
+    drawer.isWanted = false;
+    late final ImmediateFrameDrawer other;
+    // As when an animation gives a text the focus.
+    binding.scheduleFrameCallback((_) => other = create()..isWanted = true);
+    text.value = 'focus';
+    await time.pass(TestEngine.turn);
+    expect(contents(), ['focus']);
+    other.isWanted = false;
+  });
+
   test('what an application changes afterwards is not lost', () async {
     await untilTurn();
     void onText() => scheduleMicrotask(() {
@@ -837,9 +848,16 @@ void main() {
         ImmediateFrames.drawer = null;
         ImmediateFrames.hasMoreKeys = previous;
       });
+      ImmediateFrames.addText().dispose();
+      expect(ImmediateFrames.drawer, isNull, reason: 'it is off');
       final main = time.zone.fork();
       main.run(() => ImmediateFrames.isEnabled = true);
+      expect(ImmediateFrames.drawer, isNull, reason: 'there is no text');
       final added = time.zone.fork().run(ImmediateFrames.addText);
+      final first = ImmediateFrames.drawer;
+      expect(first, isNotNull);
+      ImmediateFrames.addText().dispose();
+      expect(ImmediateFrames.drawer, same(first));
       engine
         ..beginNow(time.now)
         ..drawNow();

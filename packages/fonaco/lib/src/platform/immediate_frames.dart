@@ -115,7 +115,7 @@ class ImmediateFrameDrawer({
   bool _hasPlace = false;
 
   /// When somebody typed last, or a text got the focus.
-  int _typedAt = 0;
+  late int _typedAt;
 
   /// Whether the next begin was asked for here, to get a place.
   bool _waitsForPlace = false;
@@ -130,7 +130,7 @@ class ImmediateFrameDrawer({
 
   /// The time of the last frame, and when the engine began one.
   Duration _time = Duration.zero;
-  int _beganAt = 0;
+  late int _beganAt;
 
   /// When the last picture came that was not drawn here.
   int _pictureAt = 0;
