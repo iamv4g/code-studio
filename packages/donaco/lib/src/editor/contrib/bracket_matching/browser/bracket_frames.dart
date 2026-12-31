@@ -10,6 +10,7 @@ import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/model.dart';
 import '../../../common/model/text_model.dart';
+import '../../../common/text_model_bracket_pairs.dart';
 import '../../../common/view_model_event_dispatcher.dart';
 
 /// The brackets with a frame, and whether one of the pair is at a cursor. Those of a pair
@@ -32,9 +33,6 @@ class BracketFrames(
 
   static const _pause = Duration(milliseconds: 50);
 
-  /// For all cursors together, the primary one first. Only a text without a tree needs
-  /// that long. Those that are left then only have the frames of a pair that is close.
-  static const _maxDuration = Duration(milliseconds: 20);
   static const _maxCursors = 100;
 
   final Stopwatch _sinceMove = sinceMove ?? Stopwatch();
@@ -66,7 +64,9 @@ class BracketFrames(
 
   /// The decorations in the text that the editor shows.
   List<({String id, bool isAtCursor})> _shown = const [];
-  bool _hasOwnColor = false;
+
+  /// Whether the theme had a color for those in [_shown].
+  late bool _hasOwnColor;
   bool _isUpdating = false;
 
   /// What a search without a tree has found last. How far it comes in its time is not
@@ -167,7 +167,7 @@ class BracketFrames(
           kEditorBracketMatchForeground,
         ) !=
         null;
-    if (hasOwnColor == _hasOwnColor && _areShown(frames)) return;
+    if (_areShown(frames) && hasOwnColor == _hasOwnColor) return;
     _hasOwnColor = hasOwnColor;
     _editor.changeDecorations((accessor) {
       final ids = accessor.deltaDecorations(
@@ -204,24 +204,12 @@ class BracketFrames(
             )) {
       return last.frames;
     }
-    final stopwatch = Stopwatch()..start();
-    final _Frames frames = {};
-    for (final selection in selections) {
-      if (!selection.isEmpty) continue;
-      final position = selection.position;
-      final maxDuration = _maxDuration - stopwatch.elapsed;
-      final found = option == .always
-          ? brackets.matchOrFindEnclosingBrackets(position, maxDuration)
-          : switch (brackets.matchBracket(position, maxDuration)) {
-              final pair? => (pair: pair, isAtPosition: true),
-              null => null,
-            };
-      if (found case (pair: (final a, final b), :final isAtPosition)) {
-        for (final range in [a, b]) {
-          frames[range] = isAtPosition || (frames[range] ?? false);
-        }
-      }
-    }
+    final frames = findBracketFrames(
+      brackets,
+      selections,
+      findsEnclosing: option == .always,
+      clock: _sinceMove,
+    );
     _found = brackets.hasTree
         ? null
         : (versionId: versionId, selections: selections, frames: frames);
@@ -273,4 +261,38 @@ class BracketFrames(
           )
         : null,
   );
+}
+
+/// For all cursors together, the primary one first. Only a text without a tree needs that
+/// long. Those that are left then only have the frames of a pair that is close.
+const _maxDuration = Duration(milliseconds: 20);
+
+/// The brackets of the pairs at those of [selections] that are empty, and with
+/// [findsEnclosing] of those around them, each with whether a cursor is at its pair.
+/// [clock] has to run.
+Map<Range, bool> findBracketFrames(
+  IBracketPairsTextModelPart brackets,
+  List<Selection> selections, {
+  required bool findsEnclosing,
+  required Stopwatch clock,
+}) {
+  final start = clock.elapsed;
+  final _Frames frames = {};
+  for (final selection in selections) {
+    if (!selection.isEmpty) continue;
+    final position = selection.position;
+    final maxDuration = _maxDuration - (clock.elapsed - start);
+    final found = findsEnclosing
+        ? brackets.matchOrFindEnclosingBrackets(position, maxDuration)
+        : switch (brackets.matchBracket(position, maxDuration)) {
+            final pair? => (pair: pair, isAtPosition: true),
+            null => null,
+          };
+    if (found case (pair: (final a, final b), :final isAtPosition)) {
+      for (final range in [a, b]) {
+        frames[range] = isAtPosition || (frames[range] ?? false);
+      }
+    }
+  }
+  return frames;
 }

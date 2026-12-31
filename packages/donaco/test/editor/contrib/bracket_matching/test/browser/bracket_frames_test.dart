@@ -2,6 +2,9 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/encoded_token_attributes.dart';
 import 'package:donaco/src/editor/common/model/bracket_pairs_text_model_part/colorized_bracket_pairs_decoration_provider.dart'
     show themingRegistry;
+import 'package:donaco/src/editor/common/text_model_bracket_pairs.dart';
+import 'package:donaco/src/editor/contrib/bracket_matching/browser/bracket_frames.dart'
+    show findBracketFrames;
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/timers.dart';
@@ -489,40 +492,57 @@ void main() {
   });
 
   test('all cursors together have one limit of time, the first one before', () {
-    // The pair of the first cursor is far enough for the clock to be looked at, and
-    // the others search all of the text in vain.
+    for (final findsEnclosing in [true, false]) {
+      final clock = _Clock();
+      final brackets = _Brackets(clock);
+      const cursors = [
+        Selection(3, 1, 3, 1),
+        Selection(1, 1, 1, 1),
+        Selection(2, 1, 2, 5), // is not empty
+        Selection(4, 1, 4, 1),
+        Selection(2, 1, 2, 1),
+      ];
+      final frames = findBracketFrames(
+        brackets,
+        cursors,
+        findsEnclosing: findsEnclosing,
+        clock: clock,
+      );
+      expect(brackets.questions, const [(3, 20), (1, 11), (4, 2), (2, -7)]);
+      expect(frames, {
+        const Range(1, 1, 1, 2): true,
+        const Range(1, 9, 1, 10): true,
+      });
+    }
+  });
+
+  test('a long search is not made again for the same cursors', () {
+    // Each cursor is searched for in all of the text, as there is no pair around.
     final text = [
-      for (var i = 0; i < 100; i++) 'a',
+      '(a)',
       for (var i = 0; i < 170000; i++) 'a (b) c (d) e (f) g (h) i (j) k',
-      '(',
-      for (var i = 0; i < 150; i++) 'a',
-      ')',
     ].join('\n');
     withTimers((timers) {
       clock = timers;
       final editor = create(timers, text);
       expect(editor.text.bracketPairs.hasTree, false);
-      editor.selections = [
-        const Selection(170101, 2, 170101, 2),
-        for (var i = 1; i < 100; i++) Selection(i, 1, i, 1),
+      editor.selections = const [
+        Selection(1, 1, 1, 1),
+        Selection(80000, 1, 80000, 1),
       ];
+      timers.elapse(50);
+      expect(framesOf(editor), pair(1, 3, isAtCursor: true));
       final frames = editor.getContribution(contribution)!;
-      Duration timeOf(void Function() run) {
-        final stopwatch = Stopwatch()..start();
-        run();
-        return stopwatch.elapsed;
-      }
-
-      expect(timeOf(frames.update), lessThan(const Duration(seconds: 1)));
-      final shown = framesOf(editor);
-      expect(shown, [
-        frame(1, line: 170101, isAtCursor: true),
-        frame(1, line: 170252, isAtCursor: true),
-      ]);
-      // The same question is not searched again, which would take 20 ms each time.
-      final times = [for (var i = 0; i < 5; i++) timeOf(frames.update)]..sort();
+      final times = [
+        for (var i = 0; i < 5; i++)
+          () {
+            final stopwatch = Stopwatch()..start();
+            frames.update();
+            return stopwatch.elapsed;
+          }(),
+      ]..sort();
       expect(times.first, lessThan(const Duration(milliseconds: 15)));
-      expect(framesOf(editor), shown);
+      expect(framesOf(editor), pair(1, 3, isAtCursor: true));
     });
   });
 
@@ -545,4 +565,36 @@ void main() {
       expect(timers.activeCount, 0);
     });
   });
+}
+
+/// Has one pair, and each question about a line takes 9 ms.
+class _Brackets(final _Clock _clock) implements IBracketPairsTextModelPart {
+  static const _pair = (Range(1, 1, 1, 2), Range(1, 9, 1, 10));
+
+  final List<(int, int?)> questions = [];
+
+  @override
+  (Range, Range)? matchBracket(Position position, [Duration? maxDuration]) {
+    questions.add((position.lineNumber, maxDuration?.inMilliseconds));
+    _clock.elapsed += const Duration(milliseconds: 9);
+    return _pair;
+  }
+
+  @override
+  ({(Range, Range) pair, bool isAtPosition})? matchOrFindEnclosingBrackets(
+    Position position, [
+    Duration? maxDuration,
+  ]) => (pair: matchBracket(position, maxDuration)!, isAtPosition: true);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Clock() implements Stopwatch {
+  /// It has run for a while.
+  @override
+  Duration elapsed = const Duration(seconds: 1);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
