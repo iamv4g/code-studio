@@ -411,7 +411,7 @@ jobs:
 
   # What a user of Windows gets: the tests, and the view beside that of VS Code.
   # The comparison has fewer inputs than on Linux, because it takes longer here.
-  # `gates` does not ask for this job, and one round shows all that is red.
+  # `gates` needs both parts, and one round shows all that is red.
   windows:
     name: Windows (${{ matrix.part }})
     needs: macos-plan
@@ -468,11 +468,12 @@ jobs:
         run: dart run parity/bin/view.dart --cases=100
 
   # `main` requires this check. It must fail, not be skipped, when a part of
-  # `parity`, of the faults or of the tests of `fonaco` fails, or `memory` or
-  # `view`: GitHub takes a skipped check for a passed one. `tools/faults_gate.sh`
-  # tells the two apart for the faults, and `tools/macos_gate.sh` for macOS.
+  # `parity`, of the faults, of the tests of `fonaco` or of Windows fails, or
+  # `memory` or `view`: GitHub takes a skipped check for a passed one.
+  # `tools/faults_gate.sh` tells the two apart for the faults, and
+  # `tools/macos_gate.sh` and `tools/windows_gate.sh` for macOS and Windows.
   gates:
-    needs: [parity, memory, view, fault-plan, faults, fonaco, macos-plan, fonaco-macos, macos-missed, fonaco-macos-intel]
+    needs: [parity, memory, view, fault-plan, faults, fonaco, macos-plan, fonaco-macos, macos-missed, fonaco-macos-intel, windows]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -533,3 +534,10 @@ jobs:
           MISSED: ${{ needs.macos-missed.outputs.missed }}
           INTEL: ${{ needs.fonaco-macos-intel.result }}
         run: tools/macos_gate.sh
+      - name: The tests and the view pass on Windows
+        if: always()
+        env:
+          PLAN: ${{ needs.macos-plan.result }}
+          WANTED: ${{ needs.macos-plan.outputs.windows }}
+          WINDOWS: ${{ needs.windows.result }}
+        run: tools/windows_gate.sh
