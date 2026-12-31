@@ -68,6 +68,29 @@ void main() {
       testVisibleColumnFromColumn('📚az', 4, 5, 4);
     });
 
+    test('visibleColumnFromColumn behind ASCII, not in upstream', () {
+      for (final (text, expected) in const [
+        ('\tab ', [0, 4, 5, 6, 7]),
+        ('ab漢c', [0, 1, 2, 4, 5]),
+        ('漢a', [0, 2, 3]),
+        // One grapheme from `e` on
+        ('ae\u0301b', [0, 1, 2, 2, 3]),
+        ('a\r\nb\u0001\u007f', [0, 1, 2, 2, 3, 4, 5]),
+        ('a😀', [0, 1, 2, 3]),
+      ]) {
+        expect(
+          [
+            for (var column = 1; column <= text.length + 1; column++)
+              visibleColumnFromColumn(text, column, 4),
+          ],
+          expected,
+          reason: text,
+        );
+      }
+      expect(visibleColumnFromColumn('ab', 9, 4), 2);
+      expect(visibleColumnFromColumn('ab', 0, 4), 0);
+    });
+
     test('toStatusbarColumn', () {
       void t(String text, int tabSize, int column, int expected) {
         expect(
