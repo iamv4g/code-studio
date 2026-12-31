@@ -1,12 +1,21 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import '../../../base/common/strings.dart' as strings;
 import 'string_builder.dart';
 
 String _escapeNewLine(String str) =>
     str.replaceAll('\n', r'\n').replaceAll('\r', r'\r');
+
+/// From this length on a text of basic ASCII takes one byte for a character, and
+/// not two as in upstream. One edit of many lines keeps all text between them.
+const _kPackedLength = 256;
+
+/// Is set in the length of a text with one byte for a character.
+const _kPacked = 0x80000000;
 
 /// A replacement of one text by another, with its position before and after a
 /// set of changes.
@@ -48,9 +57,18 @@ class const TextChange(
         'with "${_escapeNewLine(newText)}")';
   }
 
-  static int _writeStringSize(String str) => 4 + 2 * str.length;
+  static int _writeStringSize(String str) =>
+      str.length >= _kPackedLength && strings.isBasicAscii(str)
+      ? 4 + str.length
+      : 4 + 2 * str.length;
 
   static int _writeString(ByteData b, String str, int offset) {
+    // Not asked before, which would go through a long text once more.
+    if (str.length >= _kPackedLength &&
+        Uint8List.sublistView(b, offset + 4).trySetBasicAscii(str)) {
+      b.setUint32(offset, _kPacked + str.length);
+      return offset + 4 + str.length;
+    }
     b.setUint32(offset, str.length);
     offset += 4;
     for (var i = 0; i < str.length; i++) {
@@ -60,8 +78,16 @@ class const TextChange(
     return offset;
   }
 
-  static String _readString(ByteData b, int offset) =>
-      decodeUtf16Le(b, offset + 4, b.getUint32(offset));
+  static (String, int end) _readString(ByteData b, int offset) {
+    final length = b.getUint32(offset);
+    offset += 4;
+    if (length < _kPacked) {
+      return (decodeUtf16Le(b, offset, length), offset + 2 * length);
+    }
+    final end = offset + length - _kPacked;
+    // On the web the decoder of the browser does this.
+    return (utf8.decode(Uint8List.sublistView(b, offset, end)), end);
+  }
 
   /// The number of bytes that [write] needs.
   int get writeSize =>
@@ -86,15 +112,28 @@ class const TextChange(
     final data = ByteData.sublistView(b);
     final oldPosition = data.getUint32(offset);
     final newPosition = data.getUint32(offset + 4);
-    offset += 8;
-    final oldText = _readString(data, offset);
-    offset += _writeStringSize(oldText);
-    final newText = _readString(data, offset);
-    offset += _writeStringSize(newText);
+    final (oldText, oldEnd) = _readString(data, offset + 8);
+    final (newText, end) = _readString(data, oldEnd);
     return (
       change: TextChange(oldPosition, oldText, newPosition, newText),
-      end: offset,
+      end: end,
     );
+  }
+}
+
+extension on Uint8List {
+  /// Writes [text] to the start if it is one of [strings.isBasicAscii], and
+  /// returns whether it is. Otherwise this has a part of it.
+  bool trySetBasicAscii(String text) {
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit < 0x20 && unit != 0x0a && unit != 0x09 && unit != 0x0d ||
+          unit > 0x7e) {
+        return false;
+      }
+      this[i] = unit;
+    }
+    return true;
   }
 }
 
