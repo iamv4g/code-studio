@@ -353,8 +353,9 @@ abstract class _Collector(final Length _start, final Length _end) {
       start.isLessThanOrEqualTo(_end) && end.isGreaterThanOrEqualTo(_start);
 }
 
-/// Finds the pairs at [_position] in a node that touches it. It goes down to there once and makes the ranges of
-/// what it found at the end, not those of each pair around.
+/// Finds the pairs at [_position] in a node that touches it. It goes down to there
+/// once and makes the ranges of what it found at the end, not those of each pair
+/// around.
 class _PairFinder(final Length _position) {
   ({PairAstNode node, Length offset, Length bracket})? _match;
   ({PairAstNode node, Length offset})? _enclosing;
