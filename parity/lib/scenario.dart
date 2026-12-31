@@ -14,6 +14,12 @@ abstract class Scenario {
   /// Creates one JSON-encodable input.
   Object? generate(Rng rng);
 
+  /// The [input] with the character before it in Unicode for each of [characters], on
+  /// which the version of Unicode of Node and that of the port do not agree, see
+  /// `unicode_versions.dart`. So it stays as long as it was. For scenarios that ask
+  /// Node what a character is, and give it any that Unicode has.
+  Object? leaveOut(Object? input, Set<int> characters) => input;
+
   /// Runs the Dart port on [input] and returns a JSON-encodable result.
   Object? run(Object? input);
 }
@@ -81,4 +87,13 @@ Object? attempt(Object? Function() body) {
   } on BugIndicatingError catch (error) {
     return {'bug': error.message};
   }
+}
+
+/// The last character up to [character] that is not one of [others]: mostly of the
+/// same script.
+int lastBefore(Set<int> others, int character) {
+  while (others.contains(character)) {
+    character--;
+  }
+  return character;
 }
