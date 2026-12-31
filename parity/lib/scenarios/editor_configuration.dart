@@ -299,6 +299,23 @@ Map<String, Object?> _settings(Rng rng, int share) {
       'selectLeadingAndTrailingWhitespace': boolean,
       'selectSubwords': boolean,
     }),
+    'find': () => parts({
+      for (final name in const [
+        'cursorMoveOnType',
+        'findOnType',
+        'globalFindClipboard',
+        'addExtraSpaceOnTop',
+        'loop',
+        'closeOnResult',
+      ])
+        name: boolean,
+      'seedSearchStringFromSelection': () =>
+          _oneOf(rng, [true, false, 'never', 'always', 'selection']),
+      'autoFindInSelection': () =>
+          _oneOf(rng, [true, false, 'never', 'always', 'multiline']),
+      for (final name in const ['history', 'replaceHistory'])
+        name: () => _oneOf(rng, ['never', 'workspace']),
+    }),
     'quickSuggestions': () => rng.below(3) == 0
         ? _oneOf(rng, [true, false, 'on', 'inline'])
         : parts({

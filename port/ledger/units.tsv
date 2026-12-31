@@ -510,10 +510,10 @@ src/vs/editor/contrib/dropOrPasteInto/browser/postEditWidget.ts	tbd	todo	276
 src/vs/editor/contrib/editorState/browser/editorState.ts	tbd	todo	144			
 src/vs/editor/contrib/editorState/browser/keybindingCancellation.ts	tbd	todo	106			
 src/vs/editor/contrib/find/browser/findController.ts	tbd	todo	1209			
-src/vs/editor/contrib/find/browser/findDecorations.ts	tbd	todo	349			
+src/vs/editor/contrib/find/browser/findDecorations.ts	donaco	verified	349	packages/donaco/lib/src/editor/contrib/find/browser/find_decorations.dart	packages/donaco/test/editor/contrib/find/test/browser/find_decorations_test.dart;packages/donaco/test/editor/contrib/find/test/browser/find_test.dart	port/notes/find.md
 src/vs/editor/contrib/find/browser/findModel.ts	tbd	todo	620			
 src/vs/editor/contrib/find/browser/findOptionsWidget.ts	tbd	todo	183			
-src/vs/editor/contrib/find/browser/findState.ts	tbd	todo	333			
+src/vs/editor/contrib/find/browser/findState.ts	donaco	verified	333	packages/donaco/lib/src/editor/contrib/find/browser/find_state.dart	packages/donaco/test/editor/contrib/find/test/browser/find_state_test.dart	Without isSearching and filters, for the notebooks; port/notes/find.md
 src/vs/editor/contrib/find/browser/findWidget.ts	tbd	todo	1497			
 src/vs/editor/contrib/find/browser/findWidgetSearchHistory.ts	tbd	todo	99			
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	donaco	verified	72	packages/donaco/lib/src/editor/contrib/find/browser/replace_all_command.dart	packages/donaco/test/editor/contrib/find/test/browser/replace_all_command_test.dart	port/notes/find.md

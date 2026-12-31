@@ -220,7 +220,7 @@ src/vs/editor/common/config/editorOptions.ts	IDiffEditorBaseOptions	omitted		Bel
 src/vs/editor/common/config/editorOptions.ts	IDiffEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
 src/vs/editor/common/config/editorOptions.ts	IDropIntoEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	value	EditorCommentsOptions	
-src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	value	EditorFindOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	value	EditorHoverOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorInlayHintsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorLayoutComputerInput	omitted		Nothing uses it.
@@ -592,6 +592,8 @@ src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ILinePreflightData	o
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataSupported	omitted		The record that analyzeLines returns.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataUnsupported	omitted		_LineChanges.add asks whether the language has line comments before it looks at the lines.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ISimpleModel	omitted		analyzeLines and alignOffsets take the lines themselves.
+src/vs/editor/contrib/find/browser/findState.ts	FindReplaceStateChangedEvent	value	FindReplaceStateChangedEvent	
+src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		The named parameters of FindReplaceState.change.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.

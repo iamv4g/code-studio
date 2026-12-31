@@ -301,6 +301,18 @@ Object? describeEditorOption(
     :final selectSubwords,
   ) =>
     [selectLeadingAndTrailingWhitespace, selectSubwords],
+  final EditorFindOptions find => [
+    find.cursorMoveOnType,
+    find.findOnType,
+    find.seedSearchStringFromSelection.name,
+    find.autoFindInSelection.name,
+    find.globalFindClipboard,
+    find.addExtraSpaceOnTop,
+    find.loop,
+    find.closeOnResult,
+    find.history.name,
+    find.replaceHistory.name,
+  ],
   EditorQuickSuggestionsOptions(
     :final other,
     :final comments,
