@@ -76,6 +76,11 @@ const _groups = <String, List<_Step>>{
       directory: '.',
       command: ['dart', 'run', 'tools/unicode_tables.dart', '--check'],
     ),
+    (
+      name: 'order of the characters',
+      directory: '.',
+      command: ['dart', 'run', 'tools/collation_table.dart', '--check'],
+    ),
   ],
   'web': [
     (

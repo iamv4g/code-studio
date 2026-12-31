@@ -18,7 +18,7 @@ import '../../../common/view_model.dart';
 import 'change_case.dart' as change_case;
 import 'copy_lines_command.dart';
 import 'line_edits.dart' as line_edits;
-import 'line_edits.dart' show EditsWithCursors, transposeLetters;
+import 'line_edits.dart' show EditsWithCursors, sortLines, transposeLetters;
 import 'move_lines_command.dart';
 
 /// Changes the lines of the cursors, as a step of its own to undo.
@@ -70,6 +70,37 @@ class const LineEditsCommand._(
       }
       editor.pushUndoStop();
     }
+  }
+}
+
+/// Sorts the lines of the selections, or all of them, as a step of its own to undo.
+///
+/// An application that wants another order than a dictionary in English has, such as
+/// that of its user's language, makes one with [compare] and with an id of its own.
+class const SortLinesEditorCommand(
+  super.id, {
+  required final bool isDescending,
+  final Comparator<String>? compare,
+}) extends SimpleEditorCommand {
+  @override
+  bool isEnabled(ICommandEditor editor) =>
+      !editor.viewModel.cursorConfig.readOnly;
+
+  @override
+  void run(ICommandEditor editor, void arguments, String source) {
+    final viewModel = editor.viewModel;
+    final commands = sortLines(
+      viewModel.model,
+      viewModel.selections,
+      isDescending: isDescending,
+      compare: compare,
+    );
+    // Not even an end of the step before it.
+    if (commands.every((command) => command == null)) return;
+    editor
+      ..pushUndoStop()
+      ..executeCommands(id, commands)
+      ..pushUndoStop();
   }
 }
 
@@ -342,6 +373,14 @@ abstract final class LinesCommands {
     'editor.action.trimTrailingWhitespace',
   );
 
+  static const sortLinesAscending = SortLinesEditorCommand(
+    'editor.action.sortLinesAscending',
+    isDescending: false,
+  );
+  static const sortLinesDescending = SortLinesEditorCommand(
+    'editor.action.sortLinesDescending',
+    isDescending: true,
+  );
   static const toUpperCase = CaseCommand._(
     'editor.action.transformToUppercase',
     letter_case.toUpperCase,
@@ -389,6 +428,8 @@ abstract final class LinesCommands {
     deleteDuplicateLines,
     transposeLetters,
     trimTrailingWhitespace,
+    sortLinesAscending,
+    sortLinesDescending,
     toUpperCase,
     toLowerCase,
     toTitleCase,

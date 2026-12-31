@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 
+import '../../../../base/common/collation.dart';
 import '../../../../base/common/strings.dart' as strings;
 import '../../../common/commands/replace_command.dart';
 import '../../../common/core/edit_operation.dart';
@@ -10,6 +11,7 @@ import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
+import 'sort_lines_command.dart';
 
 /// Edits, and where the cursors are afterwards, the primary one first. Without
 /// [selections] they go with the text.
@@ -167,6 +169,45 @@ List<int> _orderInText(List<Selection> selections) {
         Range.compareRangesUsingStarts(selections[a], selections[b]),
   );
   return order;
+}
+
+/// Sorts the lines of each selection, or those of the text. Null for a selection whose
+/// lines are in order, and for one that has a line in common with another one, whose
+/// command sorts its lines too.
+List<ICommand?> sortLines(
+  ITextModel model,
+  List<Selection> selections, {
+  required bool isDescending,
+  Comparator<String>? compare,
+}) {
+  final commands = List<ICommand?>.filled(selections.length, null);
+  // One for all, as it reads its tables only once.
+  final compareLines = compare ?? Collation().compare;
+  ICommand? sort(Selection selection) {
+    final command = SortLinesCommand(
+      selection,
+      isDescending: isDescending,
+      compare: compareLines,
+    );
+    return command.canRun(model) ? command : null;
+  }
+
+  if (_areInOneLine(selections)) {
+    final end = model.lineCount;
+    commands[0] = sort(Selection(1, 1, end, model.getLineMaxColumn(end)));
+  } else {
+    for (final (:start, :end, selections: inBlock) in _blocksOf(
+      selections,
+      _lastLineOf,
+    )) {
+      commands[inBlock.first] = sort(
+        inBlock.length == 1
+            ? selections[inBlock.first]
+            : Selection(start, 1, end, model.getLineMaxColumn(end)),
+      );
+    }
+  }
+  return commands;
 }
 
 /// Turns the lines of each selection around, or those of the text.

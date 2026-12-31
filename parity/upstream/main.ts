@@ -13,6 +13,7 @@ import { changeCase } from './changeCase.js';
 import { charCode } from './charCode.js';
 import { characterClassifier } from './characterClassifier.js';
 import { codeEditor } from './codeEditor.js';
+import { collation } from './collation.js';
 import { color } from './color.js';
 import { columnRange } from './columnRange.js';
 import { completionItemKinds } from './completionItemKinds.js';
@@ -131,6 +132,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	charCode,
 	characterClassifier,
 	codeEditor,
+	collation,
 	color,
 	colorValues,
 	modelColors,

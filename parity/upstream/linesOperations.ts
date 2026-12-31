@@ -19,12 +19,14 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { EditSources } from '../../upstream/src/vs/editor/common/textModelEditSource.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import '../../upstream/src/vs/editor/contrib/linesOperations/browser/linesOperations.js';
+import { SortLinesCommand } from '../../upstream/src/vs/editor/contrib/linesOperations/browser/sortLinesCommand.js';
 import { replaceEachUnderscore } from './changeCase.js';
 import { IConfigurationService } from '../../upstream/src/vs/platform/configuration/common/configuration.js';
 import { ServicesAccessor } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { describeSelection } from './cursors.js';
 import { createModel, createViewModel } from './cursorSetup.js';
 import { createTwoLanguages, indentationLanguages, twoLanguageNames, twoLanguagesTokenizer } from './indentation.js';
+import './collation.js';
 import './undoWithoutChange.js';
 
 interface Input {
@@ -43,7 +45,7 @@ interface Input {
 const actions = new Map<string, EditorAction>([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action]));
 
 /** Selections with a line in common as one, and which of them are in it. The edits of upstream overlap for these. */
-function blocksOf(selections: Selection[], isEndLeftOut: boolean): { selection: Selection; members: number[] }[] {
+function blocksOf(selections: Selection[], isEndLeftOut: boolean): { selection: Selection; members: number[]; end: number }[] {
 	const blocks: { selection: Selection; members: number[]; end: number }[] = [];
 	const order = selections.map((_, i) => i).sort((a, b) => Range.compareRangesUsingStarts(selections[a], selections[b]));
 	for (const i of order) {
@@ -64,9 +66,29 @@ function blocksOf(selections: Selection[], isEndLeftOut: boolean): { selection: 
 
 // What VS Code gets wrong with these actions, and what the port does; port/notes/cursor.md has the cases, "Lines". Upstream
 // gets the selections in a form in which it is right, or its cursors are put where the text went.
+/** The lines to sort, and the cursor whose command does it. Upstream does nothing at all if some of them are in order. */
+function blocksToSort(selections: Selection[], model: TextModel, descending: boolean): { selection: Selection; member: number }[] {
+	const line = selections[0].startLineNumber;
+	if (selections.every(selection => selection.isSingleLine() && selection.startLineNumber === line)) {
+		return [{ selection: selections[0], member: 0 }];
+	}
+	return blocksOf(selections, true).map(({ selection, members, end }) => ({
+		selection: members.length === 1 ? selection : new Selection(selection.startLineNumber, 1, end, model.getLineMaxColumn(end)),
+		member: members[0],
+	})).filter(({ selection }) => SortLinesCommand.canRun(model, selection, descending));
+}
+
+/** If all lines are in order these are the selections as they are, for which upstream does nothing. */
+function selectionsToSort(selections: Selection[], model: TextModel, descending: boolean): Selection[] {
+	const blocks = blocksToSort(selections, model, descending);
+	return blocks.length === 0 ? selections : blocks.map(block => block.selection);
+}
+
 const selectionsFor: Record<string, (selections: Selection[], model: TextModel) => Selection[]> = {
 	'editor.action.removeDuplicateLines': selections => blocksOf(selections, false).map(block => block.selection),
 	'editor.action.reverseLines': selections => blocksOf(selections, true).map(block => block.selection),
+	'editor.action.sortLinesAscending': (selections, model) => selectionsToSort(selections, model, false),
+	'editor.action.sortLinesDescending': (selections, model) => selectionsToSort(selections, model, true),
 	'editor.action.deleteLines': selections => {
 		// One inside of another ends the other one there.
 		const blocks = selections.map(selection => ({
@@ -172,6 +194,10 @@ export function createLinesEditor(model: TextModel, configuration: IEditorConfig
 					return selection.isEmpty() && !isAtEnd ? rest.shift()! : null;
 				}) as ICommand[];
 			}
+			if (source.startsWith('editor.action.sortLines')) {
+				const blocks = blocksToSort(viewModel.getSelections(), model, source.endsWith('Descending'));
+				commands = viewModel.getSelections().map((_, i) => commands[blocks.findIndex(block => block.member === i)] ?? null) as ICommand[];
+			}
 			viewModel.executeCommands(commands, source);
 		},
 		executeEdits: (source: string, edits: ISingleEditOperation[], cursors?: Selection[]) => {
@@ -248,8 +274,8 @@ export function linesOperations(input: Input): unknown {
 					case 'undo': if (!isReadOnly) { model.undo(); } break;
 					case 'redo': if (!isReadOnly) { model.redo(); } break;
 					case 'editor.action.transpose':
-						// Upstream breaks a character of two units, and a line break of two into two of them.
-						if (viewModel.getSelections().some(({ positionLineNumber: line }) => /[\ud800-\udfff]/.test(model.getLineContent(line)) || model.getEOL() !== '\n')) { break; }
+						// Upstream breaks a character of two units, such as the lower case of İ, and a line break of two into two of them.
+						if (viewModel.getSelections().some(({ positionLineNumber: line }) => /[\ud800-\udfff\u0300-\u036f]/.test(model.getLineContent(line)) || model.getEOL() !== '\n')) { break; }
 					// falls through
 					default:
 						execute(kind, argument);

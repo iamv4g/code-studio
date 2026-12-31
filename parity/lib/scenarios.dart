@@ -13,6 +13,7 @@ import 'scenarios/change_case.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/code_editor.dart';
+import 'scenarios/collation.dart';
 import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/completion_item_kinds.dart';
@@ -129,6 +130,7 @@ const scenarios = <Scenario>[
   ChangeCaseScenario(),
   CharCodeScenario(),
   CharacterClassifierScenario(),
+  CollationScenario(),
   ColorScenario(),
   ColorValuesScenario(),
   ModelColorsScenario(),

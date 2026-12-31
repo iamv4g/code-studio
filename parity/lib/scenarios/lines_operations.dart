@@ -1,7 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/text_model.dart';
 import 'package:donaco/src/editor/common/view_model/view_model_impl.dart';
-import 'package:donaco/src/editor/contrib/lines_operations/browser/lines_operations.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
@@ -29,6 +28,19 @@ class LinesOperationsScenario extends Scenario {
     ...['straße ﬁ_İ', 'ΟΔΟΣ_Σ', '𐐀𐐨B𐐀', 'Ǆx.ǅ_ǆ'],
   ];
   static const _ends = ['', '', '', '', ' ', '\t', ' {', '('];
+
+  /// They have more cases than the others, and would come up too rarely among all.
+  static const _wholeLines = [
+    LinesCommands.copyLinesUp,
+    LinesCommands.copyLinesDown,
+    LinesCommands.duplicateSelection,
+    LinesCommands.moveLinesUp,
+    LinesCommands.moveLinesDown,
+    LinesCommands.indentLines,
+    LinesCommands.outdentLines,
+    LinesCommands.insertLineBefore,
+    LinesCommands.insertLineAfter,
+  ];
 
   @override
   Object? generate(Rng rng) {
@@ -63,6 +75,10 @@ class LinesOperationsScenario extends Scenario {
       if (rng.below(2) == 0) 'trimsStrings': rng.below(4) == 0,
       'steps': [
         for (var i = 1 + rng.below(3); i > 0; i--) ...[
+          if (rng.below(3) > 0) ...[
+            ['select', _selections(rng)],
+            [pick(_wholeLines).id, null],
+          ],
           ['select', _selections(rng)],
           for (var j = 1 + rng.below(2); j > 0; j--)
             switch (pick(LinesCommands.all).id) {
@@ -188,10 +204,11 @@ class LinesEditor(
                 viewModel.selections.any(
                   (selection) => _model
                       .getLineContent(selection.positionLineNumber)
-                      .contains(RegExp(r'[\ud800-\udfff]')),
+                      .contains(RegExp(r'[\ud800-\udfff\u0300-\u036f]')),
                 ):
-          // Upstream breaks a character of two units, and a line break of two into
-          // two of them. lines_commands_test.dart has these cases.
+          // Upstream breaks a character of two units, such as the lower case of İ,
+          // and a line break of two into two of them. lines_commands_test.dart has
+          // these cases.
           break;
         case [final String id, final arguments]:
           execute(id, arguments);
