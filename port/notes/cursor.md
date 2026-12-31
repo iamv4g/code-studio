@@ -190,3 +190,12 @@
 - **In a text too long for a tree of brackets** the model does not always give the opening bracket first, as upstream: at a bracket that one comes first, and around the cursor the closing one. The commands put the two in order, so that going from between `()` does not stay where it is, and from inside of a pair goes to its end there too.
 - **The two commands without arguments are one class with a function,** and not a class each, because of a fault of the JIT, see [style.md](style.md), "Limits".
 - **The scenario `bracketCommands` asks upstream's own actions** for each cursor alone and does what they answer at once.
+
+## Places (`contrib/cursorUndo`, `contrib/anchorSelect`)
+
+- **Both keep something for each editor,** so they are contributions: `CursorUndo` has the last 50 places of the cursors with what was in view, and `SelectionAnchor` one place in the text. An application that leaves one out has its commands switched off, and their keys are free.
+- **Whether there is an anchor is asked of the text** when a key needs it. Upstream sets a context key beside the decoration. When `setValue` replaces the whole text the decoration goes and the key stays, so that Escape cancels an anchor that nobody sees. That was only read in its code.
+- **An anchor knows its text.** The ids of decorations come back after 52 texts, so that the one of an old text can be somebody else's in a new one. Upstream asks the new text to remove the old id.
+- **The commands of each are one class with a function,** see "Brackets".
+- **Where upstream has a file with CSS beside a contribution, `contributedBoxStyle` in `fonaco` has the look.** An application that has its own for a class comes first. The message "Selection Anchor" of the decoration is there, and is shown when `contrib/hover` is ported.
+- **The scenario `codeEditor` has both:** upstream's own controllers in its two editors. One input of six moves the cursors, goes back and forth and uses the anchor a lot. Two planted mistakes, a list to redo that is not emptied and an anchor that grows, are noticed in 110 and 54 of 3000 inputs.
