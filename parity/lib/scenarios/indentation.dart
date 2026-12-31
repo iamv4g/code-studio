@@ -412,20 +412,30 @@ class TwoLanguages(List<LanguageConfiguration> configurations)
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class const _State({required final bool inner, required final bool comment})
-    implements IState {
+class const _State({
+  required final bool inner,
+
+  /// The kind of the token that goes on in the next line.
+  required final int kind,
+}) implements IState {
   @override
   IState clone() => this;
 
   @override
   bool equals(IState other) =>
-      other is _State && other.inner == inner && other.comment == comment;
+      other is _State && other.inner == inner && other.kind == kind;
 }
 
 /// The tokens of [TwoLanguages]. `<` and `>` enclose the other language. The
 /// kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression.
 /// All count for the tree of the brackets, as with a grammar.
-class const TwoLanguagesTokenizer() implements ITokenizationSupport {
+class const TwoLanguagesTokenizer({
+  /// Whether "`" is for a string that can have several lines, instead of a regular
+  /// expression.
+  final bool _hasLongStrings = false,
+}) implements ITokenizationSupport {
+  static const _longString = 4;
+
   @override
   bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
 
@@ -436,7 +446,7 @@ class const TwoLanguagesTokenizer() implements ITokenizationSupport {
   ) => null;
 
   @override
-  IState getInitialState() => const _State(inner: false, comment: false);
+  IState getInitialState() => const _State(inner: false, kind: 0);
 
   @override
   TokenizationResult tokenize(
@@ -451,11 +461,11 @@ class const TwoLanguagesTokenizer() implements ITokenizationSupport {
     IState state, {
     required bool hasEol,
   }) {
-    var _State(:inner, :comment) = state as _State;
-    var kind = comment ? 1 : 0;
+    var _State(:inner, :kind) = state as _State;
     final tokens = <int>[];
     for (var i = 0; i <= line.length; i++) {
-      final metadata = (inner ? 2 : 1) | kind << 8 | kBalancedBracketsMask;
+      final type = kind == _longString ? 2 : kind;
+      final metadata = (inner ? 2 : 1) | type << 8 | kBalancedBracketsMask;
       if (tokens.isEmpty || i < line.length && tokens.last != metadata) {
         tokens.addAll([i, metadata]);
       }
@@ -464,7 +474,7 @@ class const TwoLanguagesTokenizer() implements ITokenizationSupport {
         kind = switch (character) {
           '/' when line.startsWith('/*', i) => 1,
           '"' => 2,
-          '`' => 3,
+          '`' => _hasLongStrings ? _longString : 3,
           _ => 0,
         };
         inner = character == '<' || inner && character != '>';
@@ -479,7 +489,7 @@ class const TwoLanguagesTokenizer() implements ITokenizationSupport {
     return EncodedTokenizationResult(
       .fromList(tokens),
       const [],
-      _State(inner: inner, comment: kind == 1),
+      _State(inner: inner, kind: kind == 1 || kind == _longString ? kind : 0),
     );
   }
 }

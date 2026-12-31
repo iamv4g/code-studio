@@ -119,6 +119,8 @@ export 'src/editor/common/view_model_event_dispatcher.dart'
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'
     show ClipboardCommand, ClipboardCommands;
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
+export 'src/editor/contrib/indentation/browser/indentation.dart'
+    show IndentationCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
 export 'src/nls.dart' show MessageLookup, messageLookup;

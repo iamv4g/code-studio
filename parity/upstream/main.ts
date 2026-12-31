@@ -36,6 +36,7 @@ import { event } from './event.js';
 import { glob } from './glob.js';
 import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
+import { indentationCommands } from './indentationCommands.js';
 import { intervalTree } from './intervalTree.js';
 import { languageFeatures } from './languageFeatures.js';
 import { languageRegistry, tokenizationRegistry } from './languageRegistry.js';
@@ -149,6 +150,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	cursorTyping,
 	cursorWords,
 	indentation,
+	indentationCommands,
 	cursors,
 	debounce,
 	diffAlgorithms,

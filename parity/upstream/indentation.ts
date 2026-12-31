@@ -59,35 +59,40 @@ export const indentationLanguages: LanguageConfiguration[] = [
 ];
 
 class State implements IState {
-	constructor(readonly inner: boolean, readonly comment: boolean) { }
+	/** `kind` is that of the token that goes on in the next line. */
+	constructor(readonly inner: boolean, readonly kind: number) { }
 	clone() { return this; }
-	equals(other: IState) { return other instanceof State && other.inner === this.inner && other.comment === this.comment; }
+	equals(other: IState) { return other instanceof State && other.inner === this.inner && other.kind === this.kind; }
 }
 
 /** `<` and `>` enclose the other language. The kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression. All count for the tree of the brackets, as with a grammar. */
-export const twoLanguagesTokenizer: ITokenizationSupport = {
-	getInitialState: () => new State(false, false),
+const createTokenizer = (hasLongStrings: boolean): ITokenizationSupport => ({
+	getInitialState: () => new State(false, 0),
 	tokenize: undefined!,
 	tokenizeEncoded: (line, _hasEOL, state) => {
-		let { inner, comment } = state as State;
-		let kind = comment ? 1 : 0;
+		let { inner, kind } = state as State;
 		const tokens: number[] = [];
 		for (let i = 0; i <= line.length; i++) {
-			const metadata = (inner ? 2 : 1) | kind << 8 | MetadataConsts.BALANCED_BRACKETS_MASK;
+			const metadata = (inner ? 2 : 1) | (kind === 4 ? 2 : kind) << 8 | MetadataConsts.BALANCED_BRACKETS_MASK;
 			if (tokens.length === 0 || i < line.length && tokens.at(-1) !== metadata) {
 				tokens.push(i, metadata);
 			}
 			const next = line.substring(i, i + 2);
 			if (kind === 0) {
-				kind = next === '/*' ? 1 : line[i] === '"' ? 2 : line[i] === '`' ? 3 : 0;
+				kind = next === '/*' ? 1 : line[i] === '"' ? 2 : line[i] === '`' ? (hasLongStrings ? 4 : 3) : 0;
 				inner = line[i] === '<' || inner && line[i] !== '>';
 			} else if (kind === 1 ? line.substring(i - 1, i + 1) === '*/' : line[i] === (kind === 2 ? '"' : '`')) {
 				kind = 0;
 			}
 		}
-		return new EncodedTokenizationResult(new Uint32Array(tokens), [], new State(inner, kind === 1));
+		return new EncodedTokenizationResult(new Uint32Array(tokens), [], new State(inner, kind === 1 || kind === 4 ? kind : 0));
 	},
-};
+});
+
+export const twoLanguagesTokenizer = createTokenizer(false);
+
+/** The same, but "`" is for a string that can have several lines. */
+export const longStringsTokenizer = createTokenizer(true);
 
 export const twoLanguageNames = ['outer', 'inner'];
 
