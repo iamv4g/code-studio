@@ -26,8 +26,6 @@ class TestTime {
     return event;
   }
 
-  Stopwatch createWatch() => _Watch(this);
-
   Future<void> pass(Duration duration) async {
     final end = now + duration;
     while (_events.isNotEmpty && _events.first.at <= end) {
@@ -60,29 +58,6 @@ class _Event(
   int get tick => 0;
 }
 
-class _Watch(final TestTime _time) implements Stopwatch {
-  Duration? _start;
-
-  @override
-  bool get isRunning => _start != null;
-
-  @override
-  Duration get elapsed => _start == null ? Duration.zero : _time.now - _start!;
-
-  @override
-  void start() => _start ??= _time.now;
-
-  @override
-  void reset() {
-    if (_start != null) {
-      _start = _time.now;
-    }
-  }
-
-  @override
-  void noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 /// A picture of [content], and whether it came outside of the frames of the engine.
 typedef TestPicture = ({Duration at, Object? content, bool isImmediate});
 
@@ -97,13 +72,17 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
   /// does not is another one than that of 3.50.3.
   bool keepsPlace = true;
 
+  /// Whether the next picture finds no place, for a reason that nobody can see.
+  bool losesNext = false;
+
   final List<TestPicture> pictures = [];
   final List<Object?> lost = [];
   int beginCount = 0;
 
   bool _isRequested = false;
+  Timer? _request;
   bool _hasPlace = false;
-  Duration? _frameStart;
+  bool _isInFrame = false;
   List<FrameTiming> _unreported = [];
   bool _willReport = false;
 
@@ -124,22 +103,33 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
       return;
     }
     _isRequested = true;
-    _time.at(
+    _request = _time.at(
       turn * (_time.now.inMicroseconds ~/ turn.inMicroseconds + 1),
       () async {
-        _isRequested = false;
-        _hasPlace = true;
-        beginCount++;
-        _frameStart = _time.now;
-        onBeginFrame!(_time.now + turn);
+        beginNow(_time.now + turn);
         await TestTime.microtasks();
-        onDrawFrame!();
-        _frameStart = null;
-        if (!keepsPlace) {
-          _hasPlace = false;
-        }
+        drawNow();
       },
     );
+  }
+
+  /// Begins the frame that was asked for before its time.
+  void beginNow(Duration target) {
+    _request?.cancel();
+    _isRequested = false;
+    _hasPlace = true;
+    beginCount++;
+    _isInFrame = true;
+    onBeginFrame!(target);
+  }
+
+  /// The second step after [beginNow].
+  void drawNow() {
+    onDrawFrame!();
+    _isInFrame = false;
+    if (!keepsPlace) {
+      _hasPlace = false;
+    }
   }
 
   @override
@@ -153,12 +143,13 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
 
   /// To be called for each picture that the framework makes.
   void render(Object? content) {
-    if (!_hasPlace) {
+    if (!_hasPlace || losesNext) {
+      losesNext = false;
       lost.add(content);
       return;
     }
     _hasPlace = false;
-    final isImmediate = _frameStart == null;
+    final isImmediate = !_isInFrame;
     pictures.add((at: _time.now, content: content, isImmediate: isImmediate));
     if (onReportTimings == null) {
       return;
@@ -201,18 +192,19 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
   }
 }
 
-/// The binding of an application, on a [TestEngine].
+/// The binding of an application in a release build, on a [TestEngine].
 class TestEngineBinding(final TestEngine engine) extends WidgetsFlutterBinding {
   @override
   TestEngine get platformDispatcher => engine;
 
-  /// How many hear of the pictures. Outside of a release build Flutter does itself.
-  int timingsListenerCount = 0;
+  /// How many hear of the pictures. Flutter itself does only outside of a release build.
+  int timingsListenerCount = -1;
 
   @override
   void addTimingsCallback(TimingsCallback callback) {
-    timingsListenerCount++;
-    super.addTimingsCallback(callback);
+    if (timingsListenerCount++ >= 0) {
+      super.addTimingsCallback(callback);
+    }
   }
 
   @override
@@ -220,4 +212,10 @@ class TestEngineBinding(final TestEngine engine) extends WidgetsFlutterBinding {
     timingsListenerCount--;
     super.removeTimingsCallback(callback);
   }
+
+  /// Whether the application holds its first picture back.
+  bool isDeferred = false;
+
+  @override
+  bool get sendFramesToEngine => !isDeferred;
 }

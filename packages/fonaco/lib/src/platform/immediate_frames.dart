@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:developer' show Timeline;
 
 import 'package:donaco/donaco.dart' show IDisposable, toDisposable;
 import 'package:flutter/foundation.dart';
@@ -17,15 +18,19 @@ import 'set_timeout_native.dart'
 /// by itself when a picture gets lost.
 abstract final class ImmediateFrames {
   /// Whether the application wants it. On another system than Windows nothing follows.
+  ///
+  /// To be set where `runApp` is called: all frames run in that zone from then on.
   static bool get isEnabled => _isEnabled;
   static bool _isEnabled = false;
+  static Zone _zone = Zone.current;
   static set isEnabled(bool value) {
     _isEnabled = value;
+    _zone = Zone.current;
     _update();
   }
 
   /// Whether typed text is drawn at once now. That needs an editor with the focus, and
-  /// a picture for trial that the engine has shown.
+  /// a picture for trial that the engine has told of.
   static bool get isWorking => drawer?.isWorking ?? false;
 
   /// How many texts have the focus and so can get a letter.
@@ -53,7 +58,9 @@ abstract final class ImmediateFrames {
     if (isWanted && drawer == null) {
       if (kPlatformHasMoreKeys case final hasMoreKeys?
           when ImmediateFrameDrawer.isPossible) {
-        drawer = ImmediateFrameDrawer(hasMoreKeys: hasMoreKeys);
+        drawer = _zone.run(
+          () => ImmediateFrameDrawer(hasMoreKeys: hasMoreKeys),
+        );
       }
     }
     drawer?.isWanted = isWanted;
@@ -69,8 +76,8 @@ enum _Trust {
   onTrial,
   proven,
 
-  /// The engine should have told of a picture and has not. It was drawn once more, and
-  /// until the engine tells, nothing is drawn at once.
+  /// The engine should have told of a picture and has not. It is drawn once more, and
+  /// until the engine tells of one of the two, nothing is drawn at once.
   inDoubt,
 
   /// A picture was lost. It stays so.
@@ -88,8 +95,10 @@ class ImmediateFrameDrawer({
   /// Whether the user, or a program for them, has pressed more keys already. Then the
   /// text is on its way to another one, and to draw it in between is work for nothing.
   required final bool Function() _hasMoreKeys,
-  final Stopwatch Function() _createWatch = Stopwatch.new,
-}) with WidgetsBindingObserver {
+
+  /// Microseconds on the clock of the engine.
+  final int Function() _now = _timelineNow,
+}) {
   final WidgetsBinding _binding = WidgetsBinding.instance;
   late final _dispatcher = _binding.platformDispatcher;
 
@@ -114,24 +123,22 @@ class ImmediateFrameDrawer({
   bool _isHeldBack = false;
   bool _isDrawing = false;
 
-  /// The time of the last begin, on the clock of the engine, and what has passed since.
+  /// The time of the last frame, and when it began.
   Duration _time = Duration.zero;
-  late final _sinceBegin = _createWatch();
+  int _beganAt = 0;
 
-  /// Since the last picture that was not drawn here.
-  late final _sincePicture = _createWatch();
+  /// When the last picture came that was not drawn here.
+  int _pictureAt = 0;
   Timer? _placeTimer;
 
-  /// When each picture was drawn of which the engine has not told, by [_sinceReport].
-  final _unreported = Queue<Duration>();
-  late final _sinceReport = _createWatch();
+  /// When each picture was begun here of which the engine has not told.
+  final _unreported = Queue<int>();
   Timer? _reportTimer;
 
   this {
     _binding
       ..ensureFrameCallbacksRegistered()
-      ..addPersistentFrameCallback((_) => _onPicture())
-      ..addObserver(this);
+      ..addPersistentFrameCallback((_) => _onPicture());
     _beginOfFramework = _dispatcher.onBeginFrame!;
     _drawOfFramework = _dispatcher.onDrawFrame!;
     _dispatcher
@@ -153,7 +160,6 @@ class ImmediateFrameDrawer({
   set isWanted(bool value) {
     if (value != _isWanted) {
       _isWanted = value;
-      _letGo();
       _askForPlace();
     }
   }
@@ -197,8 +203,10 @@ class ImmediateFrameDrawer({
     }
     _isDrawing = true;
     _hasPlace = false;
-    _time += _sinceBegin.elapsed;
-    _sinceBegin.reset();
+    final now = _now();
+    _time += Duration(microseconds: now - _beganAt);
+    _beganAt = now;
+    _expectReport(now);
     _binding.handleBeginFrame(_time);
   }
 
@@ -211,16 +219,10 @@ class ImmediateFrameDrawer({
     }
   }
 
-  void _letGo() {
-    if (_isHeldBack) {
-      _isHeldBack = false;
-      HardwareKeyboard.instance.removeHandler(_onKey);
-    }
-  }
-
   bool _onKey(KeyEvent event) {
     if (event is KeyUpEvent) {
-      _letGo();
+      _isHeldBack = false;
+      HardwareKeyboard.instance.removeHandler(_onKey);
       ask();
     }
     return false;
@@ -235,7 +237,6 @@ class ImmediateFrameDrawer({
       _binding.handleDrawFrame();
     } finally {
       _isDrawing = false;
-      _expectReport();
       _askForPlace();
       if (_binding.hasScheduledFrame) {
         // Its begin can have come between the two steps.
@@ -256,9 +257,7 @@ class ImmediateFrameDrawer({
     if (time > _time) {
       _time = time;
     }
-    _sinceBegin
-      ..reset()
-      ..start();
+    _beganAt = _now();
     // One that nobody here has asked for is of the engine, which wants a picture. While
     // one is drawn here, that is the picture.
     _isEmpty = _isDrawing || _waitsForPlace && !_binding.hasScheduledFrame;
@@ -271,6 +270,10 @@ class ImmediateFrameDrawer({
       return;
     }
     _hasPlace = true;
+    _drawForTrial();
+  }
+
+  void _drawForTrial() {
     if (_trust == .none && _isWanted) {
       _drawSoon();
     }
@@ -286,110 +289,93 @@ class ImmediateFrameDrawer({
   /// Called for each picture, whoever draws it.
   void _onPicture() {
     _hasPlace = false;
-    _letGo();
     if (_isDrawing) {
       return;
     }
-    final isAlone =
-        !_sincePicture.isRunning || _sincePicture.elapsed >= _kQuiet;
-    _notePicture();
-    if (isAlone) {
+    final last = _pictureAt;
+    _pictureAt = _now();
+    if (_pictureAt - last >= _kQuiet.inMicroseconds) {
       _askForPlace();
-    } else if (!_binding.hasScheduledFrame) {
+    } else if (_needsPlace && !_binding.hasScheduledFrame) {
       _placeTimer ??= Timer(_kQuiet, _askWhenQuiet);
     }
   }
-
-  void _notePicture() => _sincePicture
-    ..reset()
-    ..start();
 
   /// While pictures follow each other, as with the wheel, there is no begin without one
   /// between them: it would cost more than it brings.
   void _askWhenQuiet() {
     _placeTimer = null;
-    final rest = _kQuiet - _sincePicture.elapsed;
-    if (rest > Duration.zero) {
-      _placeTimer = Timer(rest, _askWhenQuiet);
+    final rest = _pictureAt + _kQuiet.inMicroseconds - _now();
+    if (rest > 0) {
+      _placeTimer = Timer(Duration(microseconds: rest), _askWhenQuiet);
     } else {
       _askForPlace();
     }
   }
 
+  bool get _needsPlace => _isWanted && _trust != .lost;
+
   void _askForPlace() {
-    if (_isWanted &&
-        _trust != .lost &&
-        !_hasPlace &&
-        !_waitsForPlace &&
-        _binding.framesEnabled) {
+    if (_hasPlace) {
+      _drawForTrial();
+    } else if (_needsPlace && !_waitsForPlace && _binding.framesEnabled) {
       _waitsForPlace = true;
       _dispatcher.scheduleFrame();
     }
   }
 
-  /// The engine asks for a picture by itself after such a change, and the framework does
-  /// not know of it. So the next begin has to bring one.
-  void _letEngineDraw() {
-    _waitsForPlace = false;
-    _notePicture();
-  }
-
-  @override
-  void didChangeMetrics() => _letEngineDraw();
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => _letEngineDraw();
-
   // ---- What the engine tells of its pictures
 
-  void _expectReport() {
+  /// Has to come before the picture: if nobody listens when that is drawn, the engine
+  /// never tells of it.
+  void _expectReport(int now) {
     if (_unreported.isEmpty) {
       _binding.addTimingsCallback(_onReport);
-      _sinceReport
-        ..reset()
-        ..start();
       _reportTimer = Timer(_kReportTime, _checkReport);
     }
-    _unreported.add(_sinceReport.elapsed);
+    _unreported.add(now);
   }
 
+  /// Shows what may be lost. That is not certain: the computer can also have slept, or
+  /// had too much to do.
   void _checkReport() {
-    final rest = _unreported.first + _kReportTime - _sinceReport.elapsed;
-    if (rest > Duration.zero) {
-      _reportTimer = Timer(rest, _checkReport);
-      return;
+    final rest = _unreported.first + _kReportTime.inMicroseconds - _now();
+    if (rest > 0) {
+      _reportTimer = Timer(Duration(microseconds: rest), _checkReport);
+    } else {
+      _trust = .inDoubt;
+      _binding.scheduleFrame();
     }
-    if (_trust == .inDoubt) {
-      _trust = .lost;
-      _endReports();
-      return;
-    }
-    // Shows what may be lost. The computer can also have slept, or had too much to do.
-    _trust = .inDoubt;
-    _reportTimer = Timer(_kReportTime, _checkReport);
-    _binding.scheduleForcedFrame();
   }
 
+  /// The engine tells of its pictures in their order. So one is lost when it tells of
+  /// a later one first.
   void _onReport(List<FrameTiming> timings) {
-    // Only a picture outside of a frame has the time of its build for that of the frame.
     for (final timing in timings) {
-      if (timing.vsyncOverhead == Duration.zero && _unreported.isNotEmpty) {
-        _unreported.removeFirst();
+      final time = timing.timestampInMicroseconds(.buildStart);
+      if (_unreported.isEmpty || time < _unreported.first) {
+        continue;
+      }
+      _unreported.removeFirst();
+      // Only one outside of a frame has the time of its build for that of the frame.
+      final isImmediate = timing.vsyncOverhead == Duration.zero;
+      final isLater = _unreported.isNotEmpty && time >= _unreported.first;
+      if (!isImmediate || isLater) {
+        _trust = .lost;
+        _unreported.clear();
       }
     }
     if (_unreported.isEmpty) {
-      _endReports();
-      _trust = .proven;
+      _reportTimer?.cancel();
+      _binding.removeTimingsCallback(_onReport);
+      if (_trust != .lost) {
+        _trust = .proven;
+      }
     }
   }
-
-  void _endReports() {
-    _reportTimer?.cancel();
-    _reportTimer = null;
-    _unreported.clear();
-    _binding.removeTimingsCallback(_onReport);
-  }
 }
+
+int _timelineNow() => Timeline.now;
 
 /// After so long without a picture the next one is alone. More than the time from one
 /// frame to the next at 60 Hz, and less than from one letter to the next of a key that is

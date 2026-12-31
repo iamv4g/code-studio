@@ -30,7 +30,6 @@ void main() {
   final engine = TestEngine(time);
   final text = ValueNotifier('');
   late final TestEngineBinding binding;
-  late final int listenerCount;
 
   /// What the last frame has built.
   String? built;
@@ -43,7 +42,6 @@ void main() {
   setUpAll(
     () => time.zone.run(() async {
       binding = TestEngineBinding(engine);
-      listenerCount = binding.timingsListenerCount;
       runApp(
         ValueListenableBuilder(
           valueListenable: text,
@@ -62,7 +60,7 @@ void main() {
   ImmediateFrameDrawer create() => time.zone.run(
     () => ImmediateFrameDrawer(
       hasMoreKeys: () => hasMoreKeys,
-      createWatch: time.createWatch,
+      now: () => time.now.inMicroseconds,
     ),
   );
 
@@ -82,7 +80,7 @@ void main() {
     drawer.isWanted = false;
     await time.pass(_kMs * 5000);
     expect(time.hasEvents, isFalse, reason: 'something runs at rest');
-    expect(binding.timingsListenerCount, listenerCount);
+    expect(binding.timingsListenerCount, 0);
     expect(engine.hasRequest, isFalse);
   });
 
@@ -380,11 +378,11 @@ void main() {
     await untilTurn();
     // Asked for just before the turn, and drawn just after it.
     await time.pass(_kMs * 15);
-    text.value = 'a';
     await type();
-    engine.onBeginFrame!(time.now - _kMs * 100);
-    engine.onDrawFrame!();
     text.value = 'late';
+    engine.beginNow(time.now - _kMs * 100);
+    engine.drawNow();
+    expect(contents().last, 'late');
     await time.pass(_kMs * 100);
     for (final (i, stamp) in stamps.indexed.skip(1)) {
       expect(stamp, greaterThanOrEqualTo(stamps[i - 1]));
@@ -418,16 +416,34 @@ void main() {
       binding.scheduleFrameCallback((_) {
         // Wants the next frame, whose begin comes now.
         binding.scheduleFrameCallback((_) => isLate = true);
-        engine.onBeginFrame!(time.now + TestEngine.turn);
-        engine.onDrawFrame!();
+        engine
+          ..beginNow(time.now + TestEngine.turn)
+          ..drawNow();
       });
+      final previous = FlutterError.onError;
+      addTearDown(() => FlutterError.onError = previous);
+      final errors = <Object>[];
+      FlutterError.onError = (details) => errors.add(details.exception);
       final letter = await type(_kMs * 100);
       expect(contents(), [letter, letter]);
       expect(immediate(), [true, false]);
       expect(isLate, isTrue);
+      expect(errors, isEmpty);
       expect(engine.lost, isEmpty);
     },
   );
+
+  test('a frame that somebody else has begun is not disturbed', () async {
+    text.value = 'begun';
+    engine.beginNow(time.now + TestEngine.turn);
+    text.value = 'typed';
+    drawer.ask();
+    await time.pass(_kMs);
+    expect(engine.pictures, isEmpty);
+    engine.drawNow();
+    expect(contents(), ['typed']);
+    expect(immediate(), [false]);
+  });
 
   test('what an application changes afterwards is not lost', () async {
     await untilTurn();
@@ -472,18 +488,12 @@ void main() {
     test('after another size', () async {
       await type();
       engine.pictures.clear();
-      binding.handleMetricsChanged();
-      await time.pass(_kMs * 5);
-      engine.scheduleFrame();
-      await time.pass(_kMs * 15);
-      // The one with the new size, whatever was asked for before.
-      expect(engine.pictures, hasLength(1));
-      engine.scheduleFrame();
+      time.zone.run(binding.handleMetricsChanged);
       await time.pass(TestEngine.turn);
-      expect(engine.pictures, hasLength(2));
+      expect(immediate(), [false]);
       await time.pass(_kMs * 100);
       await type();
-      expect(immediate(), [false, false, true]);
+      expect(immediate(), [false, true]);
     });
 
     test('hot reload', () async {
@@ -508,8 +518,12 @@ void main() {
       ..pictures.clear()
       ..beginCount = 0;
     await type(_kMs * 500);
+    // Another text gets the focus, and the first picture for trial has to wait too.
+    final other = create()..isWanted = true;
+    await time.pass(_kMs * 500);
     expect(engine.pictures, isEmpty);
     expect(engine.beginCount, 0);
+    other.isWanted = false;
     set([.inactive, .resumed]);
     await time.pass(_kMs * 400);
     expect(contents().last, text.value);
@@ -589,7 +603,7 @@ void main() {
       final next = await type(_kMs * 1300);
       expect(contents(), [letter, next]);
       expect(engine.lost, hasLength(1));
-      expect(binding.timingsListenerCount, listenerCount);
+      expect(binding.timingsListenerCount, 0);
       engine
         ..keepsPlace = true
         ..pictures.clear()
@@ -620,11 +634,11 @@ void main() {
     });
 
     test('nobody hears of the pictures at rest', () async {
-      expect(binding.timingsListenerCount, listenerCount);
+      expect(binding.timingsListenerCount, 0);
       await type();
-      expect(binding.timingsListenerCount, listenerCount + 1);
+      expect(binding.timingsListenerCount, 0 + 1);
       await time.pass(_kMs * 1100);
-      expect(binding.timingsListenerCount, listenerCount);
+      expect(binding.timingsListenerCount, 0);
       expect(time.hasEvents, isFalse);
     });
 
@@ -637,23 +651,61 @@ void main() {
       expect(engine.pictures, hasLength(60));
     });
 
+    test('one that is lost between two others is noticed', () async {
+      await type(_kMs * 100);
+      engine.losesNext = true;
+      final letter = await type(_kMs * 100);
+      expect(engine.lost, [letter]);
+      await type(_kMs * 2000);
+      expect(immediate(), [true, true]);
+      expect(drawer.isWorking, isFalse);
+      expect(binding.timingsListenerCount, 0);
+    });
+
     test(
       'a report that comes late, as after a sleep, ends the doubt',
       () async {
         final letter = await type(_kMs * 100);
-        // The timers come before the engine tells.
-        time.now += const Duration(hours: 1);
         engine.holdReports();
-        await time.pass(_kMs * 100);
+        await time.pass(const Duration(hours: 1));
         expect(drawer.isWorking, isFalse);
         expect(contents(), [letter, letter]);
+        await type(_kMs * 100);
+        expect(immediate(), [true, false, false]);
         engine.releaseReports();
-        await time.pass(_kMs * 100);
+        await time.pass(_kMs * 1100);
         expect(drawer.isWorking, isTrue);
         await type(_kMs * 100);
-        expect(immediate(), [true, false, true]);
+        expect(immediate(), [true, false, false, true]);
       },
     );
+
+    test('it waits until the application shows something', () async {
+      drawer.isWanted = false;
+      binding.isDeferred = true;
+      final other = create()..isWanted = true;
+      await time.pass(_kMs * 100);
+      expect(binding.timingsListenerCount, 0);
+      binding.isDeferred = false;
+      time.zone.run(binding.scheduleFrame);
+      await time.pass(_kMs * 1200);
+      expect(other.isWorking, isTrue);
+      other.isWanted = false;
+    });
+
+    test('that picture comes too when the focus goes and is back', () async {
+      drawer.isWanted = false;
+      final other = create()..isWanted = true;
+      engine
+        ..beginNow(time.now)
+        ..drawNow();
+      other.isWanted = false;
+      await time.pass(_kMs * 10);
+      other.isWanted = true;
+      await time.pass(_kMs * 1200);
+      expect(other.isWorking, isTrue);
+      other.isWanted = false;
+    });
   });
 
   group('the static option', () {

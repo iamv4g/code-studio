@@ -19,11 +19,16 @@ void main() {
   Future<void> wait(int milliseconds) =>
       Future.delayed(Duration(milliseconds: milliseconds));
 
-  /// Waits until the engine has told of [count] pictures, or for 5 seconds.
-  Future<List<bool>> reports(int count) async {
-    for (var i = 0; i < 100 && reported.length < count; i++) {
+  /// Waits until [isDone], or for 20 seconds: the computer can have much else to do.
+  Future<void> until(bool Function() isDone) async {
+    for (var i = 0; i < 400 && !isDone(); i++) {
       await wait(50);
     }
+  }
+
+  /// Waits until the engine has told of [count] pictures.
+  Future<List<bool>> reports(int count) async {
+    await until(() => reported.length >= count);
     // Would bring one too many.
     await wait(200);
     final result = [...reported];
@@ -45,8 +50,9 @@ void main() {
         for (final timing in all) timing.vsyncOverhead == Duration.zero,
       ]),
     );
-    await wait(500);
-    reported.clear();
+    // The first picture, and those that Flutter makes of itself at the start.
+    await reports(1);
+    while ((await reports(0)).isNotEmpty) {}
   });
 
   test(
@@ -65,7 +71,8 @@ void main() {
         ..onBeginFrame = ((_) => emptyCount++)
         ..onDrawFrame = (() {})
         ..scheduleFrame();
-      await wait(100);
+      await until(() => emptyCount > 0);
+      await wait(50);
       dispatcher
         ..onBeginFrame = begin
         ..onDrawFrame = draw;
