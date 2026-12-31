@@ -120,7 +120,7 @@ class _Reindenter._(
   /// before.
   void reindent(int first, int last) {
     _model.tokenization.forceTokenization(last);
-    final base = _findBase(first) ?? _firstLine;
+    final base = _lineAbove(first) ?? _firstLine;
     if (base >= last) return;
     // Otherwise what is known already goes on. So many cursors below the same line,
     // such as in a long comment, take no more time than one.
@@ -184,18 +184,27 @@ class _Reindenter._(
     }
   }
 
+  /// Goes on from [base] as if the lines above the next one were right.
   void _startAt(int base) {
     _line = base;
     _proposed = null;
     _shift = 0;
-    // White space alone, which nobody sees, moves no other line.
-    _next = _indentation = _isBlank(base) ? '' : _leadingWhitespaceOf(base);
-    if (_increasesAfter(base)) {
-      _next = _indentation = _converter.shiftIndent(_indentation);
-    } else if (_rules.shouldIndentNextLine(base)) {
-      _next = _converter.shiftIndent(_indentation);
+    final own = _baseIndentationOf(base);
+    if (_rules.shouldIncrease(base)) {
+      _next = _indentation = _converter.shiftIndent(own);
+      return;
     }
+    // The indentation of a single statement below a line such as `if (x)` ends with
+    // it, and that of the line which has the statement goes on.
+    _indentation = _baseIndentationOf(_outerLine(base));
+    _next = _rules.shouldIndentNextLine(base)
+        ? _converter.shiftIndent(own)
+        : _indentation;
   }
+
+  /// White space alone, which nobody sees, moves no other line.
+  String _baseIndentationOf(int line) =>
+      _isBlank(line) ? '' : _leadingWhitespaceOf(line);
 
   /// Gives [line] the indentation that it should have, and returns how many columns it
   /// moves.
@@ -252,20 +261,8 @@ class _Reindenter._(
     return line;
   }();
 
-  /// The line above [first] from which its indentation follows. Null if there is none.
-  ///
-  /// It is the next one above that counts. If that is the single statement below a
-  /// line such as `if (x)`, its indentation ends with it, and the base is the line
-  /// that has the statement.
-  int? _findBase(int first) {
-    final base = _lineAbove(first);
-    return base == null || _increasesAfter(base) || _rules.shouldDecrease(base)
-        ? base
-        : _outerLine(base);
-  }
-
   /// The first of the lines that each indent only the next one, down to [line], or
-  /// [line] if the one above it is another one.
+  /// [line] if the one above it is another one or [line] ends a block.
   int _outerLine(int line) {
     final passed = <int>[];
     var result = line;
@@ -275,10 +272,12 @@ class _Reindenter._(
         break;
       }
       passed.add(result);
+      // Its indentation is that of the line where it began, not of the one above.
+      if (_rules.shouldDecrease(result)) break;
       final above = _lineAbove(result);
       if (above == null ||
           !_rules.shouldIndentNextLine(above) ||
-          _increasesAfter(above)) {
+          _rules.shouldIncrease(above)) {
         break;
       }
       result = above;
@@ -291,12 +290,6 @@ class _Reindenter._(
 
   /// What [_outerLine] has found.
   final Map<int, int> _outerLines = {};
-
-  bool _increasesAfter(int line) =>
-      _increases[line] ??= _rules.shouldIncrease(line);
-
-  /// The answers for the lines that may be a base, which are asked for twice.
-  final Map<int, bool> _increases = {};
 
   /// What [_lineAbove] has found. With many cursors each line is looked at once.
   final Map<int, int?> _linesAbove = {};

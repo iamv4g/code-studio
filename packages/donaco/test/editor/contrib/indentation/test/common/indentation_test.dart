@@ -385,6 +385,34 @@ class A {
       ], 'if (x)\n        }\n        c');
     });
 
+    test('below lines that each indent the next one', () {
+      // The line above counts as it is, also if it is not where it should be.
+      expectSelected('if (x)\nif (y)\na\nb', [
+        line(3),
+      ], 'if (x)\nif (y)\n    a\nb');
+      expectSelected('  if (x)\n     if (y)\na\nb', const [
+        Selection(3, 1, 4, 2),
+      ], '  if (x)\n     if (y)\n        a\n  b');
+    });
+
+    test('below the end of a block that indents the next line', () {
+      expectSelected('a =>\n  } =>\n    b\nc', [
+        line(4),
+      ], 'a =>\n  } =>\n    b\n  c');
+    });
+
+    test('many below lines that each indent the next one', () {
+      const count = 40000;
+      final text = 'if (x)\n' * count;
+      final watch = Stopwatch()..start();
+      final result = reindent(
+        text,
+        selections: [for (var i = 2; i <= count; i += 2) line(i)],
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 20)));
+      expect(result == 'if (x)\n    if (x)\n' * (count ~/ 2), isTrue);
+    });
+
     test('below a comment that is between an if and its statement', () {
       for (final comment in ['// why', '/* why\n       now */', '', '  ']) {
         for (final head in ['if (x)', 'const f = () =>']) {

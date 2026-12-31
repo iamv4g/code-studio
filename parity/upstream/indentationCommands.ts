@@ -77,6 +77,12 @@ function blocksOf(selections: Selection[]): [number, number][] {
 
 const isBlank = (model: ITextModel, line: number) => model.getLineFirstNonWhitespaceColumn(line) === 0;
 
+function startsInString(model: ITextModel, line: number): boolean {
+	const text = model.getLineContent(line);
+	return model.tokenization.getLineTokens(line).getStandardTokenType(0) === StandardTokenType.String
+		&& (/^\s/.test(text) || model.tokenization.tokenizeLinesAt(line, [` ${text}`])![0].getStandardTokenType(0) === StandardTokenType.String);
+}
+
 /** Whether something is left of a line without its comments. */
 function hasCode(model: ITextModel, line: number): boolean {
 	const tokens = model.tokenization.getLineTokens(line);
@@ -91,8 +97,15 @@ function hasCode(model: ITextModel, line: number): boolean {
  * The indentation that upstream finds for `line` if the text has only the lines from `base` on that say something about it. It
  * takes a blank line or a comment for the statement below `if (x)`.
  */
-function findIndentation(model: ITextModel, service: ILanguageConfigurationService, base: number, line: number): string | undefined {
+function findIndentation(model: ITextModel, service: ILanguageConfigurationService, { above, outer }: { above: number; outer: number }, line: number): string | undefined {
 	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
+	// Whether the statement below the `if (x)` that is next above is still to come in `line`.
+	let base = above;
+	for (let i = above; i < line; i++) {
+		if ((i === above || hasCode(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i) && (rules.shouldIncrease(i) || !rules.shouldIndentNextLine(i))) {
+			base = outer;
+		}
+	}
 	const lines: number[] = [];
 	let isBegun = false;
 	for (let i = base; i < line; i++) {
@@ -127,25 +140,25 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 const startsInComment = (model: ITextModel, line: number) => line > 1
 	&& model.tokenization.tokenizeLinesAt(line, ['x'])![0].getStandardTokenType(0) === StandardTokenType.Comment;
 
-/** The line from which the indentation of the line `first` follows. */
-function findBase(model: ITextModel, service: ILanguageConfigurationService, first: number): number {
+/**
+ * The next line above `first` that counts, and the line from which the indentation follows when the statement of that one has ended.
+ * They are different lines below `if (x)`.
+ */
+function findBase(model: ITextModel, service: ILanguageConfigurationService, first: number): { above: number; outer: number } {
 	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
-	const isInString = (line: number) => {
-		const text = model.getLineContent(line);
-		return model.tokenization.getLineTokens(line).getStandardTokenType(0) === StandardTokenType.String
-			&& (/^\s/.test(text) || model.tokenization.tokenizeLinesAt(line, [` ${text}`])![0].getStandardTokenType(0) === StandardTokenType.String);
-	};
 	const above = (line: number) => {
-		do { line--; } while (line > 0 && (!hasCode(model, line) || rules.shouldIgnore(line) || isInString(line) || startsInComment(model, line)));
+		do { line--; } while (line > 0 && (!hasCode(model, line) || rules.shouldIgnore(line) || startsInString(model, line) || startsInComment(model, line)));
 		return line;
 	};
-	let base = above(first);
-	if (base > 0 && !rules.shouldIncrease(base) && !rules.shouldDecrease(base)) {
-		for (let line = above(base); line > 0 && rules.shouldIndentNextLine(line) && !rules.shouldIncrease(line); line = above(line)) {
-			base = line;
+	const start = above(first);
+	let base = start;
+	const indentsNext = (line: number) => line > 0 && rules.shouldIndentNextLine(line) && !rules.shouldIncrease(line);
+	if (base > 0 && !rules.shouldIncrease(base)) {
+		while (!rules.shouldDecrease(base) && indentsNext(above(base))) {
+			base = above(base);
 		}
 	}
-	return Math.max(base, 1);
+	return { above: Math.max(start, 1), outer: Math.max(base, 1) };
 }
 
 const actions = new Map([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action]));
@@ -201,13 +214,13 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 		const shifts = new Map<number, number>();
 		const width = (indentation: string) => CursorColumns.visibleColumnFromColumn(indentation, indentation.length + 1, model.getOptions().tabSize);
 		const corrected: ISingleEditOperation[] = [];
-		let base = 0, previous = 0;
+		let base = { above: 0, outer: 0 }, previous = 0;
 		for (const [first, last] of blocks) {
 			// Otherwise a line of 2048 characters and more has no tokens yet, and counts as if it were not inside of a string.
 			model.tokenization.forceTokenization(model.getLineCount());
 			const ownBase = findBase(model, service, first);
 			// What the block before has found out goes on, as in one block.
-			base = ownBase > previous ? ownBase : base;
+			base = ownBase.above > previous ? ownBase : base;
 			previous = last;
 			for (let line = first; line <= last; line++) {
 				if (isBlank(model, line)) {
@@ -216,7 +229,7 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 				const old = /^[ \t]*/.exec(model.getLineContent(line))![0];
 				if (!startsInComment(model, line)) {
 					const text = findIndentation(model, service, base, line);
-					if (text !== undefined && base < line) {
+					if (text !== undefined && base.above < line) {
 						corrected.push({ range: new Range(line, 1, line, old.length + 1), text, forceMoveMarkers: true });
 						shifts.set(line, width(text) - width(old));
 					}
