@@ -38,6 +38,7 @@ import 'scenarios/editor_widgets.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
+import 'scenarios/find_controller.dart';
 import 'scenarios/find_model.dart';
 import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
@@ -217,6 +218,7 @@ const scenarios = <Scenario>[
   RegexScenario(),
   RegexScannerScenario(),
   RegexSyntaxScenario(),
+  FindControllerScenario(),
   FindModelScenario(),
   ReplacePatternScenario(),
   TextmateColorsScenario(),

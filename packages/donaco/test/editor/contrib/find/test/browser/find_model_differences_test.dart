@@ -1,6 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/find/browser/find_model.dart';
-import 'package:donaco/src/editor/contrib/find/browser/find_state.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/timers.dart';
@@ -551,7 +550,47 @@ void main() {
       elapse(1000);
       expect(state.matchesCount, 1);
       expect(editor.selection, const Selection(53, 3, 53, 4));
+
+      // Nor is a scope lost for the next model, as with Find once more.
+      state.change(searchScope: const [Range(52, 1, 53, 2)], moveCursor: true);
+      final late = FindModel(editor, state);
+      state.change(searchScope: const [Range(52, 1, 52, 2)], moveCursor: true);
+      expect(late.scopes, isNull);
+      late.dispose();
+      final next = FindModel(editor, state, scopes: late.scopes);
+      expect(state.matchesCount, 1);
+      expect(next.scopes, [const Range(52, 1, 52, 2)]);
+      next.dispose();
     });
+  });
+
+  test('leaves nothing when it ends in the middle of a search', () {
+    for (final asksBefore in [false, true]) {
+      final editor = createWholeEditor('a');
+      final state = FindReplaceState();
+      addTearDown(state.dispose);
+      late final FindModel model;
+      // Who hears that the scope went with the text may close the box.
+      state.onDidChange.listen((event) {
+        if (event.has(.searchScope) && state.searchScope.isEmpty) {
+          model.dispose();
+        }
+      });
+      state.change(
+        searchString: 'a',
+        searchScope: const [Range(1, 1, 1, 2)],
+        moveCursor: false,
+      );
+      // One who hears of the text before the model does.
+      if (asksBefore) {
+        editor.onDidChangeContent.listen((_) => model.searchNow());
+      }
+      model = FindModel(editor, state);
+      editor.text.setValue('a a');
+      model.searchNow();
+      expect(marked(editor), isEmpty);
+      expect(state.matchesCount, 1);
+    }
   });
 
   test('can hear of another search while no text is open', () {

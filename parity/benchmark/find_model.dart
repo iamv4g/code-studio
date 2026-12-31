@@ -1,7 +1,6 @@
 import 'package:code_studio_parity/scenarios/code_editor.dart';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/find/browser/find_model.dart';
-import 'package:donaco/src/editor/contrib/find/browser/find_state.dart';
 
 import 'measure.dart';
 

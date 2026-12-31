@@ -333,17 +333,23 @@ const editorTextOptions = TextModelCreationOptions(
 
 /// The services of an editor without a view, which writes its messages into [log]. What
 /// they need goes with [store].
-EditorServices createEditorServices(DisposableStore store, List<Object?> log) =>
-    EditorServices(
-      fontMeasurements: store.add(_Font()),
-      themes: const _Theme(),
-      scheduleAtNextAnimationFrame: (_) => Disposable.none,
-      clipboard: PlainTextClipboard(
-        read: () => throw UnimplementedError(),
-        write: (_) => throw UnimplementedError(),
-      ),
-      notifications: _Notifications(log),
-    );
+EditorServices createEditorServices(
+  DisposableStore store,
+  List<Object?> log, {
+  IFindClipboard? findClipboard,
+  IFindMemory? findMemory,
+}) => EditorServices(
+  fontMeasurements: store.add(_Font()),
+  themes: const _Theme(),
+  scheduleAtNextAnimationFrame: (_) => Disposable.none,
+  clipboard: PlainTextClipboard(
+    read: () => throw UnimplementedError(),
+    write: (_) => throw UnimplementedError(),
+  ),
+  notifications: _Notifications(log),
+  findClipboard: findClipboard,
+  findMemory: findMemory,
+);
 
 class _Run(final Map<String, Object?> input) {
   final _store = DisposableStore();

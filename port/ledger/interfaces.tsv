@@ -592,6 +592,8 @@ src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ILinePreflightData	o
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataSupported	omitted		The record that analyzeLines returns.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataUnsupported	omitted		_LineChanges.add asks whether the language has line comments before it looks at the lines.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ISimpleModel	omitted		analyzeLines and alignOffsets take the lines themselves.
+src/vs/editor/contrib/find/browser/findController.ts	IFindStartArguments	value	FindArguments	
+src/vs/editor/contrib/find/browser/findController.ts	IFindStartOptions	omitted		The named parameters of FindController.start.
 src/vs/editor/contrib/find/browser/findState.ts	FindReplaceStateChangedEvent	value	FindReplaceStateChangedEvent	
 src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		The named parameters of FindReplaceState.change.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	

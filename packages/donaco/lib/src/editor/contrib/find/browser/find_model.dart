@@ -19,8 +19,14 @@ import 'replace_pattern.dart';
 /// the next and replaces them. It searches again after each change of the text.
 ///
 /// The editor has a text as long as this is there.
-class FindModel(final CodeEditor _editor, final FindReplaceState _state)
-    extends Disposable {
+///
+/// [scopes] are those of the model before this one, which have moved with the text. Without
+/// them it takes those of the state.
+class FindModel(
+  final CodeEditor _editor,
+  final FindReplaceState _state, {
+  List<Range>? scopes,
+}) extends Disposable {
   late final FindDecorations _decorations;
 
   /// Waits for the end of an edit that goes on, such as typing.
@@ -50,14 +56,24 @@ class FindModel(final CodeEditor _editor, final FindReplaceState _state)
       _editor.onDidChangeContent.listen((_) {
         if (_ignoresContentChanges) return;
         // The marks are gone with the old text, if nobody has searched since.
-        if (_decorations.isStale) _decorations.reset();
+        final isStale = _decorations.isStale;
+        if (isStale) _decorations.reset();
         _decorations.setStartPosition(_editor.position);
         _searchAfterEdit.schedule();
+        if (isStale) _forgetScopes();
       }),
     );
     registerDisposable(_state.onDidChange.listen(_onStateChanged));
-    _search(scopes: _state.searchScope);
+    _search(scopes: scopes ?? _state.searchScope, areScopesNew: scopes == null);
   }
+
+  /// The parts of the text to search in, where they are now. Empty means all of it, and
+  /// null that they are still those of the state.
+  List<Range>? get scopes => _lateSearch?.scopes != null
+      ? null
+      : _decorations.isStale
+      ? []
+      : _decorations.findScopes;
 
   @override
   void dispose() {
@@ -101,15 +117,27 @@ class FindModel(final CodeEditor _editor, final FindReplaceState _state)
     }
   }
 
+  /// What was selected is not there any more, and all of the text is searched. The box
+  /// should not say something else.
+  void _forgetScopes() {
+    if (_state.searchScope.isNotEmpty) {
+      _state.change(searchScope: const [], moveCursor: false);
+    }
+  }
+
   /// Searches in [scopes], or where the last search did.
-  void _search({bool moveCursor = false, List<Range>? scopes}) {
+  void _search({
+    bool moveCursor = false,
+    List<Range>? scopes,
+    bool areScopesNew = true,
+  }) {
     if (_isDisposed || !_editor.hasOpenText) return;
     _searchAfterEdit.cancel();
     final findScopes = _joined([
       for (final scope in scopes ?? _decorations.findScopes)
         scope.startLineNumber == scope.endLineNumber
-            ? scope
-            : _wholeLinesOf(scope, isNew: scopes != null),
+            ? _editor.text.validateRange(scope)
+            : _wholeLinesOf(scope, isNew: scopes != null && areScopesNew),
     ]);
 
     var matches = _findMatches(findScopes, limit: kMatchesLimit);
@@ -153,16 +181,19 @@ class FindModel(final CodeEditor _editor, final FindReplaceState _state)
   }
 
   /// The lines of [scope]. If it [isNew], the last one is left out when the scope ends
-  /// at its start; later that only says that the line is empty.
+  /// at its start; later that only says that the line is empty. It can have been set for
+  /// a longer text.
   Range _wholeLinesOf(Range scope, {required bool isNew}) {
-    final end = isNew && scope.endColumn == 1
+    final model = _editor.text;
+    final last = isNew && scope.endColumn == 1
         ? scope.endLineNumber - 1
         : scope.endLineNumber;
+    final end = min(last, model.lineCount);
     return Range(
-      scope.startLineNumber,
+      min(scope.startLineNumber, end),
       1,
       end,
-      _editor.text.getLineMaxColumn(end),
+      model.getLineMaxColumn(end),
     );
   }
 
@@ -206,7 +237,10 @@ class FindModel(final CodeEditor _editor, final FindReplaceState _state)
     _doLateSearch();
     // Who hears of another text before this one can already ask.
     final isStale = _decorations.isStale;
-    if (isStale) _decorations.reset();
+    if (isStale) {
+      _decorations.reset();
+      _forgetScopes();
+    }
     if (isStale || _searchAfterEdit.isScheduled) _search();
   }
 

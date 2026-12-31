@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/find/browser/find_model.dart';
-import 'package:donaco/src/editor/contrib/find/browser/find_state.dart';
 
 import '../scenario.dart';
 import 'code_editor.dart' show createEditorServices, editorTextOptions;
@@ -230,8 +229,6 @@ class _Run(final Map<String, Object?> _input, final PendingWork _work) {
 
   void _do(FindModel model, List<Object?> step) {
     switch (step) {
-      case ['change', final change, final bool moveCursor]:
-        changeState(_state, _text, change, moveCursor: moveCursor);
       case ['next']:
         model.moveToNextMatch();
       case ['previous']:
@@ -244,23 +241,8 @@ class _Run(final Map<String, Object?> _input, final PendingWork _work) {
         model.selectAllMatches();
       case ['go', final int index]:
         model.moveToMatch(index);
-      case ['select', final selections, final bool isExplicit]:
-        _editor.setSelections([
-          for (final range in toRanges(selections).map(_text.validateRange))
-            .fromPositions(range.startPosition, range.endPosition),
-        ], reason: isExplicit ? .explicit : .notSet);
-      case ['type', final String text]:
-        _editor.type(text);
-      case ['edit', final range, final String text]:
-        _text.applyEdits([
-          .new(range: _text.validateRange(toRange(range)), text: text),
-        ]);
-      case ['set', final String text]:
-        _text.setValue(text);
-      case ['undo']:
-        _text.undo();
-      case ['wait']:
-        _work.runTimers();
+      default:
+        doFindStep(_editor, _state, _work, step);
     }
   }
 
@@ -301,6 +283,37 @@ void changeState(
     loop: json['loop'] as bool?,
     moveCursor: moveCursor,
   );
+}
+
+/// What can happen to the text, the cursors and the state.
+void doFindStep(
+  CodeEditor editor,
+  FindReplaceState state,
+  PendingWork work,
+  List<Object?> step,
+) {
+  final text = editor.text;
+  switch (step) {
+    case ['change', final change, final bool moveCursor]:
+      changeState(state, text, change, moveCursor: moveCursor);
+    case ['select', final selections, final bool isExplicit]:
+      editor.setSelections([
+        for (final range in toRanges(selections).map(text.validateRange))
+          .fromPositions(range.startPosition, range.endPosition),
+      ], reason: isExplicit ? .explicit : .notSet);
+    case ['type', final String typed]:
+      editor.type(typed);
+    case ['edit', final range, final String replacement]:
+      text.applyEdits([
+        .new(range: text.validateRange(toRange(range)), text: replacement),
+      ]);
+    case ['set', final String value]:
+      text.setValue(value);
+    case ['undo']:
+      text.undo();
+    case ['wait']:
+      work.runTimers();
+  }
 }
 
 IDisposable logChanges(FindReplaceState state, List<Object?> log) =>
