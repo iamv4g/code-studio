@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:donaco/donaco.dart' show IDisposable, toDisposable;
 import 'package:flutter/foundation.dart';
@@ -68,6 +69,10 @@ enum _Trust {
   onTrial,
   proven,
 
+  /// The engine should have told of a picture and has not. It was drawn once more, and
+  /// until the engine tells, nothing is drawn at once.
+  inDoubt,
+
   /// A picture was lost. It stays so.
   lost,
 }
@@ -117,9 +122,9 @@ class ImmediateFrameDrawer({
   late final _sincePicture = _createWatch();
   Timer? _placeTimer;
 
-  /// The pictures drawn here since the engine has last told of all of them.
-  int _drawnCount = 0;
-  int _reportedCount = 0;
+  /// When each picture was drawn of which the engine has not told, by [_sinceReport].
+  final _unreported = Queue<Duration>();
+  late final _sinceReport = _createWatch();
   Timer? _reportTimer;
 
   this {
@@ -338,37 +343,41 @@ class ImmediateFrameDrawer({
   // ---- What the engine tells of its pictures
 
   void _expectReport() {
-    if (_drawnCount == 0) {
+    if (_unreported.isEmpty) {
       _binding.addTimingsCallback(_onReport);
+      _sinceReport
+        ..reset()
+        ..start();
+      _reportTimer = Timer(_kReportTime, _checkReport);
     }
-    _drawnCount++;
-    if (_reportTimer == null) {
-      _waitForReport();
-    }
+    _unreported.add(_sinceReport.elapsed);
   }
 
-  void _waitForReport() {
-    final count = _drawnCount;
-    final watch = _createWatch()..start();
-    _reportTimer = Timer(_kReportTime, () {
-      if (_reportedCount >= count || watch.elapsed > _kReportTime * 2) {
-        // Told of, or the computer has slept, and the engine too.
-        _waitForReport();
-        return;
-      }
+  void _checkReport() {
+    final rest = _unreported.first + _kReportTime - _sinceReport.elapsed;
+    if (rest > Duration.zero) {
+      _reportTimer = Timer(rest, _checkReport);
+      return;
+    }
+    if (_trust == .inDoubt) {
       _trust = .lost;
       _endReports();
-      // Shows what was lost.
-      _binding.scheduleForcedFrame();
-    });
+      return;
+    }
+    // Shows what may be lost. The computer can also have slept, or had too much to do.
+    _trust = .inDoubt;
+    _reportTimer = Timer(_kReportTime, _checkReport);
+    _binding.scheduleForcedFrame();
   }
 
   void _onReport(List<FrameTiming> timings) {
     // Only a picture outside of a frame has the time of its build for that of the frame.
-    _reportedCount += timings
-        .where((it) => it.vsyncOverhead == Duration.zero)
-        .length;
-    if (_reportedCount >= _drawnCount) {
+    for (final timing in timings) {
+      if (timing.vsyncOverhead == Duration.zero && _unreported.isNotEmpty) {
+        _unreported.removeFirst();
+      }
+    }
+    if (_unreported.isEmpty) {
       _endReports();
       _trust = .proven;
     }
@@ -377,7 +386,7 @@ class ImmediateFrameDrawer({
   void _endReports() {
     _reportTimer?.cancel();
     _reportTimer = null;
-    _drawnCount = _reportedCount = 0;
+    _unreported.clear();
     _binding.removeTimingsCallback(_onReport);
   }
 }
@@ -388,4 +397,4 @@ class ImmediateFrameDrawer({
 const _kQuiet = Duration(milliseconds: 25);
 
 /// The engine tells of its pictures at least once a second.
-const _kReportTime = Duration(milliseconds: 1500);
+const _kReportTime = Duration(milliseconds: 1250);

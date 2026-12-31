@@ -68,9 +68,7 @@ void main() {
 
   setUp(() async {
     hasMoreKeys = false;
-    engine
-      ..keepsPlace = true
-      ..reports = true;
+    engine.keepsPlace = true;
     drawer = create()..isWanted = true;
     await time.pass(_kMs * 1100);
     engine
@@ -577,17 +575,23 @@ void main() {
     test('a lost picture is drawn again, and it ends', () async {
       await type(_kMs * 100);
       engine.keepsPlace = false;
-      await type(_kMs * 30);
+      // This one still has the place of the begin before.
+      await type(_kMs * 100);
       engine.pictures.clear();
-      final letter = await type(_kMs * 30);
-      expect(engine.lost, isNotEmpty);
-      await time.pass(_kMs * 3000);
-      expect(contents().last, letter);
+      final letter = await type(_kMs * 1200);
+      expect(engine.lost, [letter]);
+      expect(engine.pictures, isEmpty);
+      await time.pass(_kMs * 100);
+      expect(contents(), [letter]);
+      expect(immediate(), [false]);
       expect(drawer.isWorking, isFalse);
+      // Not once more while that is in doubt.
+      final next = await type(_kMs * 1300);
+      expect(contents(), [letter, next]);
+      expect(engine.lost, hasLength(1));
       expect(binding.timingsListenerCount, listenerCount);
       engine
         ..keepsPlace = true
-        ..lost.clear()
         ..pictures.clear()
         ..beginCount = 0;
       await type(_kMs * 100);
@@ -601,6 +605,18 @@ void main() {
       await time.pass(_kMs * 2000);
       expect(engine.beginCount, 2);
       expect(drawer.isWorking, isFalse);
+    });
+
+    test('the last of many letters is not missing for longer', () async {
+      for (var i = 0; i < 20; i++) {
+        await type(_kMs * 100);
+      }
+      engine.keepsPlace = false;
+      await type(_kMs * 100);
+      engine.pictures.clear();
+      final letter = await type(_kMs * 1300);
+      expect(engine.lost, [letter]);
+      expect(contents(), [letter]);
     });
 
     test('nobody hears of the pictures at rest', () async {
@@ -621,28 +637,23 @@ void main() {
       expect(engine.pictures, hasLength(60));
     });
 
-    test('a computer that has slept has lost nothing', () async {
-      final letter = await type(_kMs * 100);
-      // No event came meanwhile, and the timers come before the engine tells.
-      final reports = engine.onReportTimings!;
-      engine.onReportTimings = null;
-      time.now += const Duration(hours: 1);
-      await time.pass(_kMs);
-      expect(drawer.isWorking, isTrue);
-      engine.onReportTimings = reports;
-      reports([
-        FrameTiming(
-          vsyncStart: 0,
-          buildStart: 0,
-          buildFinish: 0,
-          rasterStart: 0,
-          rasterFinish: 0,
-          rasterFinishWallTime: 0,
-        ),
-      ]);
-      expect(contents(), [letter]);
-      expect(drawer.isWorking, isTrue);
-    });
+    test(
+      'a report that comes late, as after a sleep, ends the doubt',
+      () async {
+        final letter = await type(_kMs * 100);
+        // The timers come before the engine tells.
+        time.now += const Duration(hours: 1);
+        engine.holdReports();
+        await time.pass(_kMs * 100);
+        expect(drawer.isWorking, isFalse);
+        expect(contents(), [letter, letter]);
+        engine.releaseReports();
+        await time.pass(_kMs * 100);
+        expect(drawer.isWorking, isTrue);
+        await type(_kMs * 100);
+        expect(immediate(), [true, false, true]);
+      },
+    );
   });
 
   group('the static option', () {

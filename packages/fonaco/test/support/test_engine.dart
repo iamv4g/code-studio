@@ -97,9 +97,6 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
   /// does not is another one than that of 3.50.3.
   bool keepsPlace = true;
 
-  /// Whether it tells of the pictures that it has drawn.
-  bool reports = true;
-
   final List<TestPicture> pictures = [];
   final List<Object?> lost = [];
   int beginCount = 0;
@@ -163,7 +160,7 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
     _hasPlace = false;
     final isImmediate = _frameStart == null;
     pictures.add((at: _time.now, content: content, isImmediate: isImmediate));
-    if (onReportTimings == null || !reports) {
+    if (onReportTimings == null) {
       return;
     }
     final now = _time.now.inMicroseconds + (isImmediate ? 0 : 50);
@@ -179,13 +176,28 @@ class TestEngine(final TestTime _time) extends TestPlatformDispatcher {
     );
     if (!_willReport) {
       _willReport = true;
-      _time.at(_time.now + const Duration(seconds: 1), () {
-        _willReport = false;
-        final timings = _unreported;
-        _unreported = [];
-        onReportTimings?.call(timings);
-      });
+      _time.at(_time.now + const Duration(seconds: 1), _report);
     }
+  }
+
+  bool _isHeld = false;
+
+  /// Tells of nothing until [releaseReports].
+  void holdReports() => _isHeld = true;
+
+  void releaseReports() {
+    _isHeld = false;
+    _report();
+  }
+
+  void _report() {
+    if (_isHeld) {
+      return;
+    }
+    _willReport = false;
+    final timings = _unreported;
+    _unreported = [];
+    onReportTimings?.call(timings);
   }
 }
 
