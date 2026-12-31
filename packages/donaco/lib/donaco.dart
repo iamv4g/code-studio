@@ -135,6 +135,8 @@ export 'src/editor/contrib/clipboard/browser/clipboard.dart'
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
 export 'src/editor/contrib/cursor_undo/browser/cursor_undo.dart'
     show CursorUndo, CursorUndoCommands;
+export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
+    show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'
     show IndentationCommands;
 export 'src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart'

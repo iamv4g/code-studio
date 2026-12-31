@@ -23,6 +23,7 @@ import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
 import '../../contrib/cursor_undo/browser/cursor_undo.dart';
+import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
 import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
 import '../../contrib/line_selection/browser/line_selection.dart';
@@ -148,6 +149,7 @@ class EditorServices({
   static const defaultContributions = <EditorContribution<IDisposable>>[
     CursorUndo.contribution,
     SelectionAnchor.contribution,
+    AutoIndentOnPaste.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a
