@@ -179,3 +179,13 @@
 - **`LanguageFeatures` holds the registries of an application** and is handed to `EditorServices`, which makes an empty one by itself. So far it has only `selectionRange`, the only one that something asks. Without a provider for the language there are only brackets, words and lines, as in VS Code.
 - **Kept as upstream:** what was selected from its end to its start is selected from the start to the end after the first step, also when it is shrunk again.
 - **The scenario `smartSelect` runs upstream's own controller** with several cursors, with and without providers. For a text whose brackets are not balanced upstream gets the pairs of its own tree there.
+
+## Brackets (`contrib/bracketMatching`)
+
+- **What VS Code gets wrong and the port does not.** It was tried in VS Code 1.151.1, each with a similar case beside it that is right there:
+  - **To remove brackets with several cursors:** VS Code removes one pair after the other and does not move the later cursors. In `(a)(b)(c)` with cursors at `a` and `b`, it makes `a(b)c`: the second pair stays and the third one goes. Here it is `ab(c)`. In `(a)(b)` VS Code is right. All pairs are one step to undo here.
+  - **To select to a bracket with a cursor that has none:** VS Code drops that cursor. Here it stays, as in VS Code when it goes to a bracket.
+- **Two cursors in the same pair remove that pair.** VS Code asks for each cursor again and so removes the pair around it too: `x((aa + bb))` becomes `xaa + bb`. Here it is `x(aa + bb)`, as with one cursor there.
+- **In a text too long for a tree of brackets** the model gives the closing bracket first, as upstream. The commands put the two in order, so that going from between `()` does not stay where it is, and from inside of a pair goes to its end there too.
+- **The two commands without arguments are one class with a function,** and not a class each. With three classes the compiler of Dart 3.14.3 that works while the program runs, which a debug build and the tests use, called the wrong one after some thousand calls, for example the one that removes brackets instead of the one that goes to them. Compiled ahead of time it was right, and so it was with `--no-polymorphic-with-deopt`.
+- **The scenario `bracketCommands` asks upstream's own actions** for each cursor alone and does what they answer at once.

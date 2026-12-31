@@ -17,6 +17,7 @@ import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_features.dart';
 import '../../common/services/language_service.dart';
+import '../../contrib/bracket_matching/browser/bracket_matching.dart';
 import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
@@ -110,6 +111,7 @@ class EditorServices({
     ...CoreEditingCommands.all,
     ...WordCommands.all,
     ...ClipboardCommands.all,
+    ...BracketCommands.all,
     ...CaretCommands.all,
     ...CommentCommands.all,
     ...FinalNewLineCommands.all,
@@ -125,6 +127,7 @@ class EditorServices({
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
     ...ClipboardCommands.keyBindings,
+    ...BracketCommands.keyBindings,
     ...CaretCommands.keyBindings,
     ...CommentCommands.keyBindings,
     ...LineSelectionCommands.keyBindings,
