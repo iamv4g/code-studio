@@ -113,8 +113,18 @@ class CodeEditor(
       }),
     );
     _shown = _attach(text);
+    for (final contribution in services.contributions) {
+      _contributions[contribution] = contribution.create(this);
+    }
     services.addEditor(this);
   }
+
+  final Map<EditorContribution<IDisposable>, IDisposable> _contributions = {};
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => _contributions[contribution] as T?;
 
   bool get isDisposed => _isDisposed;
   bool _isDisposed = false;
@@ -126,6 +136,10 @@ class CodeEditor(
     }
     _isDisposed = true;
     services.removeEditor(this);
+    for (final contribution in _contributions.values) {
+      contribution.dispose();
+    }
+    _contributions.clear();
     contentWidgets.dispose();
     overlayWidgets.dispose();
     glyphMarginWidgets.dispose();

@@ -8,6 +8,8 @@ import '../common/core/selection.dart';
 import '../common/editor_common.dart';
 import '../common/view_model.dart';
 import 'controller/edit_context/clipboard_utils.dart';
+import 'services/editor_services.dart';
+import 'widget/code_editor/code_editor.dart';
 
 /// What a command needs of the editor in which it runs. The view has the
 /// implementation.
@@ -40,7 +42,31 @@ abstract interface class ICommandEditor {
   /// Does [action] with the clipboard of the application. Ends when the clipboard
   /// has answered, and has its error.
   Future<void> useClipboard(ClipboardAction action);
+
+  /// What [contribution] keeps for this editor. Null if the application left it out.
+  T? getContribution<T extends IDisposable>(EditorContribution<T> contribution);
 }
+
+/// A part of the editor that keeps something for each one, such as what it has
+/// marked. [EditorServices.contributions] has those of an application.
+///
+/// It is a constant, by which a command finds its part in the editor:
+///
+/// ```dart
+/// static const contribution = EditorContribution(CursorUndo.new);
+/// ...
+/// editor.getContribution(CursorUndo.contribution)?.undo();
+/// ```
+///
+/// [create] is called once for each editor when it is made, with its first text
+/// already there, and before [EditorServices.onDidAddEditor]. The text and with it
+/// the view model can change later, see [CodeEditor.onDidChangeText]. What it returns
+/// is disposed of at the beginning of the end of the editor, when the text is still
+/// there. An option that is off should cost nothing but to listen to
+/// [CodeEditor.onDidChangeOptions].
+class const EditorContribution<T extends IDisposable>(
+  final T Function(CodeEditor editor) create,
+);
 
 /// Whether JavaScript takes a value from outside for true.
 bool isTruthy(Object? json) =>

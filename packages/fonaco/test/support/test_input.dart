@@ -73,6 +73,11 @@ class TestCommandEditor(
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       clipboard_utils.useClipboard(action, _clipboard, viewModel, _commands);
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
 }
 
 /// The system beside the application, with a text of its own. It answers as the
