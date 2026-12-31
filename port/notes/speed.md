@@ -1840,7 +1840,7 @@ A window that does nothing but change its color took 15.1, 10.8 and 9.3 in the s
 | a page | 60 | 28.7, 37.4 | 27.7, 36.8 | | 1379, 1531 |
 
 - **No letter was lost:** each picture shows how many letters the text has, and this number was read from the screen. It never went back, and in the end it was that of the letters sent. A picture is one whose number is new. The cycles are those of the whole process for each round, and in the first six rows the program also wrote down its frames.
-- **The cycles differ by up to 12% from one round to the next,** so that only those of the key held down are less for certain.
-- **REST**
-- **WHEEL**
+- **It does not take more:** for the letters each 90 ms and for the key held down the cycles were less in each round. The other rows differ by less than from one round to the next.
+- **At rest,** with a cursor that blinks: 1029 million cycles in 15 seconds without, and 1025 with, three rounds. In the first 10 seconds after a letter it takes 14% more, 960 against 839 in 12 seconds, for the begins without a picture. That is less than half a percent of one core. Before it ended after 10 seconds, it was always so.
+- **The wheel, just after a key was held down:** 54.9 pictures a second without, and 55.9 with, for 9799 and 9871 million cycles, 10 times 5 seconds each.
 - **With a place that somebody else takes,** so that the engine drops the picture: with a cursor that blinks one letter came after 0.57 seconds, and without one after 1.28. Then nothing was drawn at once any more, and all later letters came as without it. This is a fault made on purpose.
