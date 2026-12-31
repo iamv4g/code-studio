@@ -182,6 +182,37 @@ class A {
       );
     });
 
+    test('with a brace on a line of its own', () {
+      for (final between in ['', '    // why\n', '    /* why */\n', '\n']) {
+        final text = 'if (x)\n$between{\n    a();\n}\nb();';
+        expect(reindent(text), text);
+      }
+      expect(
+        reindent('f {\nfor (;;)\n    {\na;\n}\n}'),
+        'f {\n    for (;;)\n    {\n        a;\n    }\n}',
+      );
+      // Below the nearest one
+      expect(
+        reindent('for (;;)\n    if (x)\n            {'),
+        'for (;;)\n    if (x)\n    {',
+      );
+      // Not a brace of the text of a comment
+      expect(
+        reindent('if (x)\n    /*\n{ */\n    a'),
+        'if (x)\n    /*\n{ */\n    a',
+      );
+    });
+
+    test('below the end of a do without a semicolon', () {
+      const text = 'f {\n    do {\n        a()\n    } while (x)\n\n    b\n}';
+      expect(reindent(text), text);
+      const end = 'f {\n    do {\n        a()\n    } while (x)\n\n}';
+      expect(reindent(end), end);
+      // A comment can stand before the statement of an else.
+      const statement = 'if (x) {\n} else if (y)\n    // why\n    a();\nb();';
+      expect(reindent(statement), statement);
+    });
+
     test('that have no text stay as they are', () {
       expect(
         reindent('{\na\n\nb\n  \n\t\nc\n}'),
@@ -238,6 +269,10 @@ class A {
           'a\n            /*\n    foo {\n        bar\n\n    }\n             */',
         ),
         'a\n/*\nfoo {\n    bar\n\n}\n         */',
+      );
+      expect(
+        reindent('a\n            /*\n        foo\n\n    bar\n     */'),
+        'a\n/*\n    foo\n\nbar\n */',
       );
       expect(reindent('a\n    /*\nb\n  c\n*/'), 'a\n/*\nb\n  c\n*/');
       // Also if only some of its lines are selected.
@@ -330,6 +365,19 @@ class A {
       expectSelected(text, const [Selection(2, 1, 3, 2)], '{\n    a\n    b');
     });
 
+    test('follow a line that moves, also if others are between', () {
+      expectSelected('{\nif (x)\n    a\nb\n}', [
+        line(2),
+        line(4),
+      ], '{\n    if (x)\n    a\n    b\n}');
+      expectSelected('{\nfor (;;)\nif (x)\n    a\nb\nc\nd\n}', [
+        line(2),
+        line(3),
+        line(5),
+        line(7),
+      ], '{\n    for (;;)\n        if (x)\n    a\n    b\nc\nd\n}');
+    });
+
     test('once with two cursors in a line', () {
       for (final indentation in ['', '  ']) {
         expectSelected('if (a) {\n${indentation}b();\nc();\n}', const [
@@ -395,6 +443,12 @@ class A {
       ], '  if (x)\n     if (y)\n        a\n  b');
     });
 
+    test('below lines that are not where they should be', () {
+      expectSelected('    if (x)\nif (y)\n  {\n  }', [
+        line(3),
+      ], '    if (x)\nif (y)\n{\n  }');
+    });
+
     test('below the end of a block that indents the next line', () {
       expectSelected('a =>\n  } =>\n    b\nc', [
         line(4),
@@ -426,7 +480,7 @@ class A {
           'for (;;)\n    if (x)\n        // why\n        foo();\nbar();';
       expectSelected(text, const [Selection(4, 1, 5, 2)], text);
       // What is in the comment says nothing about the next line.
-      expect(reindent('// a =>\nb\n// c =>\nd'), '// a =>\n    b\n// c =>\nd');
+      expect(reindent('a\n// c =>\nd'), 'a\n// c =>\nd');
     });
 
     test('below a comment with another indentation than the code', () {
@@ -437,6 +491,13 @@ class A {
       expect(
         reindent('{\n    a\n   */\nb', selections: [line(4)], hasTokens: false),
         '{\n    a\n   */\n    b',
+      );
+    });
+
+    test('below an if and a line that is ignored', () {
+      expect(
+        reindent('if (x)\n   */\nfoo', hasTokens: false),
+        'if (x)\n    */\n    foo',
       );
     });
 

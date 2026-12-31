@@ -430,11 +430,13 @@ class const _State({
 /// kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression.
 /// All count for the tree of the brackets, as with a grammar.
 class const TwoLanguagesTokenizer({
-  /// Whether "`" is for a string that can have several lines, instead of a regular
-  /// expression.
-  final bool _hasLongStrings = false,
+  /// Whether it is more like a grammar of VS Code: "`" is for a string that can have
+  /// several lines, instead of a regular expression, `//` begins a comment too, and
+  /// what begins a comment belongs to it.
+  final bool _isLikeGrammar = false,
 }) implements ITokenizationSupport {
   static const _longString = 4;
+  static const _lineComment = 5;
 
   @override
   bool get backgroundTokenizerShouldOnlyVerifyTokens => false;
@@ -464,17 +466,27 @@ class const TwoLanguagesTokenizer({
     var _State(:inner, :kind) = state as _State;
     final tokens = <int>[];
     for (var i = 0; i <= line.length; i++) {
-      final type = kind == _longString ? 2 : kind;
+      final begins =
+          _isLikeGrammar &&
+          kind == 0 &&
+          (line.startsWith('/*', i) || line.startsWith('//', i));
+      if (begins) kind = line.startsWith('/*', i) ? 1 : _lineComment;
+      final type = switch (kind) {
+        _longString => 2,
+        _lineComment => 1,
+        _ => kind,
+      };
       final metadata = (inner ? 2 : 1) | type << 8 | kBalancedBracketsMask;
       if (tokens.isEmpty || i < line.length && tokens.last != metadata) {
         tokens.addAll([i, metadata]);
       }
+      if (begins || kind == _lineComment) continue;
       final character = i < line.length ? line[i] : '';
       if (kind == 0) {
         kind = switch (character) {
           '/' when line.startsWith('/*', i) => 1,
           '"' => 2,
-          '`' => _hasLongStrings ? _longString : 3,
+          '`' => _isLikeGrammar ? _longString : 3,
           _ => 0,
         };
         inner = character == '<' || inner && character != '>';

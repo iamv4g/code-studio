@@ -66,21 +66,30 @@ class State implements IState {
 }
 
 /** `<` and `>` enclose the other language. The kinds of the tokens are 1 for a comment, 2 a string, 3 a regular expression. All count for the tree of the brackets, as with a grammar. */
-const createTokenizer = (hasLongStrings: boolean): ITokenizationSupport => ({
+const createTokenizer = (isLikeGrammar: boolean): ITokenizationSupport => ({
 	getInitialState: () => new State(false, 0),
 	tokenize: undefined!,
 	tokenizeEncoded: (line, _hasEOL, state) => {
 		let { inner, kind } = state as State;
 		const tokens: number[] = [];
 		for (let i = 0; i <= line.length; i++) {
-			const metadata = (inner ? 2 : 1) | (kind === 4 ? 2 : kind) << 8 | MetadataConsts.BALANCED_BRACKETS_MASK;
+			const next = line.substring(i, i + 2);
+			const begins = isLikeGrammar && kind === 0 && (next === '/*' || next === '//');
+			if (begins) {
+				kind = next === '/*' ? 1 : 5;
+			}
+			const metadata = (inner ? 2 : 1) | (kind === 4 ? 2 : kind === 5 ? 1 : kind) << 8 | MetadataConsts.BALANCED_BRACKETS_MASK;
 			if (tokens.length === 0 || i < line.length && tokens.at(-1) !== metadata) {
 				tokens.push(i, metadata);
 			}
-			const next = line.substring(i, i + 2);
+			if (begins) {
+				continue;
+			}
 			if (kind === 0) {
-				kind = next === '/*' ? 1 : line[i] === '"' ? 2 : line[i] === '`' ? (hasLongStrings ? 4 : 3) : 0;
+				kind = next === '/*' ? 1 : line[i] === '"' ? 2 : line[i] === '`' ? (isLikeGrammar ? 4 : 3) : 0;
 				inner = line[i] === '<' || inner && line[i] !== '>';
+			} else if (kind === 5) {
+				continue;
 			} else if (kind === 1 ? line.substring(i - 1, i + 1) === '*/' : line[i] === (kind === 2 ? '"' : '`')) {
 				kind = 0;
 			}
@@ -91,7 +100,7 @@ const createTokenizer = (hasLongStrings: boolean): ITokenizationSupport => ({
 
 export const twoLanguagesTokenizer = createTokenizer(false);
 
-/** The same, but "`" is for a string that can have several lines. */
+/** The same, but "`" is for a string that can have several lines, `//` begins a comment, and what begins one belongs to it. */
 export const longStringsTokenizer = createTokenizer(true);
 
 export const twoLanguageNames = ['outer', 'inner'];

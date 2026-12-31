@@ -11,7 +11,7 @@ import 'measure.dart';
 void main() {
   tokenizationRegistry.register(
     TwoLanguages.names.first,
-    const TwoLanguagesTokenizer(hasLongStrings: true),
+    const TwoLanguagesTokenizer(isLikeGrammar: true),
   );
   for (final lines in [100, 100000]) {
     // Right, and with every line at the start

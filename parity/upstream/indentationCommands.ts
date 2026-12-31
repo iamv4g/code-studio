@@ -7,6 +7,7 @@ import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { ISingleEditOperation } from '../../upstream/src/vs/editor/common/core/editOperation.js';
 import { CursorColumns } from '../../upstream/src/vs/editor/common/core/cursorColumns.js';
+import { normalizeIndentation } from '../../upstream/src/vs/editor/common/core/misc/indentation.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
@@ -95,24 +96,40 @@ function hasCode(model: ITextModel, line: number): boolean {
 
 /**
  * The indentation that upstream finds for `line` if the text has only the lines from `base` on that say something about it. It
- * takes a blank line or a comment for the statement below `if (x)`.
+ * takes a comment for the statement below `if (x)`, and indents `{` there. `moved` has the new indentation of lines.
  */
-function findIndentation(model: ITextModel, service: ILanguageConfigurationService, { above, outer }: { above: number; outer: number }, line: number): string | undefined {
+function findIndentation(model: ITextModel, service: ILanguageConfigurationService, { above, outer }: { above: number; outer: number }, line: number, moved: Map<number, string>): string | undefined {
 	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
+	const indentsNext = (line: number) => rules.shouldIndentNextLine(line) && !rules.shouldIncrease(line);
+	/** The lines from `start` on that count. A blank line ends the wait for a statement only below `} while (x)`. */
+	const linesFrom = (start: number) => {
+		const lines: number[] = [];
+		let isBegun = false;
+		for (let i = start; i < line; i++) {
+			// The lines between the two bases say something only if they have code.
+			if (i > start && i < above && (!hasCode(model, i) || startsInComment(model, i))) {
+				continue;
+			}
+			if (!isBegun || (isBlank(model, i) ? rules.shouldDecrease(lines.filter(i => !rules.shouldIgnore(i)).at(-1)!) : hasCode(model, i) || rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
+				lines.push(i);
+			}
+			isBegun ||= !rules.shouldIgnore(i);
+		}
+		return lines;
+	};
 	// Whether the statement below the `if (x)` that is next above is still to come in `line`.
-	let base = above;
-	for (let i = above; i < line; i++) {
-		if ((i === above || hasCode(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i) && (rules.shouldIncrease(i) || !rules.shouldIndentNextLine(i))) {
-			base = outer;
-		}
+	let lines = linesFrom(above);
+	if (lines.some(i => (i === above || hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i) && !indentsNext(i))) {
+		lines = linesFrom(outer);
 	}
-	const lines: number[] = [];
-	let isBegun = false;
-	for (let i = base; i < line; i++) {
-		if (!isBegun || hasCode(model, i) || !isBlank(model, i) && (rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
-			lines.push(i);
+	const old = /^[ \t]*/.exec(model.getLineContent(line))![0];
+	const indentationOf = (line: number) => moved.get(line) ?? /^[ \t]*/.exec(model.getLineContent(line))![0];
+	if (model.getLineContent(line)[old.length] === '{' && !startsInString(model, line)) {
+		const last = lines.filter(i => (hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
+		if (last && indentsNext(last)) {
+			const { indentSize, insertSpaces } = model.getOptions();
+			return indentationOf(last) === old ? undefined : normalizeIndentation(indentationOf(last), indentSize, insertSpaces);
 		}
-		isBegun ||= !rules.shouldIgnore(i);
 	}
 	lines.push(line);
 	const real = (index: number) => lines[index - 1];
@@ -122,7 +139,7 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 		getLineMaxColumn: (index: number) => model.getLineMaxColumn(real(index)),
 		getLanguageId: () => model.getLanguageId(),
 		getOptions: () => model.getOptions(),
-		getLineContent: (index: number) => isBlank(model, real(index)) ? '' : model.getLineContent(real(index)),
+		getLineContent: (index: number) => isBlank(model, real(index)) ? '' : indentationOf(real(index)) + model.getLineContent(real(index)).replace(/^[ \t]*/, ''),
 		tokenization: {
 			getLineTokens: (index: number) => tokenization.getLineTokens(real(index)),
 			getLanguageId: () => tokenization.getLanguageId(),
@@ -212,6 +229,7 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 	 */
 	const reindent = (blocks: [number, number][]) => {
 		const shifts = new Map<number, number>();
+		const moved = new Map<number, string>();
 		const width = (indentation: string) => CursorColumns.visibleColumnFromColumn(indentation, indentation.length + 1, model.getOptions().tabSize);
 		const corrected: ISingleEditOperation[] = [];
 		let base = { above: 0, outer: 0 }, previous = 0;
@@ -228,9 +246,10 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 				}
 				const old = /^[ \t]*/.exec(model.getLineContent(line))![0];
 				if (!startsInComment(model, line)) {
-					const text = findIndentation(model, service, base, line);
+					const text = findIndentation(model, service, base, line, moved);
 					if (text !== undefined && base.above < line) {
 						corrected.push({ range: new Range(line, 1, line, old.length + 1), text, forceMoveMarkers: true });
+						moved.set(line, text);
 						shifts.set(line, width(text) - width(old));
 					}
 					continue;

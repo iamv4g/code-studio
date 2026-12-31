@@ -113,6 +113,13 @@ class _Reindenter._(
   /// indents only that one.
   String _next = '';
 
+  /// The line whose statement is still to come, such as `if (x)`, with its indentation.
+  /// A block that begins with `{` in the next line has the same one.
+  ///
+  /// If the line also ends a block, it can be the `} while (x)` of a `do` without a
+  /// semicolon, which has no statement below it.
+  ({String indentation, bool endsBlock})? _open;
+
   /// How many columns a comment moves that began in a line before and goes on.
   int _shift = 0;
 
@@ -133,6 +140,10 @@ class _Reindenter._(
         continue;
       }
 
+      if (_open case (:final indentation, endsBlock: _)
+          when _beginsBlock(line)) {
+        _next = indentation;
+      }
       _proposed = _next;
       if (_rules.shouldDecrease(line, _next)) {
         _next = _converter.unshiftIndent(_next);
@@ -172,14 +183,28 @@ class _Reindenter._(
     final proposed = _proposed;
     if (proposed == null) return;
     _proposed = null;
+    if (_isBlank(_line)) {
+      if (_open case (indentation: _, endsBlock: true)) {
+        _open = null;
+        _next = _indentation;
+      }
+      return;
+    }
     if (_rules.shouldIgnore(_line)) return;
     if (_rules.shouldIncrease(_line, proposed)) {
+      _open = null;
       _next = _indentation = _converter.shiftIndent(_indentation);
-    } else if (!_hasCode(_line)) {
-      // The statement of a line such as `if (x)` is still to come.
+    } else if (!_hasCode(_line) && !_rules.shouldDecrease(_line, proposed)) {
+      // The statement of a line such as `if (x)` is still to come after a comment. One
+      // that ends something, as `-->` does by the rules of HTML, counts as code.
     } else if (_rules.shouldIndentNextLine(_line, proposed)) {
+      _open = (
+        indentation: _baseIndentationOf(_line),
+        endsBlock: _rules.shouldDecrease(_line, proposed),
+      );
       _next = _converter.shiftIndent(_next);
     } else {
+      _open = null;
       _next = _indentation;
     }
   }
@@ -189,6 +214,7 @@ class _Reindenter._(
     _line = base;
     _proposed = null;
     _shift = 0;
+    _open = null;
     final own = _baseIndentationOf(base);
     if (_rules.shouldIncrease(base)) {
       _next = _indentation = _converter.shiftIndent(own);
@@ -197,14 +223,41 @@ class _Reindenter._(
     // The indentation of a single statement below a line such as `if (x)` ends with
     // it, and that of the line which has the statement goes on.
     _indentation = _baseIndentationOf(_outerLine(base));
-    _next = _rules.shouldIndentNextLine(base)
-        ? _converter.shiftIndent(own)
-        : _indentation;
+    _next = _indentation;
+    if (_rules.shouldIndentNextLine(base)) {
+      _next = _converter.shiftIndent(own);
+      _open = (indentation: own, endsBlock: _rules.shouldDecrease(base));
+    }
   }
 
-  /// White space alone, which nobody sees, moves no other line.
-  String _baseIndentationOf(int line) =>
-      _isBlank(line) ? '' : _leadingWhitespaceOf(line);
+  /// The indentation of a line above the next one, with what an edit makes of it.
+  String _baseIndentationOf(int line) {
+    // White space alone, which nobody sees, moves no other line.
+    if (_isBlank(line)) return '';
+    var start = 0;
+    var end = edits.length;
+    while (start < end) {
+      final middle = (start + end) ~/ 2;
+      final edit = edits[middle];
+      switch (edit.range.startLineNumber - line) {
+        case 0:
+          return edit.text!;
+        case < 0:
+          start = middle + 1;
+        case _:
+          end = middle;
+      }
+    }
+    return _leadingWhitespaceOf(line);
+  }
+
+  /// Whether [line] begins with a brace that belongs to the line above it, as `{` below
+  /// `if (x)`.
+  bool _beginsBlock(int line) =>
+      !_startsInComment(line) &&
+      _model
+          .getLineContent(line)
+          .startsWith('{', _leadingWhitespaceOf(line).length);
 
   /// Gives [line] the indentation that it should have, and returns how many columns it
   /// moves.

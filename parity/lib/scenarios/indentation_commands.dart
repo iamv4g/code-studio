@@ -23,6 +23,7 @@ class IndentationCommandsScenario extends Scenario {
     ...['if (x)', 'if (x)', 'for (;;)', 'x =>', '} else {', '}', '}', '});'],
     ...['foo(', ')', 'a => {', 'f() {', '{', 'x', 'x', 'x', 'foo();', '};'],
     ...['/**', ' * x', ' */', ' *', '* ', '/* {', '// {', '# x', '# x {'],
+    ...['// why', '// why', '/* why */', '{', '{', '} while (x)', '{ x }'],
     ...['begin', 'begin', 'end', 'end', 'else', 'return x', 'y =>'],
     ...['`', '`', '`;', 'x = `', '` + `', '"{" + x', '`{` {', '<if (x)', '>'],
     ...['', '', '', '', 'Việt {', '😀 =>', '\u00a0', 'a <b> c {', '} =>'],
@@ -112,7 +113,7 @@ class IndentationCommandsScenario extends Scenario {
     ]);
     final registration = tokenizationRegistry.register(
       TwoLanguages.names.first,
-      const TwoLanguagesTokenizer(hasLongStrings: true),
+      const TwoLanguagesTokenizer(isLikeGrammar: true),
     );
     final model = createModel(
       (input['lines']! as List<Object?>).join('\n'),
