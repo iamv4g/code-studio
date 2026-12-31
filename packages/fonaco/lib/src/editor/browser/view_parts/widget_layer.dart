@@ -388,6 +388,10 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   // ---- What each kind of owners has
 
+  /// For calls that pass a [LayerChild]. On `this` itself the VM can run the method of
+  /// another layer, see `port/notes/vm.md`.
+  RenderWidgetLayer<T> get _self => this;
+
   WidgetLayerLink<T> linkOf(EditorView view) => _element.widget.linkOf(view);
 
   /// Those in view, from the back to the front.
@@ -502,7 +506,7 @@ abstract class RenderWidgetLayer<T extends Object>(
       box.layout(box.constraints);
     }
     _element._hidden.clear();
-    placeAll(_shown);
+    _self.placeAll(_shown);
     _element._followFocus();
     final hasShown = _shown.isNotEmpty;
     if (_hasShown != hasShown) {
@@ -564,7 +568,7 @@ abstract class RenderWidgetLayer<T extends Object>(
 
   T? findAt(Offset place) =>
       _childrenAt(place)
-          .where((child) => getPlaceNow(child)?.contains(place) ?? false)
+          .where((child) => _self.getPlaceNow(child)?.contains(place) ?? false)
           .firstOrNull
           ?.owner;
 
@@ -584,7 +588,7 @@ abstract class RenderWidgetLayer<T extends Object>(
   /// Where [child] is in the picture, also out of view. One that is folded away is
   /// nowhere.
   Rect? _placeOf(LayerChild<T> child) =>
-      child._isShown ? child.place : findPlaceOf(child);
+      child._isShown ? child.place : _self.findPlaceOf(child);
 
   @override
   void applyPaintTransform(RenderBox child, Matrix4 transform) {
@@ -609,7 +613,7 @@ abstract class RenderWidgetLayer<T extends Object>(
   }) {
     if (descendant != null && descendant != this) {
       final child = _childAround(descendant);
-      if ((_placeOf(child), findPlaceOf(child)) case (
+      if ((_placeOf(child), _self.findPlaceOf(child)) case (
         final before?,
         final next?,
       )) {
@@ -617,7 +621,7 @@ abstract class RenderWidgetLayer<T extends Object>(
           descendant.getTransformTo(this),
           rect ?? descendant.paintBounds,
         ).shift(next.topLeft - before.topLeft);
-        rect = part.shift(-reveal(child, part));
+        rect = part.shift(-_self.reveal(child, part));
       }
     }
     super.showOnScreen(rect: rect, duration: duration, curve: curve);
