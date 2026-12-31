@@ -20,6 +20,7 @@ import { DisposableStore } from '../../upstream/src/vs/base/common/lifecycle.js'
 import { createCodeEditorServices, instantiateTestCodeEditor, TestCodeEditor } from '../../upstream/src/vs/editor/test/browser/testCodeEditor.js';
 import { instantiateTextModel } from '../../upstream/src/vs/editor/test/common/testTextModel.js';
 import { describeSelection } from './cursors.js';
+import './cutCursors.js';
 import { followBeforeTelling, holdWhileFollowing } from './editsWithinEdits.js';
 import { endQuietly, ignoreIfDisposed } from './textModel.js';
 import { correct } from './viewModel.js';

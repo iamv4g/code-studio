@@ -10,6 +10,7 @@ import '../core/selection.dart';
 import '../cursor_common.dart';
 import '../editor_common.dart';
 import '../languages/language_configuration.dart';
+import 'command_executor.dart' show SkipCommand;
 import 'cursor_move_operations.dart';
 
 /// The commands of an operation, one for each cursor, and whether it starts a
@@ -214,9 +215,10 @@ class const DeleteOperations(
   }
 
   /// Deletes the selections, or the lines of cursors that select nothing, from
-  /// the top to the bottom. The commands are in this order too.
+  /// the top to the bottom. The commands are in this order too, so that each one has to
+  /// know its cursor, also where nothing is deleted.
   EditOperationResult cut(List<Selection> selections) {
-    final commands = <ICommand?>[];
+    final commands = <ICommand>[];
     Range? lastCutRange;
     // Upstream compares a start with an end. That is no order for selections
     // that overlap, which only stay if the option to merge is off.
@@ -229,7 +231,7 @@ class const DeleteOperations(
       }
       if (!config.emptySelectionClipboard) {
         // Cannot cut empty selection
-        commands.add(null);
+        commands.add(SkipCommand(selection));
         continue;
       }
 
@@ -258,7 +260,9 @@ class const DeleteOperations(
         );
       }
       lastCutRange = range;
-      commands.add(range.isEmpty ? null : ReplaceCommand(range, ''));
+      commands.add(
+        range.isEmpty ? SkipCommand(selection) : ReplaceCommand(range, ''),
+      );
     }
     return EditOperationResult(
       .other,
