@@ -41,6 +41,7 @@ import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indent_guides.dart';
 import 'scenarios/indentation.dart';
+import 'scenarios/indentation_commands.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
@@ -150,6 +151,7 @@ const scenarios = <Scenario>[
   CursorTypingScenario(),
   CursorWordsScenario(),
   IndentationScenario(),
+  IndentationCommandsScenario(),
   CursorsScenario(),
   DebounceScenario(),
   DiffAlgorithmsScenario(),

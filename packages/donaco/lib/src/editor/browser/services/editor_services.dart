@@ -23,6 +23,7 @@ import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
 import '../../contrib/cursor_undo/browser/cursor_undo.dart';
+import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
 import '../../contrib/line_selection/browser/line_selection.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
@@ -117,6 +118,7 @@ class EditorServices({
     ...CaretCommands.all,
     ...CommentCommands.all,
     ...FinalNewLineCommands.all,
+    ...IndentationCommands.all,
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
     ...CursorUndoCommands.all,
