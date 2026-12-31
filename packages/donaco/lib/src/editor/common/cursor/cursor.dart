@@ -490,10 +490,16 @@ class CursorsController._(
     }
   }
 
+  /// Runs the commands that [operationFor] makes for the selections.
+  ///
+  /// To make them can compute brackets or tokens, and who hears of these can change
+  /// the cursors. The commands still belong to the selections that they were made for.
   void _executeOperation(
-    EditOperationResult? operation,
+    EditOperationResult? Function(List<Selection> selections) operationFor,
     TextModelEditSource reason,
   ) {
+    final selections = this.selections;
+    final operation = operationFor(selections);
     if (operation == null) return;
 
     if (operation.shouldPushStackElementBefore) {
@@ -525,8 +531,8 @@ class CursorsController._(
       _model.pushStackElement();
     }
 
-    if (result != null) {
-      _executeOperation(operation.followUp?.call(selections), reason);
+    if (operation.followUp case final followUp? when result != null) {
+      _executeOperation(followUp, reason);
     }
   }
 
@@ -633,7 +639,7 @@ class CursorsController._(
       // composition finishes, let's check if we need to auto complete if
       // necessary.
       _executeOperation(
-        _typeOperations.compositionEnd(
+        (selections) => _typeOperations.compositionEnd(
           outcomes,
           selections,
           autoClosedCharacters,
@@ -652,7 +658,7 @@ class CursorsController._(
     _executeEdit(events, source, () {
       if (source != kKeyboardSource) {
         _executeOperation(
-          _typeOperations.typeWithoutInterceptors(
+          (selections) => _typeOperations.typeWithoutInterceptors(
             prevEditOperationType,
             selections,
             text,
@@ -667,7 +673,7 @@ class CursorsController._(
       while (offset < text.length && !_model.isDisposed) {
         final end = offset + strings.nextCharLength(text, offset);
         _executeOperation(
-          _typeOperations.type(
+          (selections) => _typeOperations.type(
             prevEditOperationType,
             selections,
             autoClosedCharacters,
@@ -709,7 +715,7 @@ class CursorsController._(
       events,
       source,
       () => _executeOperation(
-        _typeOperations.compositionType(
+        (selections) => _typeOperations.compositionType(
           prevEditOperationType,
           selections,
           text,
@@ -735,7 +741,7 @@ class CursorsController._(
     events,
     source,
     () => _executeOperation(
-      _typeOperations.paste(
+      (selections) => _typeOperations.paste(
         selections,
         text,
         pasteOnNewLine: pasteOnNewLine,
@@ -751,7 +757,7 @@ class CursorsController._(
     events,
     source,
     () => _executeOperation(
-      DeleteOperations(_config, _model).cut(selections),
+      DeleteOperations(_config, _model).cut,
       .cursor(.cut, detailedSource: source),
     ),
   );
@@ -782,7 +788,7 @@ class CursorsController._(
 
   void _runCommands(List<ICommand?> commands, TextModelEditSource reason) =>
       _executeOperation(
-        EditOperationResult(
+        (_) => EditOperationResult(
           .other,
           commands,
           shouldPushStackElementBefore: false,

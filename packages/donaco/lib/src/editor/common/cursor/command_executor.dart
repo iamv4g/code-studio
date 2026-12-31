@@ -28,7 +28,8 @@ class SkipCommand(final Selection _selection) implements ICommand {
 }
 
 /// Runs [commands] on [model] as one edit. Each belongs to the selection at the
-/// same place of [selectionsBefore]; null is a cursor that does nothing.
+/// same place of [selectionsBefore]; null is a cursor that does nothing, and so is one
+/// behind the last command.
 ///
 /// Of two commands whose edits overlap only the one that comes first is run,
 /// and the selection of the other goes away. Returns the selections after the
@@ -39,6 +40,12 @@ List<Selection>? executeCommands(
   List<ICommand?> commands, {
   TextModelEditSource? reason,
 }) {
+  if (commands.length < selectionsBefore.length) {
+    commands = [
+      ...commands,
+      ...List.filled(selectionsBefore.length - commands.length, null),
+    ];
+  }
   final tracked = _TrackedSelections(model);
   try {
     return _execute(model, selectionsBefore, commands, tracked, reason);

@@ -630,6 +630,74 @@ void main() {
       expect(editor.text.getValue(), 'xa');
     });
 
+    group('who hears of the brackets that a key asks for', () {
+      const first = Selection(1, 1, 1, 1);
+      const second = Selection(2, 1, 2, 1);
+
+      /// Types a bracket with cursors at [before]. In the middle of it, before the
+      /// text changes, somebody moves them to [meanwhile].
+      CodeEditor type(List<Selection> before, List<Selection> meanwhile) {
+        final editor = create('\n\nlast')
+          ..viewModel.hasFocus = true
+          ..selections = before;
+        var count = 0;
+        editor.text.bracketPairs.onDidChange.listen((_) {
+          if (count++ > 0) return;
+          expect(editor.text.getValue(), '\n\nlast');
+          editor.selections = meanwhile;
+        });
+        editor.type('(');
+        expect(count, isPositive);
+        return editor;
+      }
+
+      for (final (name, before, meanwhile) in const [
+        ('add a cursor', [first], [Selection(3, 5, 3, 5), second]),
+        ('take one away', [first, second], [Selection(3, 5, 3, 5)]),
+        ('move the only one', [first], [Selection(3, 1, 3, 5)]),
+      ]) {
+        test('can $name, and the key counts for those before', () {
+          final editor = type(before, meanwhile);
+          final typed = before.length == 1 ? '()\n\nlast' : '()\n()\nlast';
+          final after = [
+            for (final Selection(positionLineNumber: line) in before)
+              Selection(line, 2, line, 2),
+          ];
+          expect(editor.text.getValue(), typed);
+          expect(editor.selections, after);
+          // Each cursor knows the pair that it is in, and types over its end.
+          final other = type(before, meanwhile)..type(')');
+          expect(other.text.getValue(), typed);
+          // Also in the history.
+          editor.text.undo();
+          expect(editor.text.getValue(), '\n\nlast');
+          expect(editor.selections, before);
+          editor.text.redo();
+          expect(editor.text.getValue(), typed);
+          expect(editor.selections, after);
+        });
+      }
+    });
+
+    test('who has heard of the focus hears that it is gone, also when another '
+        'text comes first', () {
+      final editor = create('one'), next = createText('two');
+      final log = <Object>[];
+      editor
+        ..onDidChangeTextFocus.listen(log.add)
+        ..onDidChangeText.listen((_) => log.add('text'))
+        // The event of the focus waits behind that of the cursor.
+        ..onDidChangeContent.listen((_) => editor.viewModel.hasFocus = false)
+        ..onDidChangeCursor.listen((_) => editor.setText(next));
+      editor.viewModel.hasFocus = true;
+      editor.type('x');
+      expect(editor.text, next);
+      expect(editor.hasTextFocus, isFalse);
+      expect(log, [true, false, 'text']);
+      editor.viewModel.hasFocus = true;
+      expect(log, [true, false, 'text', true]);
+    });
+
     test('another text keeps the options, the focus and who listens', () {
       final editor = create('one', EditorOptions(readOnly: true));
       final log = <Object>[];
