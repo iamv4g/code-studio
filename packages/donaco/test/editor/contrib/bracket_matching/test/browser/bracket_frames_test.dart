@@ -324,10 +324,18 @@ void main() {
         ))
           if (decoration.options case ModelDecorationOptions(
             className: 'bracket-match',
+            :final description,
             :final inlineClassName,
             :final overviewRuler,
           ))
-            (inlineClassName, overviewRuler != null),
+            (
+              inlineClassName,
+              switch (description) {
+                'bracket-match-overview' when overviewRuler != null => true,
+                'bracket-match-no-overview' when overviewRuler == null => false,
+                _ => fail('$description, $overviewRuler'),
+              },
+            ),
       };
 
       /// With the cursor at a bracket and between the brackets.
