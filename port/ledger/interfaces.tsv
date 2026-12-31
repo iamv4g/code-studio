@@ -596,6 +596,8 @@ src/vs/editor/contrib/find/browser/findController.ts	IFindStartArguments	value	F
 src/vs/editor/contrib/find/browser/findController.ts	IFindStartOptions	omitted		The named parameters of FindController.start.
 src/vs/editor/contrib/find/browser/findState.ts	FindReplaceStateChangedEvent	value	FindReplaceStateChangedEvent	
 src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		The named parameters of FindReplaceState.change.
+src/vs/editor/contrib/find/browser/findWidget.ts	IFindController	merged	FindController	The box gets the only class that has it.
+src/vs/editor/contrib/find/browser/findWidget.ts	ISimpleButtonOpts	omitted		What makes one button of a page. FindBoxButton has the name and the key of each, and FindBoxView shows it.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
