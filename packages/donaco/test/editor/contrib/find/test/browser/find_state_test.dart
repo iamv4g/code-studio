@@ -21,6 +21,11 @@ void main() {
     return event.parts;
   }
 
+  test('counts as many matches as upstream', () {
+    // MATCHES_LIMIT in findModel.ts
+    expect(kMatchesLimit, 19999);
+  });
+
   test('begins with nothing', () {
     expect(
       [
