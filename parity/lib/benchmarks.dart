@@ -23,6 +23,10 @@ Future<void> bundle(String source, String target, {String only = ''}) =>
       '--outfile=$target',
     ]);
 
+/// The argument that gives [only] to `parity/benchmark/measure.dart`. It is
+/// encoded, because `dart compile` cuts a value at each comma.
+String defineOnly(String only) => '-Donly=${Uri.encodeComponent(only)}';
+
 /// Compiles the Dart program at [source] to JavaScript, with -O4 as a release
 /// build of Flutter does it, and writes `NAME.cjs`, which starts it in Node.
 Future<void> compileForNode(
@@ -34,7 +38,7 @@ Future<void> compileForNode(
     'compile',
     'js',
     '-O4',
-    '-Donly=$only',
+    defineOnly(only),
     '-o',
     '$target.js',
     source,
