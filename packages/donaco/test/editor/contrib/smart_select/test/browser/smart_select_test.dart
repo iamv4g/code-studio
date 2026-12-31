@@ -86,8 +86,11 @@ void main() {
     );
   }
 
-  void assertBrackets(String text, List<Range> expected) =>
-      assertRanges(bracketSelections, text, expected);
+  void assertBrackets(String text, List<Range> expected) => assertRanges(
+    (model, position) => bracketSelections(model, [position]).single,
+    text,
+    expected,
+  );
 
   void assertWords(
     String text,

@@ -2,26 +2,37 @@ import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/model.dart';
 
-/// How long to look for brackets in a text that is too long for a tree of them.
+/// How long to look for brackets in a text that is too long for a tree of them, for all
+/// positions together.
 const _kMaxDuration = Duration(milliseconds: 30);
 
-/// The text between the brackets around [position] and that text with them, from the
-/// innermost pair to the outermost one. A pair of several lines also has the text
-/// before it in its line, or in the line above if both begin in the same column.
-List<Range> bracketSelections(ITextModel model, Position position) => [
-  for (final (open, close) in model.bracketPairs.getPairsAround(
-    position,
-    _kMaxDuration,
-  )) ...[
-    .fromPositions(open.endPosition, close.startPosition),
-    .fromPositions(open.startPosition, close.endPosition),
-    if (open.startLineNumber != close.endLineNumber)
-      ..._withTextBefore(
-        model,
-        Range.fromPositions(open.startPosition, close.endPosition),
-      ),
-  ],
-];
+/// For each of [positions] the text between the brackets around it and that text with
+/// them, from the innermost pair to the outermost one. A pair of several lines also has
+/// the text before it in its line, or in the line above if both begin in the same
+/// column.
+List<List<Range>> bracketSelections(
+  ITextModel model,
+  List<Position> positions,
+) {
+  final stopwatch = Stopwatch()..start();
+  return [
+    for (final position in positions)
+      [
+        for (final (open, close) in model.bracketPairs.getPairsAround(
+          position,
+          _kMaxDuration - stopwatch.elapsed,
+        )) ...[
+          .fromPositions(open.endPosition, close.startPosition),
+          .fromPositions(open.startPosition, close.endPosition),
+          if (open.startLineNumber != close.endLineNumber)
+            ..._withTextBefore(
+              model,
+              .fromPositions(open.startPosition, close.endPosition),
+            ),
+        ],
+      ],
+  ];
+}
 
 Iterable<Range> _withTextBefore(ITextModel model, Range brackets) sync* {
   final Range(startLineNumber: line, :startColumn, :endPosition) = brackets;

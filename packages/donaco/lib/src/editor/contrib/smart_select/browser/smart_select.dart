@@ -33,10 +33,13 @@ FutureOr<List<List<Range>>> provideSelectionRanges(
   CancellationToken token,
 ) {
   final providers = registry.all(model);
+  final brackets = providers.isEmpty
+      ? bracketSelections(model, positions)
+      : null;
   final ranges = [
-    for (final position in positions)
+    for (final (i, position) in positions.indexed)
       [
-        if (providers.isEmpty) ...bracketSelections(model, position),
+        ...?brackets?[i],
         ...wordSelections(
           model,
           position,
@@ -214,12 +217,14 @@ class const SmartSelectCommand._(super.id, {required final bool _grows})
       return null;
     }
     return ranges.then((ranges) {
-      // Not if the user has gone on in the meantime.
-      if (!viewModel.isDisposed &&
-          model.versionId == version &&
+      if (viewModel.isDisposed) return;
+      if (_Expansion.of(viewModel) case final last?) {
+        // Another call of these commands has had its answer.
+        _move(viewModel, last.steps);
+      } else if (model.versionId == version &&
           viewModel.selections.equals(selections)) {
         _start(viewModel, selections, ranges);
-      }
+      } // Else the user has gone on in the meantime.
     });
   }
 

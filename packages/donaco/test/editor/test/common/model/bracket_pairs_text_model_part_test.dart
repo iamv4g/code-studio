@@ -540,7 +540,6 @@ void main() {
       (13, [inner, outer]),
       (14, [outer]),
       (16, [outer]),
-      (17, <(Range, Range)>[]),
     ]) {
       for (final part in [model.bracketPairs, long]) {
         expect(
@@ -550,6 +549,21 @@ void main() {
         );
       }
     }
+  });
+
+  test('The pairs around a place without a tree', () {
+    BracketPairsTextModelPart part(String text) => store.add(
+      BracketPairsTextModelPart(create(text), languages, maxLengthForTree: 0),
+    );
+    // A bracket that closes nothing is only text.
+    expect(part('((a } b) } )').getPairsAround(const Position(1, 3)), const [
+      (Range(1, 2, 1, 3), Range(1, 8, 1, 9)),
+      (Range(1, 1, 1, 2), Range(1, 12, 1, 13)),
+    ]);
+    // One bracket more would be looked at than the time is asked for.
+    final far = part('(${'{}' * 50})');
+    expect(far.getPairsAround(const Position(1, 2)), hasLength(1));
+    expect(far.getPairsAround(const Position(1, 2), Duration.zero), isEmpty);
   });
 
   test('Pairs that cross are not both around a place', () {

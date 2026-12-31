@@ -266,12 +266,12 @@ class BracketPairsTextModelPart(
     while (true) {
       final found = _untilTime(
         timeLimit,
-        (timeLimit) => _findEnclosingBrackets(from, timeLimit),
+        (timeLimit) =>
+            _findEnclosingBrackets(from, timeLimit, skipsUnmatched: true),
       );
       if (found == null) return result;
       // The closing bracket is the first one.
       final (close, open) = found;
-      if (!open.startPosition.isBefore(from)) return result;
       if (isAround((open, close))) result.add((open, close));
       from = open.startPosition;
     }
@@ -634,10 +634,14 @@ class BracketPairsTextModelPart(
     return result;
   }
 
+  /// With [skipsUnmatched] a closing bracket that closes nothing counts as text.
+  /// Without it, as upstream, the search goes on behind its part of the line, and
+  /// no other bracket of its kind is found.
   (Range, Range)? _findEnclosingBrackets(
     Position position,
-    _TimeLimit timeLimit,
-  ) {
+    _TimeLimit timeLimit, {
+    bool skipsUnmatched = false,
+  }) {
     (Range, Range)? result;
     final counts = <RichEditBracket, int>{};
     _visitSectionsAfter(position, (section) {
@@ -669,11 +673,14 @@ class BracketPairsTextModelPart(
               found.startPosition,
               timeLimit,
             );
-            if (matched == null) {
+            if (matched != null) {
+              result = (found, matched);
+              return false;
+            }
+            if (!skipsUnmatched) {
               return true;
             }
-            result = (found, matched);
-            return false;
+            counts[bracket] = 0;
           }
         }
         start = found.endColumn - 1;

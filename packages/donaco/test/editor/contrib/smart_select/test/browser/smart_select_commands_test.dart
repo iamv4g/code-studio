@@ -239,6 +239,25 @@ void main() {
       expect(editor.selection, const Selection(1, 1, 1, 6));
     });
 
+    test('that is slow does not lose a command', () async {
+      for (final (second, expected) in const [
+        (expand, Selection(1, 1, 1, 7)),
+        (shrink, Selection(1, 2, 1, 2)),
+      ]) {
+        final editor = createEditor('fooBar baz');
+        editor.position = const Position(1, 2);
+        final answer = Completer<List<List<Range>>?>();
+        register(editor, () => answer.future);
+        final completions = [
+          expand.execute(editor).completion!,
+          second.execute(editor).completion!,
+        ];
+        answer.complete(null);
+        await Future.wait(completions);
+        expect(editor.selection, expected);
+      }
+    });
+
     test('that answers too late is not heard', () async {
       for (final change in <void Function(TestCodeEditor editor)>[
         (editor) => editor.position = const Position(1, 6),

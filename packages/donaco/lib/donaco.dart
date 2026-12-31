@@ -10,6 +10,7 @@ export 'src/base/common/cancellation.dart';
 export 'src/base/common/color.dart';
 export 'src/base/common/errors.dart';
 export 'src/base/common/event.dart';
+export 'src/base/common/glob.dart' show GlobPattern;
 export 'src/base/common/html_content.dart';
 export 'src/base/common/lifecycle.dart';
 export 'src/base/common/observable.dart';
