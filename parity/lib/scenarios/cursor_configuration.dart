@@ -296,6 +296,11 @@ Object? describeEditorOption(
     insertSpace,
     ignoreEmptyLines,
   ],
+  EditorSmartSelectOptions(
+    :final selectLeadingAndTrailingWhitespace,
+    :final selectSubwords,
+  ) =>
+    [selectLeadingAndTrailingWhitespace, selectSubwords],
   EditorQuickSuggestionsOptions(
     :final other,
     :final comments,

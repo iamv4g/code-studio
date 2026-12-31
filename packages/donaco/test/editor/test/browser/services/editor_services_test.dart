@@ -206,6 +206,7 @@ void main() {
       ...FinalNewLineCommands.all,
       ...LineSelectionCommands.all,
       ...LinesCommands.all,
+      ...SmartSelectCommands.all,
       ...WordPartCommands.all,
     ]) {
       expect(services.commands[command.id], same(command));

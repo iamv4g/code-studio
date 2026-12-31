@@ -241,9 +241,47 @@ class BracketPairsTextModelPart(
     );
   }
 
-  static (Range, Range)? _toRanges(BracketPairInfo? pair) => pair == null
-      ? null
-      : (pair.openingBracketRange, pair.closingBracketRange!);
+  @override
+  List<(Range, Range)> getPairsAround(
+    Position position, [
+    Duration? maxDuration,
+  ]) {
+    position = _textModel.validatePosition(position);
+    bool isAround((Range, Range) pair) =>
+        pair.$1.endPosition.isBeforeOrEqual(position) &&
+        position.isBeforeOrEqual(pair.$2.startPosition);
+
+    if (_canBuildTree) {
+      return getBracketPairsInRange(Range.fromPositions(position))
+          .toList()
+          .reversed
+          .map(_toRanges)
+          .nonNulls
+          .where(isAround)
+          .toList();
+    }
+    final result = <(Range, Range)>[];
+    final timeLimit = _TimeLimit(maxDuration);
+    var from = position;
+    while (true) {
+      final found = _untilTime(
+        timeLimit,
+        (timeLimit) => _findEnclosingBrackets(from, timeLimit),
+      );
+      if (found == null) return result;
+      // The closing bracket is the first one.
+      final (close, open) = found;
+      if (!open.startPosition.isBefore(from)) return result;
+      if (isAround((open, close))) result.add((open, close));
+      from = open.startPosition;
+    }
+  }
+
+  static (Range, Range)? _toRanges(BracketPairInfo? pair) => switch (pair) {
+    BracketPairInfo(:final openingBracketRange, :final closingBracketRange?) =>
+      (openingBracketRange, closingBracketRange),
+    _ => null,
+  };
 
   @override
   FoundBracket? findPrevBracket(Position position) {
@@ -694,9 +732,15 @@ extension on RichEditBracket {
 T? _untilCanceled<T>(
   Duration? maxDuration,
   T? Function(_TimeLimit timeLimit) search,
+) => _untilTime(_TimeLimit(maxDuration), search);
+
+/// Runs [search], and returns null if it goes on when [timeLimit] is over.
+T? _untilTime<T>(
+  _TimeLimit timeLimit,
+  T? Function(_TimeLimit timeLimit) search,
 ) {
   try {
-    return search(_TimeLimit(maxDuration));
+    return search(timeLimit);
   } on _SearchCanceled {
     return null;
   }

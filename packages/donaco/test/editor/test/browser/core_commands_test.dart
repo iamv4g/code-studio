@@ -956,6 +956,9 @@ class _SmoothEditor(@override final ViewModel viewModel)
   ]) => throw UnimplementedError();
 
   @override
+  LanguageFeatures get languageFeatures => throw UnimplementedError();
+
+  @override
   Object? getSetting(String name) => null;
 
   @override

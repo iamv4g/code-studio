@@ -83,6 +83,7 @@ import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
+import 'scenarios/smart_select.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
 import 'scenarios/symbol_kinds.dart';
@@ -176,6 +177,7 @@ const scenarios = <Scenario>[
   LinesLayoutScenario(),
   LinesOperationsScenario(),
   CaretCommandsScenario(),
+  SmartSelectScenario(),
   CommentsScenario(),
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),

@@ -48,6 +48,7 @@ import { lineBreaks } from './lineBreaks.js';
 import { lineEdit } from './lineEdit.js';
 import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
+import { smartSelect } from './smartSelect.js';
 import { caretCommands } from './caretCommands.js';
 import { comments } from './comments.js';
 import { linesOperations } from './linesOperations.js';
@@ -178,6 +179,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linesLayout,
 	linesOperations,
 	caretCommands,
+	smartSelect,
 	comments,
 	lineRange,
 	lineRangeMapping,

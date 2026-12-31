@@ -100,6 +100,9 @@ class TestCodeEditor(
   final Map<String, Object?> settings = {};
 
   @override
+  final languageFeatures = LanguageFeatures();
+
+  @override
   Object? getSetting(String name) => settings[name];
 
   @override
