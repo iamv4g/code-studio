@@ -55,6 +55,13 @@ class FindDecorations(final CodeEditor _editor) implements IDisposable {
 
   int get count => _matches.length;
 
+  /// Whether the editor shows another text than that of the marks, or all of it was
+  /// replaced.
+  bool get isStale {
+    final mark = _matches.firstOrNull ?? _scopes.firstOrNull;
+    return mark != null && _editor.text.getDecorationRange(mark) == null;
+  }
+
   /// The parts of the text to search in. Empty means all of it.
   List<Range> get findScopes =>
       _scopes.map(_editor.text.getDecorationRange).nonNulls.toList();

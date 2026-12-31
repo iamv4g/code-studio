@@ -162,6 +162,56 @@ class const TextModelSearch(final ITextModel _model) {
           );
   }
 
+  /// The matches in [scope] from [start] on, which has to be in it, one after the other.
+  ///
+  /// An expression sees what is before [start] on its line, and so does the search for
+  /// whole words. A match that begins there does not hide one that begins at [start].
+  Iterable<FindMatch> findMatchesFrom(
+    SearchParams searchParams,
+    Range scope,
+    Position start, {
+    required bool captureMatches,
+  }) sync* {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) return;
+    final isMultiLine = searchData.regex.isMultiLine;
+    final searcher = Searcher(searchData.wordSeparators, searchData.regex);
+    final last = isMultiLine ? start.lineNumber : scope.endLineNumber;
+    for (var line = start.lineNumber; line <= last; line++) {
+      final textStart = Position(
+        line,
+        line == scope.startLineNumber ? scope.startColumn : 1,
+      );
+      final text = _model.getValueInRange(
+        .fromPositions(
+          textStart,
+          isMultiLine || line == scope.endLineNumber
+              ? scope.endPosition
+              : Position(line, _model.getLineMaxColumn(line)),
+        ),
+        .lf,
+      );
+      final offset = _model.getOffsetAt(textStart);
+      final lfCounter = isMultiLine && _model.eol == '\r\n'
+          ? _LineFeedCounter(text)
+          : null;
+      searcher.reset(
+        line == start.lineNumber ? start.column - textStart.column : 0,
+      );
+      for (
+        var match = searcher.next(text);
+        match != null;
+        match = searcher.next(text)
+      ) {
+        yield createFindMatch(
+          _getMultilineMatchRange(offset, lfCounter, match),
+          match,
+          captureMatches: captureMatches,
+        );
+      }
+    }
+  }
+
   /// Multiline search always executes on the lines concatenated with \n.
   /// We must therefore compensate for the count of \n in case the model is CRLF
   Range _getMultilineMatchRange(

@@ -315,7 +315,8 @@ class const _Notifications(final List<Object?> _log)
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-const _textOptions = TextModelCreationOptions(
+/// The options of the texts of a [CodeEditor] that has [createEditorServices].
+const editorTextOptions = TextModelCreationOptions(
   isForSimpleWidget: false,
   tabSize: 4,
   indentSize: IndentSize(4),
@@ -330,28 +331,31 @@ const _textOptions = TextModelCreationOptions(
   ),
 );
 
-class _Run(final Map<String, Object?> input) {
-  final _store = DisposableStore();
-  final List<Object?> _log = [];
-  late final _services = _store.add(
+/// The services of an editor without a view, which writes its messages into [log]. What
+/// they need goes with [store].
+EditorServices createEditorServices(DisposableStore store, List<Object?> log) =>
     EditorServices(
-      fontMeasurements: _store.add(_Font()),
+      fontMeasurements: store.add(_Font()),
       themes: const _Theme(),
       scheduleAtNextAnimationFrame: (_) => Disposable.none,
       clipboard: PlainTextClipboard(
         read: () => throw UnimplementedError(),
         write: (_) => throw UnimplementedError(),
       ),
-      notifications: _Notifications(_log),
-    ),
-  );
+      notifications: _Notifications(log),
+    );
+
+class _Run(final Map<String, Object?> input) {
+  final _store = DisposableStore();
+  final List<Object?> _log = [];
+  late final _services = _store.add(createEditorServices(_store, _log));
   late final _texts = [
     for (final text in input['texts']! as List<Object?>)
       _services.createText(
         text! as String,
         // Otherwise the brackets are looked for when `run` asks for the
         // decorations.
-        options: _textOptions,
+        options: editorTextOptions,
       ),
   ];
   late final _reactions = {...input['reactions']! as Map<String, Object?>};
