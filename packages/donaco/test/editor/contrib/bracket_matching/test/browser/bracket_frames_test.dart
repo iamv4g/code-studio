@@ -316,18 +316,44 @@ void main() {
     withTimers((timers) {
       clock = timers;
       final editor = create(timers, '(abc)')..position = const Position(1, 1);
-      Set<String?> classes() => {
+
+      /// The class for the text and whether it is in the overview ruler.
+      Set<(String?, bool)> look() => {
         for (final decoration in editor.text.getAllDecorations(
           ownerId: editor.id,
         ))
-          if (decoration.options.className == 'bracket-match')
-            decoration.options.inlineClassName,
+          if (decoration.options case ModelDecorationOptions(
+            className: 'bracket-match',
+            :final inlineClassName,
+            :final overviewRuler,
+          ))
+            (inlineClassName, overviewRuler != null),
       };
-      expect(classes(), {null});
+
+      /// With the cursor at a bracket and between the brackets.
+      List<Set<(String?, bool)>> looks() => [
+        for (final column in [1, 3])
+          () {
+            editor.position = Position(1, column);
+            timers.elapse(50);
+            return look();
+          }(),
+      ];
+      const plain = [
+        {(null, true)},
+        {(null, false)},
+      ];
+      expect(looks(), plain);
       themes.setTheme(
         TestColorTheme(const {'editorBracketMatch.foreground': '#ff0000'}),
       );
-      expect(classes(), {'bracket-match-inline'});
+      expect(editor.position, const Position(1, 3));
+      expect(look(), {('bracket-match-inline', false)}, reason: 'at once');
+      expect(framesOf(editor), pair(1, 5));
+      expect(looks(), const [
+        {('bracket-match-inline', true)},
+        {('bracket-match-inline', false)},
+      ]);
       expect(
         themingRegistry
             .createStyles(themes.colorTheme)['bracket-match-inline']
@@ -335,7 +361,7 @@ void main() {
         EditorColor.fromHex('#ff0000'),
       );
       themes.setTheme(TestColorTheme());
-      expect(classes(), {null});
+      expect(looks(), plain);
     });
   });
 
