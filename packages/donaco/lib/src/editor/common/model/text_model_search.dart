@@ -7,6 +7,7 @@ import '../core/position.dart';
 import '../core/range.dart';
 import '../core/word_character_classifier.dart';
 import '../model.dart';
+import 'line_expression_search.dart';
 
 /// How many matches a search backward over several lines looks at, divided by
 /// 10.
@@ -274,6 +275,19 @@ class const TextModelSearch(final ITextModel _model) {
   }) {
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         searchRange;
+    final atOnce =
+        LineExpressionSearch.of(
+          _model,
+          searchData.regex,
+          lineCount: endLineNumber - startLineNumber + 1,
+        )?.find(
+          searchRange,
+          searchData.wordSeparators,
+          captureMatches: captureMatches,
+          limit: limitResultCount,
+        );
+    if (atOnce != null) return atOnce;
+
     final searcher = Searcher(searchData.wordSeparators, searchData.regex);
     final result = <FindMatch>[];
 
