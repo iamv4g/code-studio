@@ -308,7 +308,8 @@ void main() {
       engine.beginCount = 0;
       await blink(1);
       // The last one that is asked for within the time.
-      expect(engine.beginCount, 1);
+      // The last place that is asked for.
+      expect(engine.beginCount, 2);
       await blink(10);
       expect(engine.beginCount, 12);
       engine.pictures.clear();
