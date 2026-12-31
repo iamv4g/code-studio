@@ -137,6 +137,11 @@ class TestEditor(
   Future<void> useClipboard(ClipboardAction action) =>
       editor.useClipboard(action);
 
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
+
   ViewLayout get layout => viewModel.viewLayout;
 
   /// The size of the part in which the text is seen.

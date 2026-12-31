@@ -47,6 +47,31 @@ class _View() extends ViewEventHandler {
   }
 }
 
+/// Keeps something for an editor.
+class _Notes(final CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Notes.new);
+
+  final int created = editor.text.lineCount;
+  final List<String> calls = [];
+  void Function() onDispose = () {};
+
+  @override
+  void dispose() {
+    calls.add('${editor.text.lineCount} lines');
+    onDispose();
+  }
+}
+
+/// Needs the notes, which stand before it in the list.
+class _Later(CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Later.new);
+
+  final _Notes notes = editor.getContribution(_Notes.contribution)!;
+
+  @override
+  void dispose() => notes.calls.add('later');
+}
+
 /// Runs [_act] when the editor asks how many texts were copied.
 class _Copied(final void Function() _act) extends ListBase<String> {
   @override
@@ -722,6 +747,67 @@ void main() {
       other.contentWidgets.add(widget);
       other.overlayWidgets.add(overlay);
       expect(other.contentWidgets.contains(widget), isTrue);
+    });
+
+    group('contributions', () {
+      EditorServices createServices(
+        List<EditorContribution<IDisposable>> contributions,
+      ) {
+        final services = EditorServices(
+          fontMeasurements: font,
+          themes: themes,
+          scheduleAtNextAnimationFrame: (_) => Disposable.none,
+          clipboard: TestClipboard(),
+          contributions: contributions,
+        );
+        addTearDown(services.dispose);
+        return services;
+      }
+
+      test('each editor has its own, and a command finds it', () {
+        final services = createServices(const [_Notes.contribution]);
+        final heard = <int>[];
+        services.onDidAddEditor.listen((editor) {
+          // It is there before others hear of the editor.
+          heard.add(editor.getContribution(_Notes.contribution)!.created);
+        });
+        final text = createText('one\ntwo');
+        final one = CodeEditor(services, text: text);
+        final other = CodeEditor(services);
+        addTearDown(other.dispose);
+        final notes = one.getContribution(_Notes.contribution)!;
+        expect(notes.editor, one);
+        expect(notes.created, 2, reason: 'the lines of the first text');
+        expect(heard, [2, 1]);
+        expect(one.getContribution(_Notes.contribution), same(notes));
+        expect(other.getContribution(_Notes.contribution), isNot(same(notes)));
+        expect(one.getContribution(_Later.contribution), isNull);
+
+        one.dispose();
+        expect(one.getContribution(_Notes.contribution), isNull);
+        expect(other.getContribution(_Notes.contribution)!.calls, isEmpty);
+      });
+
+      test('are made and disposed of in their order, with the text there', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Later.contribution,
+        ]);
+        final editor = CodeEditor(services, text: createText('one\ntwo'));
+        final notes = editor.getContribution(_Notes.contribution)!;
+        expect(editor.getContribution(_Later.contribution)!.notes, notes);
+        var isGone = false;
+        editor.onDidDispose.listen((_) => isGone = true);
+        notes.onDispose = () => expect(isGone, isFalse);
+        editor
+          ..dispose()
+          ..dispose();
+        expect(notes.calls, ['2 lines', 'later']);
+      });
+
+      test('an application has those that are ported', () {
+        expect(services.contributions, EditorServices.defaultContributions);
+      });
     });
 
     test('who changes the zones can let go of the text', () {

@@ -121,6 +121,11 @@ class TestCodeEditor(
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       throw UnimplementedError();
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
 }
 
 /// A view model that notes what it is asked for, and whose view can be said to
