@@ -8,6 +8,21 @@ import '../../../common/core/range.dart';
 /// next and a replacement still find all of them.
 const kMatchesLimit = 19999;
 
+/// How far a search is.
+enum FindStatus {
+  done,
+
+  /// It has just begun beside the editor. What was found before still stands there, so
+  /// that nothing flickers if it is done soon.
+  begun,
+
+  /// It goes on, and nothing is known.
+  searching,
+
+  /// It was ended because it took too long. Nothing is known.
+  tookTooLong,
+}
+
 /// A part of a [FindReplaceState].
 enum FindStatePart {
   searchString,
@@ -22,6 +37,7 @@ enum FindStatePart {
   matchesPosition,
   matchesCount,
   currentMatch,
+  status,
   loop,
 }
 
@@ -102,6 +118,9 @@ class FindReplaceState() extends Disposable {
   Range? get currentMatch => _currentMatch;
   Range? _currentMatch;
 
+  FindStatus get status => _status;
+  FindStatus _status = .done;
+
   bool _loop = true;
 
   /// Sets what came of a search. Without [currentMatch] the last one stays.
@@ -109,6 +128,7 @@ class FindReplaceState() extends Disposable {
     required int matchesPosition,
     required int matchesCount,
     Range? currentMatch,
+    FindStatus status = .done,
   }) {
     // The count of a text that became shorter can come first.
     if (matchesPosition > matchesCount) matchesPosition = matchesCount;
@@ -117,7 +137,9 @@ class FindReplaceState() extends Disposable {
       if (_matchesCount != matchesCount) FindStatePart.matchesCount,
       if (currentMatch != null && _currentMatch != currentMatch)
         FindStatePart.currentMatch,
+      if (_status != status) FindStatePart.status,
     };
+    _status = status;
     _matchesPosition = matchesPosition;
     _matchesCount = matchesCount;
     _currentMatch = currentMatch ?? _currentMatch;

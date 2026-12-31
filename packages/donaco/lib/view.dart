@@ -41,6 +41,7 @@ export 'src/editor/browser/view_parts/overview_ruler/decorations_overview_ruler.
 export 'src/editor/browser/view_parts/view_lines/reveal.dart';
 export 'src/editor/browser/view_parts/whitespace/whitespace.dart';
 export 'src/editor/common/editor_theme.dart';
+export 'src/editor/common/model/text_model_search.dart' show SearchParams;
 export 'src/editor/common/text_model_guides.dart'
     show ActiveIndentGuideInfo, IndentGuide, IndentGuideHorizontalLine;
 export 'src/editor/common/tokens/line_tokens.dart' show IViewLineTokens;

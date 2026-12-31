@@ -22,6 +22,7 @@ EditorServices createTestServices({
   TestThemeService? themes,
   IFindClipboard? findClipboard,
   IFindMemory? findMemory,
+  IExpressionSearcher? expressionSearcher,
   IQuickInputService? quickInput,
   INotificationService? notifications,
 }) {
@@ -36,6 +37,7 @@ EditorServices createTestServices({
     contributions: contributions,
     findClipboard: findClipboard,
     findMemory: findMemory,
+    expressionSearcher: expressionSearcher,
     quickInput: quickInput,
     notifications: notifications ?? const _Notifications(),
   );

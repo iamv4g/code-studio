@@ -1,6 +1,8 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
+
 import 'package:donaco/donaco.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -25,6 +27,18 @@ const _kEnter = KeyDownEvent(
   logicalKey: .enter,
   timeStamp: .zero,
 );
+
+/// Never finds anything.
+class const _EndlessSearcher() implements IExpressionSearcher, IRunningSearch {
+  @override
+  IRunningSearch start(ExpressionSearch search) => this;
+
+  @override
+  Future<FoundPlaces?> get result => Completer<FoundPlaces?>().future;
+
+  @override
+  void stop() {}
+}
 
 void main() {
   setUpAll(loadTestFont);
@@ -63,6 +77,7 @@ void main() {
     Widget? Function(BuildContext, FindOptionsHint)? findOptionsHintBuilder,
     AccessibilitySupport? accessibilitySupport,
     List<KeyBinding> keyBindings = const [],
+    IExpressionSearcher? expressionSearcher,
   }) async {
     initializePlatform();
     addTearDown(() => operatingSystem = .linux);
@@ -73,6 +88,7 @@ void main() {
       themes: themes,
       scheduleAtNextAnimationFrame: scheduleAtNextFrame,
       clipboard: TestClipboard(),
+      expressionSearcher: expressionSearcher,
       keyBindings: [...EditorServices.defaultKeyBindings, ...keyBindings],
     );
     final model = services.createText(text);
@@ -464,6 +480,21 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(fault, findsNothing);
+  });
+
+  testWidgets('says that it searches, and that it gives up', (tester) async {
+    await show(tester, 'foo', expressionSearcher: const _EndlessSearcher());
+    await open(tester);
+    await type(tester, '(a+)+b');
+    await click(tester, button(.regex));
+    expect(find.text('Searching...'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+    expect(find.text('Searching...'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expect(find.text('Searching...'), findsNothing);
+    expect(find.text('This expression takes too long.'), findsOneWidget);
   });
 
   testWidgets('leaves the text where it is, with room above it', (

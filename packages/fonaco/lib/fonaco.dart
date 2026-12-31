@@ -20,6 +20,9 @@ export 'src/editor/contrib/find/browser/find_box_button.dart'
 export 'src/editor/contrib/find/browser/find_box_view.dart'
     show FindBoxView, FindOptionsHintView;
 export 'src/platform/announce.dart';
+export 'src/platform/expression_searcher.dart'
+    if (dart.library.js_interop) 'src/platform/expression_searcher_web.dart'
+    show expressionSearcherInBackground;
 export 'src/platform/frames.dart';
 export 'src/platform/immediate_frames.dart' show ImmediateFrames;
 export 'src/platform/platform.dart';

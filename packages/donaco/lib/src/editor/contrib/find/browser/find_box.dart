@@ -206,7 +206,8 @@ class FindBox(final CodeEditor editor, final FindController controller)
     if (event.has(.searchString) ||
         event.has(.isRegex) ||
         event.has(.matchesCount) ||
-        event.has(.matchesPosition)) {
+        event.has(.matchesPosition) ||
+        event.has(.status)) {
       _announceLater();
     }
     _hasChanged();
@@ -262,6 +263,8 @@ class FindBox(final CodeEditor editor, final FindController controller)
     if (_draft case final draft?) {
       _draft = null;
       state.change(searchString: draft, moveCursor: true);
+    } else {
+      controller.searchAgain();
     }
   }
 
@@ -269,6 +272,7 @@ class FindBox(final CodeEditor editor, final FindController controller)
   String? get fault {
     final text = textOf(.find);
     if (!state.isRegex || text.isEmpty) return null;
+    if (state.status == .tookTooLong && _draft == null) return tookTooLong;
     try {
       createRegExp(text, isRegex: true, unicode: true);
       return null;
@@ -353,8 +357,22 @@ class FindBox(final CodeEditor editor, final FindController controller)
   static String get noResults =>
       _kNls.localize('label.noResults', 'No results');
 
+  /// Not of VS Code, whose window stands still then.
+  static String get tookTooLong => _kNls.localize(
+    'expressionTookTooLong',
+    'This expression takes too long.',
+  );
+
   /// Which of how many matches it is.
   String get count {
+    switch (state.status) {
+      case .searching:
+        return _kNls.localize('searching', 'Searching...');
+      case .tookTooLong:
+        // `fault` says it.
+        return '';
+      case .done || .begun:
+    }
     final FindReplaceState(:matchesPosition, :matchesCount) = state;
     if (matchesCount == 0) return noResults;
     final position = matchesPosition == 0 ? '?' : '$matchesPosition';
@@ -376,8 +394,11 @@ class FindBox(final CodeEditor editor, final FindController controller)
         )
       : null;
 
+  /// Whether the matches, or those of just now, are known.
+  bool get _hasCount => state.status == .done || state.status == .begun;
+
   bool get hasNoResults =>
-      state.searchString.isNotEmpty && state.matchesCount == 0;
+      state.searchString.isNotEmpty && state.matchesCount == 0 && _hasCount;
 
   /// One time for all that comes of one key.
   void _announceLater() {
@@ -385,7 +406,10 @@ class FindBox(final CodeEditor editor, final FindController controller)
     _willAnnounce = true;
     scheduleMicrotask(() {
       _willAnnounce = false;
-      if (!_isDisposed) editor.announce(_announcement);
+      // What stands there is not that of the search.
+      if (!_isDisposed && state.status != .begun) {
+        editor.announce(_announcement);
+      }
     });
   }
 
@@ -393,6 +417,7 @@ class FindBox(final CodeEditor editor, final FindController controller)
     if (fault case final fault?) {
       return _kInputNls.localize('alertErrorMessage', 'Error: {0}', [fault]);
     }
+    if (state.status == .searching) return count;
     final FindReplaceState(:searchString, :currentMatch) = state;
     if (searchString.isEmpty) {
       return _kNls.localize('ariaSearchNoResultEmpty', '{0} found', [count]);
@@ -438,10 +463,12 @@ class FindBox(final CodeEditor editor, final FindController controller)
     final hasText = state.searchString.isNotEmpty;
     final hasMatches = hasText && state.matchesCount > 0;
     return switch (button) {
+      // It is done when the matches are known.
+      .previous || .next when state.status == .searching => true,
       .previous => hasMatches && state.canNavigateBack,
       .next => hasMatches && state.canNavigateForward,
       .inSelection => isOn(.inSelection) || _hasSelection,
-      .replace || .replaceAll => showsReplace && hasText,
+      .replace || .replaceAll => showsReplace && hasText && _hasCount,
       .preserveCase => showsReplace,
       .toggleReplace => !editor.getOption(.readOnly),
       .matchCase || .wholeWord || .regex || .close => true,

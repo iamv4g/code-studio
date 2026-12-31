@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/line_expression_search.dart';
+import 'package:donaco/src/editor/common/model/search_budget.dart';
 import 'package:donaco/src/editor/common/model/text_model_search.dart';
 import 'package:test/test.dart';
 
@@ -96,6 +97,29 @@ void main() {
     // These are no expressions.
     expect(withoutLineBreaks(r'\pL'), isNull);
     expect(withoutLineBreaks('[a'), isNull);
+  });
+
+  test('ends with its budget', () {
+    final model = createTextModel('ab\n' * 10);
+    addTearDown(model.dispose);
+    for (final (limit, count) in [
+      (const Duration(minutes: 1), 10),
+      (const Duration(microseconds: -1), null),
+    ]) {
+      final found =
+          LineExpressionSearch.of(
+            model,
+            RegExp('a.', unicode: true),
+            lineCount: model.lineCount,
+          )!.find(
+            model.fullModelRange,
+            null,
+            captureMatches: false,
+            limit: 100,
+            budget: SearchBudget.of('a.', matchCase: true, limit: limit),
+          );
+      expect(found?.length, count);
+    }
   });
 
   group('A search in many lines', () {
