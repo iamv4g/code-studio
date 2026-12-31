@@ -163,6 +163,14 @@ class A {
       expect(reindent(''), '');
     });
 
+    test('do not follow white space that nobody sees', () {
+      expect(reindent('        \nfoo\n  bar'), '        \nfoo\nbar');
+      expect(
+        reindent('        \n  foo', selections: [line(2)]),
+        '        \nfoo',
+      );
+    });
+
     test('with tabs', () {
       expect(
         reindent('{\n    {\n        a', insertSpaces: false),
@@ -219,8 +227,26 @@ class A {
         '{\n    /**\n     * x\n     *   y\n     */\n    a\n}',
       );
       expect(
-        reindent('a\n      /**\n       * x\n     y\n  z\n       */'),
-        'a\n/**\n * x\ny\nz\n */',
+        reindent('a\n    /**\n     * x\n    y\n     */'),
+        'a\n/**\n * x\ny\n */',
+      );
+    });
+
+    test('keeps its form where there is less room than its first line has', () {
+      expect(
+        reindent(
+          'a\n            /*\n    foo {\n        bar\n\n    }\n             */',
+        ),
+        'a\n/*\nfoo {\n    bar\n\n}\n         */',
+      );
+      expect(reindent('a\n    /*\nb\n  c\n*/'), 'a\n/*\nb\n  c\n*/');
+      // Also if only some of its lines are selected.
+      expect(
+        reindent(
+          'a\n    /*\n  b\nc',
+          selections: const [Selection(2, 1, 3, 2)],
+        ),
+        'a\n/*\n  b\nc',
       );
     });
 
@@ -359,6 +385,37 @@ class A {
       ], 'if (x)\n        }\n        c');
     });
 
+    test('below a comment that is between an if and its statement', () {
+      for (final comment in ['// why', '/* why\n       now */', '', '  ']) {
+        for (final head in ['if (x)', 'const f = () =>']) {
+          final text = '$head\n    $comment\n    foo();\nbar();';
+          final line = 3 + '\n'.allMatches(comment).length;
+          expectSelected(text, [Selection(line, 1, line + 1, 2)], text);
+          expect(reindent(text), text);
+        }
+      }
+      const text =
+          'for (;;)\n    if (x)\n        // why\n        foo();\nbar();';
+      expectSelected(text, const [Selection(4, 1, 5, 2)], text);
+      // What is in the comment says nothing about the next line.
+      expect(reindent('// a =>\nb\n// c =>\nd'), '// a =>\n    b\n// c =>\nd');
+    });
+
+    test('below a comment with another indentation than the code', () {
+      expectSelected('a\n    // why\n  b', [line(3)], 'a\n    // why\nb');
+    });
+
+    test('below a line that is ignored', () {
+      expect(
+        reindent('{\n    a\n   */\nb', selections: [line(4)], hasTokens: false),
+        '{\n    a\n   */\n    b',
+      );
+    });
+
+    test('below a line that indents more than the next one', () {
+      expectSelected('f({ x =>\n  b\nc', [line(3)], 'f({ x =>\n  b\n  c');
+    });
+
     test('below a comment', () {
       expectSelected('class A {\n    /**\n     * x\n     */\n  f() {}\n}', [
         line(5),
@@ -380,6 +437,18 @@ class A {
       expectSelected(text, const [
         Selection(2, 1, 3, 2),
       ], '{\n    /*\n      * x\n      y\n*/\n}');
+    });
+
+    test('of a comment, with others above it', () {
+      expectSelected('{\n/*\n a\n b\n c\n*/\n}', [
+        line(2),
+        line(4),
+      ], '{\n    /*\n a\n     b\n c\n*/\n}');
+      // What the first block has moved is not the comment of the second one.
+      expectSelected('{\na\n\nb /*\n c */', [
+        line(2),
+        line(5),
+      ], '{\n    a\n\nb /*\n c */');
     });
 
     test('many below the same comment take the time of one', () {

@@ -21,7 +21,7 @@ typedef _Language = ({String id, LanguageConfiguration configuration});
 final _Language _typeScript = (
   id: 'ts-test',
   configuration: LanguageConfiguration(
-    brackets: const [(open: r'\${', close: '}'), ..._kBrackets],
+    brackets: const [(open: r'${', close: '}'), ..._kBrackets],
     autoClosingPairs: const [
       AutoClosingPairConditional(open: '{', close: '}'),
       AutoClosingPairConditional(open: '[', close: ']'),

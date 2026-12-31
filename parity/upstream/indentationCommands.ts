@@ -77,6 +77,52 @@ function blocksOf(selections: Selection[]): [number, number][] {
 
 const isBlank = (model: ITextModel, line: number) => model.getLineFirstNonWhitespaceColumn(line) === 0;
 
+/** Whether something is left of a line without its comments. */
+function hasCode(model: ITextModel, line: number): boolean {
+	const tokens = model.tokenization.getLineTokens(line);
+	let code = '';
+	for (let i = 0; i < tokens.getCount(); i++) {
+		code += tokens.getStandardTokenType(i) === StandardTokenType.Comment ? '' : tokens.getTokenText(i);
+	}
+	return /\S/.test(code);
+}
+
+/**
+ * The indentation that upstream finds for `line` if the text has only the lines from `base` on that say something about it. It
+ * takes a blank line or a comment for the statement below `if (x)`.
+ */
+function findIndentation(model: ITextModel, service: ILanguageConfigurationService, base: number, line: number): string | undefined {
+	const rules = new ProcessedIndentRulesSupport(model, service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport!, service);
+	const lines: number[] = [];
+	let isBegun = false;
+	for (let i = base; i < line; i++) {
+		if (!isBegun || hasCode(model, i) || !isBlank(model, i) && (rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
+			lines.push(i);
+		}
+		isBegun ||= !rules.shouldIgnore(i);
+	}
+	lines.push(line);
+	const real = (index: number) => lines[index - 1];
+	const { tokenization } = model;
+	const excerpt = {
+		getLineCount: () => lines.length,
+		getLineMaxColumn: (index: number) => model.getLineMaxColumn(real(index)),
+		getLanguageId: () => model.getLanguageId(),
+		getOptions: () => model.getOptions(),
+		getLineContent: (index: number) => isBlank(model, real(index)) ? '' : model.getLineContent(real(index)),
+		tokenization: {
+			getLineTokens: (index: number) => tokenization.getLineTokens(real(index)),
+			getLanguageId: () => tokenization.getLanguageId(),
+			getLanguageIdAtPosition: (index: number, column: number) => tokenization.getLanguageIdAtPosition(real(index), column),
+			forceTokenization: (index: number) => tokenization.forceTokenization(real(index)),
+			isCheapToTokenize: () => true,
+			tokenizeIfCheap: () => { },
+			tokenizeLinesAt: (index: number, texts: string[]) => tokenization.tokenizeLinesAt(real(index), texts),
+		},
+	} as unknown as ITextModel;
+	return getReindentEditOperations(excerpt, service, 1, lines.length).find(edit => edit.range.startLineNumber === lines.length)?.text ?? undefined;
+}
+
 /** Whether a comment of a line above goes on. The state behind the line above says it, whatever the line has. */
 const startsInComment = (model: ITextModel, line: number) => line > 1
 	&& model.tokenization.tokenizeLinesAt(line, ['x'])![0].getStandardTokenType(0) === StandardTokenType.Comment;
@@ -90,7 +136,7 @@ function findBase(model: ITextModel, service: ILanguageConfigurationService, fir
 			&& (/^\s/.test(text) || model.tokenization.tokenizeLinesAt(line, [` ${text}`])![0].getStandardTokenType(0) === StandardTokenType.String);
 	};
 	const above = (line: number) => {
-		do { line--; } while (line > 0 && (isBlank(model, line) || rules.shouldIgnore(line) || isInString(line) || startsInComment(model, line)));
+		do { line--; } while (line > 0 && (!hasCode(model, line) || rules.shouldIgnore(line) || isInString(line) || startsInComment(model, line)));
 		return line;
 	};
 	let base = above(first);
@@ -147,8 +193,9 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 	const hasRules = !!service.getLanguageConfiguration(model.getLanguageId()).indentRulesSupport;
 
 	/**
-	 * Uses upstream's function from the line that is the base, so that the line above can be blank, a comment, inside of a string
-	 * or the end of a statement below `if (x)`. Upstream fills lines without text, and takes the lines of a comment for code.
+	 * Uses upstream's function for one line after the other, from the line that is the base, so that the line above can be blank, a
+	 * comment, inside of a string or the end of a statement below `if (x)`. Upstream fills lines without text, and takes the lines
+	 * of a comment for code.
 	 */
 	const reindent = (blocks: [number, number][]) => {
 		const shifts = new Map<number, number>();
@@ -157,28 +204,34 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 		let base = 0, previous = 0;
 		for (const [first, last] of blocks) {
 			// Otherwise a line of 2048 characters and more has no tokens yet, and counts as if it were not inside of a string.
-			model.tokenization.forceTokenization(last);
+			model.tokenization.forceTokenization(model.getLineCount());
 			const ownBase = findBase(model, service, first);
 			// What the block before has found out goes on, as in one block.
 			base = ownBase > previous ? ownBase : base;
 			previous = last;
-			const edits = new Map(getReindentEditOperations(model, service, base, last).map(edit => [edit.range.startLineNumber, edit]));
 			for (let line = first; line <= last; line++) {
-				const edit = edits.get(line);
 				if (isBlank(model, line)) {
 					continue;
 				}
 				const old = /^[ \t]*/.exec(model.getLineContent(line))![0];
 				if (!startsInComment(model, line)) {
-					if (edit) {
-						corrected.push(edit);
-						shifts.set(line, width(edit.text!) - width(old));
+					const text = findIndentation(model, service, base, line);
+					if (text !== undefined && base < line) {
+						corrected.push({ range: new Range(line, 1, line, old.length + 1), text, forceMoveMarkers: true });
+						shifts.set(line, width(text) - width(old));
 					}
 					continue;
 				}
+				// The lines of the comment move as one, as far as there is room for it.
 				let start = line - 1;
 				while (isBlank(model, start) || startsInComment(model, start)) { start--; }
-				const shift = shifts.get(start);
+				let end = line;
+				while (end < model.getLineCount() && (isBlank(model, end + 1) || startsInComment(model, end + 1))) { end++; }
+				let room = Infinity;
+				for (let i = Math.max(start + 1, 1); i <= end; i++) {
+					room = isBlank(model, i) ? room : Math.min(room, width(/^[ \t]*/.exec(model.getLineContent(i))![0]));
+				}
+				const shift = Math.max(shifts.get(start) ?? 0, -room);
 				if (shift) {
 					const { tabSize, insertSpaces } = model.getOptions();
 					corrected.push({ range: new Range(line, 1, line, old.length + 1), text: generateIndent(width(old) + shift, tabSize, insertSpaces), forceMoveMarkers: true });

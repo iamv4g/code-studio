@@ -89,6 +89,7 @@ class _Reindenter._(
   };
 
   final _options = _model.options;
+  final int _lineCount = _model.lineCount;
   late final _converter = IndentConverter(
     tabSize: _options.tabSize,
     indentSize: _options.indentSize,
@@ -112,8 +113,7 @@ class _Reindenter._(
   /// indents only that one.
   String _next = '';
 
-  /// How many columns the last line has moved that begins outside of a comment. What
-  /// goes on of a comment that begins there moves with it.
+  /// How many columns a comment moves that began in a line before and goes on.
   int _shift = 0;
 
   /// Indents the lines from [first] to [last], which are below those of all calls
@@ -138,29 +138,33 @@ class _Reindenter._(
         _next = _converter.unshiftIndent(_next);
         _indentation = _converter.unshiftIndent(_indentation);
       }
-      final isBlank = _isBlank(line);
-      if (!isBlank && !_startsInComment(line)) {
-        _shift = line < first || _leadingWhitespaceOf(line) == _next
-            ? 0
-            : _indent(
-                line,
-                normalizeIndentation(
-                  _next,
-                  _options.indentSize,
-                  insertSpaces: _options.insertSpaces,
-                ),
-              );
-      } else if (!isBlank && line >= first && _shift != 0) {
-        _indent(
+      if (_isBlank(line)) continue;
+      if (!_startsInComment(line)) {
+        _shift = line < first ? 0 : _limitShift(_indent(line), line);
+      } else if (line >= first && _shift != 0) {
+        _replaceIndentation(
           line,
           generateIndent(
-            _widthOf(_leadingWhitespaceOf(line)) + _shift,
+            _widthOf(line) + _shift,
             _options.tabSize,
             insertSpaces: _options.insertSpaces,
           ),
         );
       }
     }
+  }
+
+  /// Limits the [shift] of the comment that begins in the line [start], so that its
+  /// lines keep their form when there is less room for one of them, selected or not.
+  int _limitShift(int shift, int start) {
+    var result = shift;
+    for (var line = start + 1; line <= _lineCount && result < 0; line++) {
+      _model.tokenization.forceTokenization(line);
+      if (_isBlank(line)) continue;
+      if (!_startsInComment(line)) break;
+      result = math.max(result, -_widthOf(line));
+    }
+    return result;
   }
 
   /// Finds what follows from [_line] for the next one.
@@ -171,6 +175,8 @@ class _Reindenter._(
     if (_rules.shouldIgnore(_line)) return;
     if (_rules.shouldIncrease(_line, proposed)) {
       _next = _indentation = _converter.shiftIndent(_indentation);
+    } else if (!_hasCode(_line)) {
+      // The statement of a line such as `if (x)` is still to come.
     } else if (_rules.shouldIndentNextLine(_line, proposed)) {
       _next = _converter.shiftIndent(_next);
     } else {
@@ -182,7 +188,8 @@ class _Reindenter._(
     _line = base;
     _proposed = null;
     _shift = 0;
-    _next = _indentation = _leadingWhitespaceOf(base);
+    // White space alone, which nobody sees, moves no other line.
+    _next = _indentation = _isBlank(base) ? '' : _leadingWhitespaceOf(base);
     if (_increasesAfter(base)) {
       _next = _indentation = _converter.shiftIndent(_indentation);
     } else if (_rules.shouldIndentNextLine(base)) {
@@ -190,18 +197,31 @@ class _Reindenter._(
     }
   }
 
-  /// Gives [line] this [indentation], and returns how many columns it moves.
-  int _indent(int line, String indentation) {
+  /// Gives [line] the indentation that it should have, and returns how many columns it
+  /// moves.
+  int _indent(int line) {
+    if (_leadingWhitespaceOf(line) == _next) return 0;
+    final indentation = normalizeIndentation(
+      _next,
+      _options.indentSize,
+      insertSpaces: _options.insertSpaces,
+    );
+    _replaceIndentation(line, indentation);
+    return _columnsOf(indentation) - _widthOf(line);
+  }
+
+  void _replaceIndentation(int line, String indentation) {
     final old = _leadingWhitespaceOf(line);
-    if (old == indentation) return 0;
+    if (old == indentation) return;
     edits.add(.replaceMove(Range(line, 1, line, old.length + 1), indentation));
-    return _widthOf(indentation) - _widthOf(old);
   }
 
   String _leadingWhitespaceOf(int line) =>
       strings.getLeadingWhitespace(_model.getLineContent(line));
 
-  int _widthOf(String indentation) => cursor_columns.visibleColumnFromColumn(
+  int _widthOf(int line) => _columnsOf(_leadingWhitespaceOf(line));
+
+  int _columnsOf(String indentation) => cursor_columns.visibleColumnFromColumn(
     indentation,
     indentation.length + 1,
     _options.tabSize,
@@ -209,12 +229,24 @@ class _Reindenter._(
 
   bool _isBlank(int line) => _model.getLineFirstNonWhitespaceColumn(line) == 0;
 
+  /// Whether [line] has more than white space and comments.
+  bool _hasCode(int line) {
+    if (_isBlank(line)) return false;
+    final tokens = _model.tokenization.getLineTokens(line);
+    for (var i = 0; i < tokens.count; i++) {
+      if (tokens.getStandardTokenType(i) != .comment &&
+          tokens.getTokenText(i).trim().isNotEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// The first line that the rules do not ignore. Without one above that counts it is
   /// the base, and stays as it is.
   late final int _firstLine = () {
-    final lineCount = _model.lineCount;
     var line = 1;
-    while (line < lineCount && _rules.shouldIgnore(line)) {
+    while (line < _lineCount && _rules.shouldIgnore(line)) {
       line++;
     }
     return line;
@@ -226,21 +258,39 @@ class _Reindenter._(
   /// line such as `if (x)`, its indentation ends with it, and the base is the line
   /// that has the statement.
   int? _findBase(int first) {
-    var base = _lineAbove(first);
-    if (base == null || _increasesAfter(base) || _rules.shouldDecrease(base)) {
-      return base;
-    }
-    for (
-      var above = _lineAbove(base);
-      above != null &&
-          _rules.shouldIndentNextLine(above) &&
-          !_increasesAfter(above);
-      above = _lineAbove(above)
-    ) {
-      base = above;
-    }
-    return base;
+    final base = _lineAbove(first);
+    return base == null || _increasesAfter(base) || _rules.shouldDecrease(base)
+        ? base
+        : _outerLine(base);
   }
+
+  /// The first of the lines that each indent only the next one, down to [line], or
+  /// [line] if the one above it is another one.
+  int _outerLine(int line) {
+    final passed = <int>[];
+    var result = line;
+    while (true) {
+      if (_outerLines[result] case final known?) {
+        result = known;
+        break;
+      }
+      passed.add(result);
+      final above = _lineAbove(result);
+      if (above == null ||
+          !_rules.shouldIndentNextLine(above) ||
+          _increasesAfter(above)) {
+        break;
+      }
+      result = above;
+    }
+    for (final i in passed) {
+      _outerLines[i] = result;
+    }
+    return result;
+  }
+
+  /// What [_outerLine] has found.
+  final Map<int, int> _outerLines = {};
 
   bool _increasesAfter(int line) =>
       _increases[line] ??= _rules.shouldIncrease(line);
@@ -251,7 +301,7 @@ class _Reindenter._(
   /// What [_lineAbove] has found. With many cursors each line is looked at once.
   final Map<int, int?> _linesAbove = {};
 
-  /// The next line above [line] that has text, that the rules do not ignore and that
+  /// The next line above [line] that has code, that the rules do not ignore and that
   /// does not begin inside of a string or a comment.
   int? _lineAbove(int line) {
     final passed = <int>[];
@@ -263,7 +313,7 @@ class _Reindenter._(
       }
       passed.add(i);
       if (i == 1) break;
-      if (!_isBlank(i - 1) &&
+      if (_hasCode(i - 1) &&
           !_rules.shouldIgnore(i - 1) &&
           !_startsInString(i - 1) &&
           !_startsInComment(i - 1)) {
