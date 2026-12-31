@@ -1816,3 +1816,31 @@ On 2026-12-30: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in p
 - **With a grammar that takes 1 ms for each line** the colors are as late as before, 96 ms after the key on both sides. It ends after 2.0 ms at most, and the 50 ms do the rest. A line that takes 10 ms takes them here too.
 - **In a file whose lines all have some indentation** a jump far ahead mostly has its colors at once as well. But the start of the file can change them after the 50 ms.
 - **A page of a file that has all its colors already** is on the screen 28 ms after the key, as in VS Code, 60 keys each. VS Code was not measured beside it for a page that has none yet.
+
+### A letter at once on Windows
+
+`ImmediateFrames.isEnabled`, see [view.md](view.md), "Typed text at once, on Windows". On 2026-12-31: Windows 11, 90 Hz, two pixels for each point, Flutter 3.50.3 in release mode, priority normal, a file of TypeScript with 9999 lines and its colors. A program of its own sent the keys and read the screen. Three rounds, in turns and each second one backwards. From the key to the changed pixels in ms, median and 90%:
+
+| | Letters | VS Code | Without | With |
+|---|---:|---:|---:|---:|
+| letters, nothing else to do | 120 | 33.6, 38.0 | 26.3, 36.6 | 21.4, 26.7 |
+| beside 16 programs in the background | 120 | 25.4, 33.9 | 23.4, 30.4 | 18.0, 23.2 |
+| beside 16 programs at full speed | 120 | 21.3, 29.1 | 21.1, 27.1 | 14.7, 19.2 |
+
+A window that does nothing but change its color took 15.1, 10.8 and 9.3 in the same rounds. The rest was not measured in VS Code:
+
+| | Letters | Without | With | Pictures | Millions of cycles |
+|---|---:|---:|---:|---:|---:|
+| letters, 90 ms from one to the next | 180 | 25.9, 34.2 | 20.1, 25.0 | 180, 178 | 2654, 2508 |
+| a key held down, each 33 ms | 360 | 24.7, 31.0 | 18.4, 23.2 | 359, 360 | 3261, 2943 |
+| letters each 7 ms | 900 | 21.4, 31.2 | 21.1, 31.1 | 435, 451 | 4825, 4847 |
+| two editors with the same text | 180 | 27.4, 37.4 | 21.7, 27.3 | 179, 180 | 4688, 4567 |
+| two Backspaces and a letter in one go, as UniKey sends them | 120 | 29.9, 49.7 | 29.9, 42.7 | 177, 167 | 2147, 2209 |
+| beside an animation | 180 | 22.5, 28.5 | 22.7, 29.6 | 180, 180 | 11665, 11296 |
+| a page | 60 | 28.7, 37.4 | 27.7, 36.8 | | 1379, 1531 |
+
+- **No letter was lost:** each picture shows how many letters the text has, and this number was read from the screen. It never went back, and in the end it was that of the letters sent. A picture is one whose number is new. The cycles are those of the whole process for each round, and in the first six rows the program also wrote down its frames.
+- **The cycles differ by up to 12% from one round to the next,** so that only those of the key held down are less for certain.
+- **REST**
+- **WHEEL**
+- **With a place that somebody else takes,** so that the engine drops the picture: with a cursor that blinks one letter came after 0.57 seconds, and without one after 1.28. Then nothing was drawn at once any more, and all later letters came as without it. This is a fault made on purpose.
