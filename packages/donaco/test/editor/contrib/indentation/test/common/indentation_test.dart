@@ -77,6 +77,7 @@ void main() {
     int? indentSize,
     bool insertSpaces = true,
     bool hasTokens = true,
+    IndentationRule? rules,
   }) {
     final configurations = TestLanguageConfigurationService();
     addTearDown(configurations.dispose);
@@ -84,7 +85,7 @@ void main() {
       _kLanguageId,
       LanguageConfiguration(
         brackets: const [(open: '{', close: '}'), (open: '(', close: ')')],
-        indentationRules: javascriptIndentationRules,
+        indentationRules: rules ?? javascriptIndentationRules,
       ),
     );
     final codec = TestLanguageIdCodec();
@@ -207,14 +208,49 @@ class A {
       );
     });
 
-    test('below the end of a do without a semicolon', () {
-      const text = 'f {\n    do {\n        a()\n    } while (x)\n\n    b\n}';
-      expect(reindent(text), text);
-      const end = 'f {\n    do {\n        a()\n    } while (x)\n\n}';
-      expect(reindent(end), end);
+    test('below the end of a do without a semicolon and a blank line', () {
+      // The rules cannot tell the `while` from one whose statement is to come.
+      for (final text in [
+        'f {\n    do {\n        a()\n    } while (x)\n\n    b\n}',
+        'f {\n    do {\n        a()\n    }\n    while (x)\n\n    b\n}',
+        'f {\n    do { a() } while (x)\n\n    b\n}',
+        'f {\n    do {\n        a()\n    }\n    while (x)\n\n}',
+      ]) {
+        expect(reindent(text), text);
+        final last = '\n'.allMatches(text).length + 1;
+        for (var i = 3; i <= last; i++) {
+          expect(reindent(text, selections: [line(i)]), text);
+        }
+      }
+      // So one that comes after a blank line is not indented, as in VS Code.
+      expect(reindent('if (x)\n\n    a();'), 'if (x)\n\na();');
       // A comment can stand before the statement of an else.
       const statement = 'if (x) {\n} else if (y)\n    // why\n    a();\nb();';
       expect(reindent(statement), statement);
+    });
+
+    test('below an else, by the rules that VS Code ships', () {
+      final rules = IndentationRule(
+        decreaseIndentPattern: RegExp(r'^\s*[\}\]\)].*$'),
+        increaseIndentPattern: RegExp(r'^.*(\{[^}]*|\([^)]*|\[[^\]]*)$'),
+        indentNextLinePattern: RegExp(
+          r'^((.*=>\s*)|((.*[^\w]+|\s*)((if|while|for)\s*\(.*\)\s*|else\s*)))$',
+        ),
+      );
+      for (final text in [
+        'if (x)\n    a();\nelse\n    b();\nc();',
+        'if (x)\n    a();\nelse\n    // why\n    b();\nc();',
+        'if (x)\n{\n    a();\n}\nelse\n{\n    b();\n}\nc();',
+        'if (x) {\n    a();\n} else\n    b();\nc();',
+      ]) {
+        expect(reindent(text, rules: rules), text);
+        final wrong = text.replaceAll(RegExp('^ +', multiLine: true), '');
+        expect(reindent(wrong, rules: rules), text);
+        final last = '\n'.allMatches(text).length + 1;
+        for (var i = 2; i <= last; i++) {
+          expect(reindent(text, rules: rules, selections: [line(i)]), text);
+        }
+      }
     });
 
     test('that have no text stay as they are', () {
@@ -472,7 +508,7 @@ class A {
     });
 
     test('below a comment that is between an if and its statement', () {
-      for (final comment in ['// why', '/* why\n       now */', '', '  ']) {
+      for (final comment in ['// why', '/* why\n       now */']) {
         for (final head in ['if (x)', 'const f = () =>']) {
           final text = '$head\n    $comment\n    foo();\nbar();';
           final line = 3 + '\n'.allMatches(comment).length;

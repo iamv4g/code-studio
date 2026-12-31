@@ -104,7 +104,7 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 	const indentationOf = (line: number) => moved.get(line) ?? /^[ \t]*/.exec(model.getLineContent(line))![0];
 	const lastWithCode = (lines: number[]) => lines.filter(i => (hasCode(model, i) || isBlank(model, i)) && !rules.shouldIgnore(i) && !startsInString(model, i)).at(-1);
 	const isBrace = (line: number) => /^[ \t]*\{/.test(model.getLineContent(line)) && !startsInString(model, line) && !startsInComment(model, line);
-	/** The lines from `start` on that count. A blank line ends the wait for a statement only below `} while (x)`. */
+	/** The lines from `start` on that count. A blank line ends the wait for a statement, as in upstream. */
 	const linesFrom = (start: number) => {
 		const lines: number[] = [];
 		let isBegun = false;
@@ -113,7 +113,7 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 			if (i > start && i < above && (!hasCode(model, i) || startsInComment(model, i))) {
 				continue;
 			}
-			if (!isBegun || (isBlank(model, i) ? rules.shouldDecrease(lines.filter(i => !rules.shouldIgnore(i)).at(-1)!) : hasCode(model, i) || rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
+			if (!isBegun || (isBlank(model, i) || hasCode(model, i) || rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
 				lines.push(i);
 			}
 			isBegun ||= !rules.shouldIgnore(i);

@@ -113,12 +113,9 @@ class _Reindenter._(
   /// indents only that one.
   String _next = '';
 
-  /// The line whose statement is still to come, such as `if (x)`, with its indentation.
-  /// A block that begins with `{` in the next line has the same one.
-  ///
-  /// If the line also ends a block, it can be the `} while (x)` of a `do` without a
-  /// semicolon, which has no statement below it.
-  ({String indentation, bool endsBlock})? _open;
+  /// The indentation of the line whose statement is still to come, such as `if (x)`. A
+  /// block that begins with `{` in the next line has the same one.
+  String? _open;
 
   /// How many columns a comment moves that began in a line before and goes on.
   int _shift = 0;
@@ -140,8 +137,7 @@ class _Reindenter._(
         continue;
       }
 
-      if (_open case (:final indentation, endsBlock: _)
-          when _beginsBlock(line)) {
+      if (_open case final indentation? when _beginsBlock(line)) {
         _next = indentation;
       }
       _proposed = _next;
@@ -184,10 +180,10 @@ class _Reindenter._(
     if (proposed == null) return;
     _proposed = null;
     if (_isBlank(_line)) {
-      if (_open case (indentation: _, endsBlock: true)) {
-        _open = null;
-        _next = _indentation;
-      }
+      // Below the `while (x)` of a `do` no statement is to come, and the rules cannot
+      // tell it from another one.
+      _open = null;
+      _next = _indentation;
       return;
     }
     if (_rules.shouldIgnore(_line)) return;
@@ -198,10 +194,7 @@ class _Reindenter._(
       // The statement of a line such as `if (x)` is still to come after a comment. One
       // that ends something, as `-->` does by the rules of HTML, counts as code.
     } else if (_rules.shouldIndentNextLine(_line, proposed)) {
-      _open = (
-        indentation: _baseIndentationOf(_line),
-        endsBlock: _rules.shouldDecrease(_line, proposed),
-      );
+      _open = _baseIndentationOf(_line);
       _next = _converter.shiftIndent(_next);
     } else {
       _open = null;
@@ -226,9 +219,7 @@ class _Reindenter._(
     _next = _indentation;
     if (_rules.shouldIndentNextLine(base)) {
       _next = _converter.shiftIndent(own);
-      if (_hasCode(base)) {
-        _open = (indentation: own, endsBlock: _rules.shouldDecrease(base));
-      }
+      if (_hasCode(base)) _open = own;
     }
   }
 
