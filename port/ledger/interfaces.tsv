@@ -241,7 +241,7 @@ src/vs/editor/common/config/editorOptions.ts	IMinimapLayoutInput	merged	_Minimap
 src/vs/editor/common/config/editorOptions.ts	IPasteAsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IQuickSuggestionsOptions	value	EditorQuickSuggestionsOptions	
 src/vs/editor/common/config/editorOptions.ts	IRulerOption	value	EditorRuler	
-src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	ISmartSelectOptions	value	EditorSmartSelectOptions	
 src/vs/editor/common/config/editorOptions.ts	ISuggestOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IUnicodeHighlightOptions	value	EditorUnicodeHighlightOptions	
 src/vs/editor/common/config/editorOptions.ts	InternalEditorRenderLineNumbersOptions	merged	EditorLineNumbers	The kind and the function together, so that only the kind custom has a function.
@@ -544,6 +544,7 @@ src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	IFontTo
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputer	contract	ILineBreaksComputer	The monospace computer, the one of the web view and the lines of a view without wrapping return their own object each.
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerContext	contract	ILineBreaksComputerContext	The lines of the view and the views of a diff give it.
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerFactory	contract	ILineBreaksComputerFactory	
+src/vs/editor/common/services/languageFeatures.ts	ILanguageFeaturesService	value	LanguageFeatures	One object with the registries, not a service that is looked up.
 src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociation	value	LanguageAssociation	
 src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociationItem	omitted		LanguageAssociations keeps names, endings, patterns and first lines apart, each with its LanguageAssociation, so that none needs marks of its own
 src/vs/editor/common/services/languagesAssociations.ts	IdAndMime	omitted		The result is the LanguageAssociation that was found, or null
@@ -586,6 +587,7 @@ src/vs/editor/common/viewModel/modelLineProjection.ts	ISimpleModel	omitted		Only
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/common/viewModel/viewModelImpl.ts	IBatchableTarget	omitted		It has one method: the function type `BatchChanges`, which the constructor takes.
 src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
+src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IInsertionPoint	omitted		The offset of a line that is not ignored; null if it is.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ILinePreflightData	omitted		The offsets that analyzeLines returns. The token is the same in all lines, and commentLengthAt has the length.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataSupported	omitted		The record that analyzeLines returns.
@@ -593,8 +595,9 @@ src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataUnsupp
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ISimpleModel	omitted		analyzeLines and alignOffsets take the lines themselves.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.
-src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	merged	DeleteWordCommand	The constructor of the command.
-src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	merged	MoveWordCommand	The constructor of the command.
+src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	SelectionRangesOptions	merged	EditorSmartSelectOptions	The same two options.
+src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	omitted		The parameters of the constructor of `DeleteWordCommand` and of the classes below it.
+src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	omitted		The parameters of the constructor of `MoveWordCommand` and of the classes below it.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
 src/vs/nls.ts	ILocalizeInfo	omitted		Only the key and the comments for translators: in Dart a parameter and comments of the code.
 src/vs/nls.ts	ILocalizedString	omitted		Only the result of localize2, which is not ported yet.

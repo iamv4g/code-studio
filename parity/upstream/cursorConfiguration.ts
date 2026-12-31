@@ -9,7 +9,7 @@ import { computeOptions, createConfigurations, createModel, EditorOption } from 
 export const settable = [
 	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'ariaLabel', 'ariaRequired', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
-	'autoIndent', 'autoSurround', 'columnSelection', 'comments', 'folding',
+	'autoIndent', 'autoSurround', 'columnSelection', 'smartSelect', 'comments', 'folding',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'guides', 'hideCursorInOverviewRuler', 'hover', 'letterSpacing',
 	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting',
@@ -48,6 +48,7 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		case 'guides': return pick('bracketPairs', 'bracketPairsHorizontal', 'highlightActiveBracketPair', 'indentation', 'highlightActiveIndentation');
 		case 'hover': return pick('enabled', 'delay', 'hidingDelay', 'sticky', 'above', 'showLongLineWarning');
 		case 'comments': return pick('insertSpace', 'ignoreEmptyLines');
+		case 'smartSelect': return pick('selectLeadingAndTrailingWhitespace', 'selectSubwords');
 		case 'quickSuggestions': return pick('other', 'comments', 'strings');
 		case 'unicodeHighlighting': return [
 			...pick('nonBasicASCII', 'invisibleCharacters', 'ambiguousCharacters', 'includeComments', 'includeStrings'),

@@ -6,9 +6,11 @@ import 'scenarios/annotations.dart';
 import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
 import 'scenarios/block_decorations.dart';
+import 'scenarios/bracket_commands.dart';
 import 'scenarios/bracket_parser.dart';
 import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
+import 'scenarios/caret_commands.dart';
 import 'scenarios/change_case.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
@@ -82,6 +84,7 @@ import 'scenarios/scrollable.dart';
 import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
+import 'scenarios/smart_select.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
 import 'scenarios/symbol_kinds.dart';
@@ -174,6 +177,9 @@ const scenarios = <Scenario>[
   LineProjectionScenario(),
   LinesLayoutScenario(),
   LinesOperationsScenario(),
+  BracketCommandsScenario(),
+  CaretCommandsScenario(),
+  SmartSelectScenario(),
   CommentsScenario(),
   LineRangeMappingScenario(),
   LinesSliceCharSequenceScenario(),
