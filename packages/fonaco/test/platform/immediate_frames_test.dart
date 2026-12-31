@@ -1,0 +1,644 @@
+@TestOn('vm')
+library;
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart' hide testWidgets;
+import 'package:fonaco/src/platform/immediate_frames.dart';
+
+import '../support/test_engine.dart';
+
+const _ms = Duration(milliseconds: 1);
+
+class _TestDrawer implements ImmediateFrameDrawer {
+  @override
+  bool isWanted = false;
+
+  @override
+  bool get isWorking => isWanted;
+
+  @override
+  void noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void main() {
+  final time = TestTime();
+  final engine = TestEngine(time);
+  final text = ValueNotifier('');
+  late final TestEngineBinding binding;
+  late final int listenerCount;
+
+  /// What the last frame has built.
+  String? built;
+
+  /// Called while a frame is built.
+  void Function()? onBuild;
+  late bool hasMoreKeys;
+  late ImmediateFrameDrawer drawer;
+
+  setUpAll(
+    () => time.zone.run(() async {
+      binding = TestEngineBinding(engine);
+      listenerCount = binding.timingsListenerCount;
+      runApp(
+        ValueListenableBuilder(
+          valueListenable: text,
+          builder: (_, value, _) {
+            onBuild?.call();
+            built = value;
+            return const SizedBox();
+          },
+        ),
+      );
+      binding.addPersistentFrameCallback((_) => engine.render(built));
+      await time.pass(_ms * 100);
+    }),
+  );
+
+  ImmediateFrameDrawer create() => time.zone.run(
+    () => ImmediateFrameDrawer(
+      hasMoreKeys: () => hasMoreKeys,
+      createWatch: time.createWatch,
+    ),
+  );
+
+  setUp(() async {
+    hasMoreKeys = false;
+    engine
+      ..keepsPlace = true
+      ..reports = true;
+    drawer = create()..isWanted = true;
+    await time.pass(_ms * 1100);
+    engine
+      ..pictures.clear()
+      ..lost.clear()
+      ..beginCount = 0;
+  });
+
+  tearDown(() async {
+    onBuild = null;
+    drawer.isWanted = false;
+    await time.pass(_ms * 5000);
+    expect(time.hasEvents, isFalse, reason: 'something runs at rest');
+    expect(binding.timingsListenerCount, listenerCount);
+    expect(engine.hasRequest, isFalse);
+  });
+
+  var letterCount = 0;
+
+  /// Types a letter, and gives the text with it.
+  Future<String> type([Duration rest = Duration.zero]) async {
+    text.value = '${++letterCount}';
+    drawer.ask();
+    final result = text.value;
+    await time.pass(rest);
+    return result;
+  }
+
+  List<Object?> contents() => [for (final it in engine.pictures) it.content];
+  List<bool> immediate() => [for (final it in engine.pictures) it.isImmediate];
+
+  /// Waits until just after a frame of the engine could begin.
+  Future<void> untilTurn() async {
+    final turn = TestEngine.turn.inMicroseconds;
+    await time.pass(
+      Duration(microseconds: turn - time.now.inMicroseconds % turn + 1000),
+    );
+  }
+
+  test('a letter is drawn at once, and only once', () async {
+    expect(drawer.isWorking, isTrue);
+    await untilTurn();
+    final start = time.now;
+    final letter = await type(_ms * 400);
+    expect(engine.pictures, [(at: start, content: letter, isImmediate: true)]);
+    expect(engine.lost, isEmpty);
+    // That which the framework had asked for.
+    expect(engine.beginCount, 1);
+  });
+
+  test('without asking a change comes with its frame, as always', () async {
+    text.value = 'other';
+    await time.pass(_ms * 400);
+    expect(contents(), ['other']);
+    expect(immediate(), [false]);
+  });
+
+  test('nothing new needs no picture', () async {
+    drawer.ask();
+    await time.pass(_ms * 400);
+    expect(engine.pictures, isEmpty);
+    expect(engine.beginCount, 0);
+  });
+
+  test('a second letter in the same turn comes with the frame', () async {
+    await untilTurn();
+    final letters = [await type(_ms * 5), await type(_ms * 400)];
+    expect(contents(), letters);
+    expect(immediate(), [true, false]);
+    engine.pictures.clear();
+    await type();
+    await time.pass(_ms * 400);
+    expect(immediate(), [true]);
+  });
+
+  test('all letters of one step of the program are one picture', () async {
+    await untilTurn();
+    await type();
+    engine.pictures.clear();
+    await time.pass(_ms * 100);
+    engine.pictures.clear();
+    text.value = 'a';
+    drawer.ask();
+    text.value = 'ab';
+    drawer.ask();
+    await time.pass(_ms * 400);
+    expect(contents(), ['ab']);
+    expect(immediate(), [true]);
+  });
+
+  test(
+    'a key that is held down: each letter at once, no more pictures',
+    () async {
+      final letters = [for (var i = 0; i < 30; i++) await type(_ms * 33)];
+      await time.pass(_ms * 400);
+      expect(contents(), letters);
+      expect(immediate(), everyElement(isTrue));
+      expect(engine.beginCount, 30);
+    },
+  );
+
+  test('a held key finds back after a picture between', () async {
+    await untilTurn();
+    await type(_ms * 5);
+    for (var i = 0; i < 10; i++) {
+      await type(_ms * 33);
+    }
+    expect(immediate().skip(3), everyElement(isTrue));
+    await time.pass(_ms * 400);
+  });
+
+  test(
+    'very fast keys: no picture more than the frames, but the first',
+    () async {
+      late String last;
+      await untilTurn();
+      final start = time.now;
+      for (var i = 0; i < 100; i++) {
+        last = await type(_ms * 7);
+      }
+      await time.pass(_ms * 400);
+      expect(engine.lost, isEmpty);
+      expect(contents().last, last);
+      final turns = _ms * 700 ~/ TestEngine.turn.inMicroseconds;
+      expect(
+        engine.pictures.length,
+        lessThanOrEqualTo(turns.inMicroseconds + 2),
+      );
+      expect(immediate().where((it) => it), hasLength(1));
+      expect(start, lessThan(time.now));
+      expect(engine.beginCount, lessThanOrEqualTo(engine.pictures.length + 1));
+    },
+  );
+
+  test(
+    'keys that come together are drawn when the last one is there',
+    () async {
+      await untilTurn();
+      hasMoreKeys = true;
+      await type(_ms * 2);
+      await type(_ms * 2);
+      expect(engine.pictures, isEmpty);
+      hasMoreKeys = false;
+      final last = await type(_ms * 400);
+      expect(contents(), [last]);
+      expect(immediate(), [true]);
+    },
+  );
+
+  test('if more keys wait at the end, the frame brings the text', () async {
+    hasMoreKeys = true;
+    final letter = await type(_ms * 400);
+    expect(contents(), [letter]);
+    expect(immediate(), [false]);
+  });
+
+  test('pictures in a series have no begin without a picture', () async {
+    for (var i = 0; i < 60; i++) {
+      text.value = 'wheel $i';
+      await time.pass(TestEngine.turn);
+    }
+    expect(engine.beginCount, lessThanOrEqualTo(62));
+    expect(engine.pictures, hasLength(60));
+    // Then a letter is at once again.
+    await time.pass(_ms * 60);
+    await type();
+    expect(immediate().last, isTrue);
+  });
+
+  test('a cursor that blinks: a place for the letter after it', () async {
+    for (var i = 0; i < 4; i++) {
+      text.value = 'blink $i';
+      await time.pass(_ms * 500);
+    }
+    expect(engine.pictures, hasLength(4));
+    expect(engine.beginCount, 8);
+    await type();
+    expect(immediate(), [false, false, false, false, true]);
+  });
+
+  group('without a text', () {
+    test('nothing is asked and nothing drawn at once', () async {
+      drawer.isWanted = false;
+      expect(drawer.isWorking, isFalse);
+      await type(_ms * 500);
+      text.value = 'other';
+      await time.pass(_ms * 500);
+      expect(immediate(), [false, false]);
+      // The first begin without a picture was asked for before.
+      expect(engine.beginCount, 2);
+      drawer.isWanted = true;
+      await time.pass(_ms * 50);
+      engine.pictures.clear();
+      await type();
+      expect(immediate(), [true]);
+    });
+
+    test('a letter that was asked for just before still comes', () async {
+      final letter = await type();
+      engine.pictures.clear();
+      await time.pass(_ms * 50);
+      text.value = '$letter+';
+      drawer
+        ..ask()
+        ..isWanted = false;
+      await time.pass(_ms * 400);
+      expect(contents(), ['$letter+']);
+      expect(immediate(), [false]);
+    });
+  });
+
+  group('an animation', () {
+    late List<Duration> ticks;
+    late Ticker ticker;
+
+    setUp(() {
+      ticks = [];
+      ticker = Ticker(ticks.add);
+      addTearDown(() => ticker.dispose());
+    });
+
+    test('goes on with each frame, and letters come with them', () async {
+      unawaited(ticker.start());
+      await time.pass(_ms * 100);
+      engine.pictures.clear();
+      ticks.clear();
+      await untilTurn();
+      final letters = [for (var i = 0; i < 20; i++) await type(_ms * 40)];
+      expect(contents(), containsAllInOrder(letters));
+      expect(immediate(), everyElement(isFalse));
+      expect(ticks, hasLength(engine.pictures.length));
+      expect(engine.beginCount, lessThan(60));
+      for (final (i, tick) in ticks.indexed.skip(1)) {
+        expect((tick - ticks[i - 1]).inMilliseconds, inInclusiveRange(16, 17));
+      }
+      ticker.stop();
+      await time.pass(_ms * 400);
+    });
+
+    test('that starts with a letter after a pause starts at 0', () async {
+      await time.pass(const Duration(seconds: 30));
+      unawaited(ticker.start());
+      await type(_ms * 100);
+      expect(immediate().first, isTrue);
+      expect(ticks.first, Duration.zero);
+      expect(ticks[1], lessThanOrEqualTo(TestEngine.turn * 2));
+      for (final (i, tick) in ticks.indexed.skip(1)) {
+        expect(tick, greaterThanOrEqualTo(ticks[i - 1]));
+      }
+      // None is lost when the begin was asked for before the letter was drawn.
+      expect(ticks.length, inInclusiveRange(6, 8));
+      ticker.stop();
+      await time.pass(_ms * 400);
+    });
+  });
+
+  test('time never goes back when a begin is late', () async {
+    final stamps = <Duration>[];
+    binding.addPersistentFrameCallback(
+      (_) => stamps.add(binding.currentSystemFrameTimeStamp),
+    );
+    await untilTurn();
+    // Asked for just before the turn, and drawn just after it.
+    await time.pass(_ms * 15);
+    text.value = 'a';
+    await type();
+    engine.onBeginFrame!(time.now - _ms * 100);
+    engine.onDrawFrame!();
+    text.value = 'late';
+    await time.pass(_ms * 100);
+    for (final (i, stamp) in stamps.indexed.skip(1)) {
+      expect(stamp, greaterThanOrEqualTo(stamps[i - 1]));
+    }
+    expect(stamps, hasLength(greaterThan(1)));
+  });
+
+  test(
+    'a frame runs its phases in their order, with microtasks between',
+    () async {
+      final log = <String>[];
+      binding
+        ..scheduleFrameCallback((_) {
+          log.add('begin');
+          scheduleMicrotask(
+            () => log.add('microtask ${binding.schedulerPhase.name}'),
+          );
+        })
+        ..addPostFrameCallback((_) => log.add('after'));
+      onBuild = () => log.add('build');
+      await type();
+      expect(log, ['begin', 'microtask midFrameMicrotasks', 'build', 'after']);
+      expect(immediate(), [true]);
+    },
+  );
+
+  test(
+    'a begin of the engine between the two steps does not disturb',
+    () async {
+      var isLate = false;
+      binding.scheduleFrameCallback((_) {
+        // Wants the next frame, whose begin comes now.
+        binding.scheduleFrameCallback((_) => isLate = true);
+        engine.onBeginFrame!(time.now + TestEngine.turn);
+        engine.onDrawFrame!();
+      });
+      final letter = await type(_ms * 100);
+      expect(contents(), [letter, letter]);
+      expect(immediate(), [true, false]);
+      expect(isLate, isTrue);
+      expect(engine.lost, isEmpty);
+    },
+  );
+
+  test('what an application changes afterwards is not lost', () async {
+    await untilTurn();
+    void onText() => scheduleMicrotask(() {
+      text.removeListener(onText);
+      text.value = '${text.value} formatted';
+    });
+    text.addListener(onText);
+    final letter = text.value = 'first';
+    drawer.ask();
+    await time.pass(_ms);
+    // Before the picture, so it is in the same one.
+    expect(contents(), ['$letter formatted']);
+    time.at(time.now + _ms * 3, () => text.value = 'later');
+    await time.pass(_ms * 400);
+    expect(contents(), ['first formatted', 'later']);
+  });
+
+  test('an error while it builds goes where it always goes', () async {
+    final previous = FlutterError.onError;
+    addTearDown(() => FlutterError.onError = previous);
+    final errors = <Object>[];
+    FlutterError.onError = (details) => errors.add(details.exception);
+    final letters = <String>[];
+    onBuild = () => throw StateError('no');
+    await type(_ms * 100);
+    expect(errors, [isStateError]);
+    onBuild = null;
+    letters.add(await type(_ms * 400));
+    expect(contents().last, letters.last);
+    expect(immediate(), [true, true]);
+  });
+
+  group('the engine and the framework want a picture by themselves:', () {
+    test('a frame that nobody here has asked for', () async {
+      // As `ForceRedraw` does.
+      engine.scheduleFrame();
+      await time.pass(_ms * 100);
+      expect(engine.pictures, hasLength(1));
+    });
+
+    test('after another size', () async {
+      await type();
+      engine.pictures.clear();
+      binding.handleMetricsChanged();
+      await time.pass(_ms * 5);
+      engine.scheduleFrame();
+      await time.pass(_ms * 15);
+      // The one with the new size, whatever was asked for before.
+      expect(engine.pictures, hasLength(1));
+      engine.scheduleFrame();
+      await time.pass(TestEngine.turn);
+      expect(engine.pictures, hasLength(2));
+      await time.pass(_ms * 100);
+      await type();
+      expect(immediate(), [false, false, true]);
+    });
+
+    test('hot reload', () async {
+      time.zone.run(binding.scheduleWarmUpFrame);
+      await time.pass(_ms);
+      expect(immediate(), [true]);
+      // It has taken the place, and nobody has asked for another one yet.
+      final letter = await type();
+      expect(engine.lost, isEmpty);
+      await time.pass(_ms * 400);
+      expect(contents().last, letter);
+      expect(engine.lost, isEmpty);
+    });
+  });
+
+  test('nothing is drawn while the window is hidden', () async {
+    void set(List<AppLifecycleState> states) =>
+        states.forEach(binding.handleAppLifecycleStateChanged);
+    set([.inactive, .hidden]);
+    await time.pass(_ms * 100);
+    engine
+      ..pictures.clear()
+      ..beginCount = 0;
+    await type(_ms * 500);
+    expect(engine.pictures, isEmpty);
+    expect(engine.beginCount, 0);
+    set([.inactive, .resumed]);
+    await time.pass(_ms * 400);
+    expect(contents().last, text.value);
+    await type();
+    expect(immediate().last, isTrue);
+  });
+
+  group('trust', () {
+    test('there is one picture for trial, which shows nothing new', () async {
+      drawer.isWanted = false;
+      await time.pass(_ms * 100);
+      text.value = 'known';
+      await time.pass(_ms * 100);
+      engine.pictures.clear();
+      drawer = create()..isWanted = true;
+      expect(drawer.isWorking, isFalse);
+      await time.pass(_ms * 30);
+      expect(contents(), ['known']);
+      expect(immediate(), [true]);
+      expect(drawer.isWorking, isFalse);
+      final letter = await type(_ms * 100);
+      expect(contents(), ['known', letter]);
+      expect(immediate(), [true, false]);
+      await time.pass(_ms * 1000);
+      expect(drawer.isWorking, isTrue);
+      expect(engine.pictures, hasLength(2));
+    });
+
+    test('no letter is lost in an engine that keeps no place', () async {
+      drawer.isWanted = false;
+      await time.pass(_ms * 100);
+      drawer = create()..isWanted = true;
+      engine
+        ..keepsPlace = false
+        ..pictures.clear();
+      await time.pass(_ms * 100);
+      expect(engine.lost, [text.value]);
+      final letters = [for (var i = 0; i < 40; i++) await type(_ms * 50)];
+      expect(contents(), containsAllInOrder(letters));
+      // The picture for trial, which had nothing new. No letter was lost.
+      expect(engine.lost, hasLength(1));
+      expect(drawer.isWorking, isFalse);
+    });
+
+    test('that picture waits while there is something new', () async {
+      drawer.isWanted = false;
+      await time.pass(_ms * 100);
+      await untilTurn();
+      engine.pictures.clear();
+      drawer = create()..isWanted = true;
+      // Comes between the begin without a picture and the one for trial.
+      final begin = engine.onBeginFrame!;
+      engine.onBeginFrame = (at) {
+        begin(at);
+        text.value = 'new';
+        engine.onBeginFrame = begin;
+      };
+      await time.pass(_ms * 200);
+      expect(contents(), ['new', 'new']);
+      expect(immediate(), [false, true]);
+    });
+
+    test('a lost picture is drawn again, and it ends', () async {
+      await type(_ms * 100);
+      engine.keepsPlace = false;
+      await type(_ms * 30);
+      engine.pictures.clear();
+      final letter = await type(_ms * 30);
+      expect(engine.lost, isNotEmpty);
+      await time.pass(_ms * 3000);
+      expect(contents().last, letter);
+      expect(drawer.isWorking, isFalse);
+      expect(binding.timingsListenerCount, listenerCount);
+      engine
+        ..keepsPlace = true
+        ..lost.clear()
+        ..pictures.clear()
+        ..beginCount = 0;
+      await type(_ms * 100);
+      await type(_ms * 5000);
+      expect(immediate(), [false, false]);
+      expect(engine.beginCount, 2);
+      // Also for the next text.
+      drawer
+        ..isWanted = false
+        ..isWanted = true;
+      await time.pass(_ms * 2000);
+      expect(engine.beginCount, 2);
+      expect(drawer.isWorking, isFalse);
+    });
+
+    test('nobody hears of the pictures at rest', () async {
+      expect(binding.timingsListenerCount, listenerCount);
+      await type();
+      expect(binding.timingsListenerCount, listenerCount + 1);
+      await time.pass(_ms * 1100);
+      expect(binding.timingsListenerCount, listenerCount);
+      expect(time.hasEvents, isFalse);
+    });
+
+    test('it goes on for as long as somebody types', () async {
+      for (var i = 0; i < 60; i++) {
+        await type(_ms * 100);
+      }
+      expect(drawer.isWorking, isTrue);
+      expect(immediate(), everyElement(isTrue));
+      expect(engine.pictures, hasLength(60));
+    });
+
+    test('a computer that has slept has lost nothing', () async {
+      final letter = await type(_ms * 100);
+      // No event came meanwhile, and the timers come before the engine tells.
+      final reports = engine.onReportTimings!;
+      engine.onReportTimings = null;
+      time.now += const Duration(hours: 1);
+      await time.pass(_ms);
+      expect(drawer.isWorking, isTrue);
+      engine.onReportTimings = reports;
+      reports([
+        FrameTiming(
+          vsyncStart: 0,
+          buildStart: 0,
+          buildFinish: 0,
+          rasterStart: 0,
+          rasterFinish: 0,
+          rasterFinishWallTime: 0,
+        ),
+      ]);
+      expect(contents(), [letter]);
+      expect(drawer.isWorking, isTrue);
+    });
+  });
+
+  group('the static option', () {
+    late _TestDrawer fake;
+
+    setUp(() => ImmediateFrames.drawer = fake = _TestDrawer());
+
+    tearDown(() {
+      ImmediateFrames.isEnabled = false;
+      ImmediateFrames.drawer = null;
+    });
+
+    test('is wanted while it is on and a text has the focus', () {
+      expect(ImmediateFrames.isEnabled, isFalse);
+      final first = ImmediateFrames.addText();
+      expect(fake.isWanted, isFalse);
+      ImmediateFrames.isEnabled = true;
+      expect(ImmediateFrames.isEnabled, isTrue);
+      expect(fake.isWanted, isTrue);
+      expect(ImmediateFrames.isWorking, isTrue);
+      final second = ImmediateFrames.addText();
+      first.dispose();
+      expect(fake.isWanted, isTrue);
+      second.dispose();
+      expect(fake.isWanted, isFalse);
+      final third = ImmediateFrames.addText();
+      expect(fake.isWanted, isTrue);
+      ImmediateFrames.isEnabled = false;
+      expect(fake.isWanted, isFalse);
+      third.dispose();
+    });
+  });
+
+  test('elsewhere than on Windows nothing happens', () {
+    final (begin, draw) = (engine.onBeginFrame, engine.onDrawFrame);
+    ImmediateFrames.isEnabled = true;
+    addTearDown(() => ImmediateFrames.isEnabled = false);
+    final added = ImmediateFrames.addText();
+    expect(ImmediateFrames.isEnabled, isTrue);
+    expect(ImmediateFrames.drawer, isNull);
+    expect(ImmediateFrames.isWorking, isFalse);
+    expect(engine.onBeginFrame, same(begin));
+    expect(engine.onDrawFrame, same(draw));
+    ImmediateFrames.ask();
+    added.dispose();
+  }, skip: Platform.isWindows);
+}

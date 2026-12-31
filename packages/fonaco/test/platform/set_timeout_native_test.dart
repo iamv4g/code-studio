@@ -17,6 +17,15 @@ void main() {
     );
   });
 
+  test('only a key counts as one more key', () {
+    expect(kPlatformHasMoreKeys, Platform.isWindows ? isNotNull : isNull);
+    expect(hasMoreKeys(() => 0), isFalse);
+    expect(hasMoreKeys(() => _kKey), isTrue);
+    expect(hasMoreKeys(() => kInput), isTrue);
+    // The mouse, and a timer of the window
+    expect(hasMoreKeys(() => kInput & ~_kKey | kWindowTimer), isFalse);
+  });
+
   group('Calls after the input', () {
     const ms = Duration(milliseconds: 1);
 
@@ -185,6 +194,7 @@ void main() {
           'KillTimer',
         );
     expect(whatWaitsInQueue(), 0);
+    expect(kPlatformHasMoreKeys!(), isFalse);
     // Nobody can send a key to a test. A timer of Windows waits in the same way.
     final id = setTimer(0, 0, 10, 0);
     try {

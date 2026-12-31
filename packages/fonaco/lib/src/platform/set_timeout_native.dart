@@ -137,6 +137,18 @@ const kWindowTimer = 0x0010;
 @visibleForTesting
 int whatWaitsInQueue() => _getQueueStatus(kInput | kWindowTimer) >> 16;
 
+/// `QS_KEY`, a part of [kInput].
+const _kKey = 0x0001;
+
+final bool Function()? kPlatformHasMoreKeys = Platform.isWindows
+    ? hasMoreKeys
+    : null;
+
+/// Whether more keys are in the queue already. A key that the engine gives back to the
+/// system does not go through it, and so is none of them.
+bool hasMoreKeys([int Function() whatWaits = whatWaitsInQueue]) =>
+    whatWaits() & _kKey != 0;
+
 final _getQueueStatus = DynamicLibrary.open('user32.dll')
     .lookupFunction<Uint32 Function(Uint32), int Function(int)>(
       'GetQueueStatus',
