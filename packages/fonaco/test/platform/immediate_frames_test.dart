@@ -224,8 +224,11 @@ void main() {
   });
 
   group('a letter whose key goes up at once', () {
-    void send(KeyEvent event) =>
-        HardwareKeyboard.instance.handleKeyEvent(event);
+    void send(KeyEvent event) => expect(
+      HardwareKeyboard.instance.handleKeyEvent(event),
+      isFalse,
+      reason: 'the key is for others',
+    );
     void down(PhysicalKeyboardKey place, LogicalKeyboardKey key) => send(
       KeyDownEvent(physicalKey: place, logicalKey: key, timeStamp: .zero),
     );
@@ -270,6 +273,22 @@ void main() {
       await time.pass(_kMs * 400);
       expect(contents(), [letter]);
       expect(immediate(), [true]);
+    });
+
+    test('and is waited for only once', () async {
+      await untilTurn();
+      hasMoreKeys = true;
+      await type();
+      await type(_kMs);
+      hasMoreKeys = false;
+      down(.keyA, .keyA);
+      up(.keyA, .keyA);
+      await time.pass(_kMs * 100);
+      expect(immediate(), [true]);
+      engine.warmUpZone = null;
+      down(.keyB, .keyB);
+      up(.keyB, .keyB);
+      expect(engine.warmUpZone, isNull);
     });
   });
 

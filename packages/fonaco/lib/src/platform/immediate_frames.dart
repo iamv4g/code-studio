@@ -115,22 +115,19 @@ class ImmediateFrameDrawer({
   bool _hasPlace = false;
 
   /// When somebody typed last, or a text got the focus.
-  late int _typedAt;
+  int _typedAt = 0;
 
   /// Whether the next begin was asked for here, to get a place.
   bool _waitsForPlace = false;
 
   /// Whether the frame that the engine has begun brings no picture.
   bool _isEmpty = false;
-  bool _isAsked = false;
 
-  /// Whether a picture was not drawn because of a key in the queue.
-  bool _isHeldBack = false;
   bool _isDrawing = false;
 
   /// The time of the last frame, and when the engine began one.
   Duration _time = Duration.zero;
-  late int _beganAt;
+  int _beganAt = 0;
 
   /// When the last picture came that was not drawn here.
   int _pictureAt = 0;
@@ -179,20 +176,12 @@ class ImmediateFrameDrawer({
     }
   }
 
-  void _drawSoon() {
-    if (!_isAsked) {
-      _isAsked = true;
-      _zone.run(
-        () => _dispatcher.scheduleWarmUpFrame(
-          beginFrame: _begin,
-          drawFrame: _draw,
-        ),
-      );
-    }
-  }
+  /// Asked for twice, the second finds no place.
+  void _drawSoon() => _zone.run(
+    () => _dispatcher.scheduleWarmUpFrame(beginFrame: _begin, drawFrame: _draw),
+  );
 
   void _begin() {
-    _isAsked = false;
     final isTrial = _trust == .none;
     if (!_hasPlace ||
         !_isWanted ||
@@ -202,7 +191,7 @@ class ImmediateFrameDrawer({
       return;
     }
     if (!isTrial && _hasMoreKeys()) {
-      _holdBack();
+      _waitForKey();
       return;
     }
     if (isTrial) {
@@ -217,16 +206,13 @@ class ImmediateFrameDrawer({
 
   /// What waits can be that the key of the letter goes up: a remote desktop and a
   /// keyboard on the screen send both at once.
-  void _holdBack() {
-    if (!_isHeldBack) {
-      _isHeldBack = true;
-      HardwareKeyboard.instance.addHandler(_onKey);
-    }
-  }
+  void _waitForKey() => HardwareKeyboard.instance
+    // It can wait already.
+    ..removeHandler(_onKey)
+    ..addHandler(_onKey);
 
   bool _onKey(KeyEvent event) {
     if (event is KeyUpEvent) {
-      _isHeldBack = false;
       HardwareKeyboard.instance.removeHandler(_onKey);
       ask();
     }

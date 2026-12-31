@@ -199,6 +199,18 @@ void main() {
     expect(whatWaitsInQueue(), 0);
     expect(kPlatformHasMoreKeys!(), isFalse);
     expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
+    // Only the input counts, so not a key that a program has posted to itself.
+    final threadId = DynamicLibrary.open(
+      'kernel32.dll',
+    ).lookupFunction<Uint32 Function(), int Function()>('GetCurrentThreadId')();
+    final post = user32
+        .lookupFunction<
+          Int32 Function(Uint32, Uint32, IntPtr, IntPtr),
+          int Function(int, int, int, int)
+        >('PostThreadMessageW');
+    const keyDown = 0x0100;
+    expect(post(threadId, keyDown, 0x41, 0), isNot(0));
+    expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
     // Nobody can send a key to a test. A timer of Windows waits in the same way.
     final id = setTimer(0, 0, 10, 0);
     try {
