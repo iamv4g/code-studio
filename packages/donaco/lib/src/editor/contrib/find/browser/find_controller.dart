@@ -141,7 +141,7 @@ class FindController(final CodeEditor _editor) extends Disposable {
             : old.preserveCase,
       );
     }
-    if (event.has(.isRevealed) && !state.isRevealed) _disposeModel();
+    if (!state.isRevealed) _disposeModel();
     if (event.has(.searchString)) tellFindClipboard();
   }
 
