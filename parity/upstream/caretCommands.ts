@@ -37,7 +37,10 @@ const writable = new Set(['deleteWordPartLeft', 'deleteWordPartRight', 'editor.a
 
 // What VS Code gets wrong with these actions, and what the port does; port/notes/cursor.md has the cases, "Carets".
 
-const touches = (a: Selection, b: Selection) => !a.getEndPosition().isBefore(b.getStartPosition()) && !b.getEndPosition().isBefore(a.getStartPosition());
+/** Whether two selections move as one: those in one line also if they only touch. */
+const belongTogether = (a: Selection, b: Selection) => a.isSingleLine() && b.isSingleLine()
+	? a.startLineNumber === b.startLineNumber && a.startColumn <= b.endColumn && b.startColumn <= a.endColumn
+	: a.getStartPosition().isBefore(b.getEndPosition()) && b.getStartPosition().isBefore(a.getEndPosition());
 
 /**
  * What to move, where upstream takes half of a character or text of another selection. Undefined if it does neither.
@@ -51,7 +54,7 @@ function moveCorrected(model: TextModel, selections: Selection[], left: boolean)
 	for (let changed = true; changed;) {
 		changed = false;
 		selections.forEach((a, i) => selections.forEach((b, j) => {
-			if (blocks[i] < blocks[j] && touches(a, b)) {
+			if (blocks[i] < blocks[j] && belongTogether(a, b)) {
 				blocks[j] = blocks[i];
 				changed = true;
 			}
@@ -83,10 +86,11 @@ function moveCorrected(model: TextModel, selections: Selection[], left: boolean)
 		while (length < most && isFree(left ? start - 1 - length : end + length) && !selections.some((other, i) => !indexes.includes(i) && length > 0 && (left ? other.endLineNumber === lineNumber && other.endColumn - 1 === start - length : other.startLineNumber === lineNumber && other.startColumn - 1 === end + length))) {
 			length++;
 		}
+		// Upstream takes one unit of the character, also out of a selection of several lines beside this one.
+		isCorrected ||= most > 0 && length !== 1;
 		if (length === 0) {
 			continue;
 		}
-		isCorrected ||= length > 1;
 		const text = line.slice(start, end);
 		lines.set(lineNumber, left
 			? line.slice(0, start - length) + text + original.slice(start - length, start) + line.slice(end)

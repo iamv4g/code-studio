@@ -8,7 +8,8 @@ import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/model.dart';
 
-/// Selections that touch, by their indexes, and all that they have together.
+/// Selections in one line that touch, or any that overlap, by their indexes, and all
+/// that they have together.
 typedef _Block = ({Range range, List<int> indexes});
 
 List<_Block> _blocksOf(List<Selection> selections) {
@@ -22,7 +23,9 @@ List<_Block> _blocksOf(List<Selection> selections) {
   for (final index in order) {
     final selection = selections[index];
     if (blocks.lastOrNull case (:final range, :final indexes)
-        when selection.startPosition.isBeforeOrEqual(range.endPosition)) {
+        when range.isSingleLine && selection.isSingleLine
+            ? selection.startPosition.isBeforeOrEqual(range.endPosition)
+            : selection.startPosition.isBefore(range.endPosition)) {
       blocks.last = (
         range: range.plusRange(selection),
         indexes: indexes..add(index),
@@ -37,8 +40,9 @@ List<_Block> _blocksOf(List<Selection> selections) {
 /// Moves the text of each selection by one character to the left, or to the right:
 /// the character that is there goes to the other side.
 ///
-/// Selections that touch move as one. A selection of several lines stays, and what
-/// touches it, and so does one at the end of its line.
+/// Selections in one line that touch move as one. A selection of several lines stays,
+/// and what is within it. It also holds a selection beside it that would take a
+/// character out of it.
 ({List<SingleEditOperation> edits, List<Selection> selections})
 moveSelectedText(
   ITextModel model,
@@ -56,7 +60,8 @@ moveSelectedText(
     if (isLeft ? startColumn == 1 : endColumn > line.length) continue;
 
     // Two selections can be in one character, such as an emoji of several. Then
-    // each takes only what is between them.
+    // each takes only what is between them. Between this one and a selection of
+    // several lines there can be nothing.
     final neighbor = isLeft
         ? (i == 0 ? null : blocks[i - 1].range)
         : blocks.elementAtOrNull(i + 1)?.range;
@@ -74,6 +79,7 @@ moveSelectedText(
       from = endColumn;
       to = math.min(limit, from + strings.nextCharLength(line, from - 1));
     }
+    if (from == to) continue;
     final otherSide = isLeft ? endColumn : startColumn;
     edits
       ..add(.delete(Range(lineNumber, from, lineNumber, to)))

@@ -133,15 +133,38 @@ void main() {
       );
     });
 
-    test('a selection of several lines holds what touches it', () {
-      const selections = [Selection(1, 2, 2, 3), Selection(2, 3, 2, 4)];
+    test('a selection of several lines keeps its text', () {
+      const before = [Selection(1, 1, 2, 1), Selection(2, 1, 2, 2)];
+      check(_run(right, 'ab\ncd', before), 'ab\ndc', const [
+        Selection(1, 1, 2, 1),
+        Selection(2, 2, 2, 3),
+      ]);
+      const behind = [Selection(1, 4, 2, 2), Selection(1, 2, 1, 4)];
+      check(_run(left, 'xabcd\nefgh', behind), 'abxcd\nefgh', const [
+        Selection(1, 4, 2, 2),
+        Selection(1, 1, 1, 3),
+      ]);
+      // VS Code takes a character out of it.
+      const holding = [Selection(1, 2, 2, 3), Selection(2, 3, 2, 4)];
+      check(_run(left, 'abcd\nefgh', holding), 'abcd\nefgh', holding);
+      check(_run(right, 'xabcd\nefgh', behind), 'xabcd\nefgh', behind);
+      const inside = [Selection(1, 2, 3, 2), Selection(2, 2, 2, 3)];
       for (final command in [left, right]) {
-        check(
-          _run(command, 'abcd\nefgh', selections),
-          'abcd\nefgh',
-          selections,
-        );
+        final result = _run(command, 'abc\ndef\nghi', inside, merges: false);
+        check(result, 'abc\ndef\nghi', inside);
       }
+    });
+
+    test('a selection in each of two lines', () {
+      const selections = [Selection(1, 2, 1, 6), Selection(2, 2, 2, 3)];
+      check(_run(left, 'xabcd\nabc', selections), 'abcdx\nbac', const [
+        Selection(1, 1, 1, 5),
+        Selection(2, 1, 2, 2),
+      ]);
+      check(_run(right, 'xabcdy\nabc', selections), 'xyabcd\nacb', const [
+        Selection(1, 3, 1, 7),
+        Selection(2, 3, 2, 4),
+      ]);
     });
   });
 
@@ -186,6 +209,17 @@ void main() {
         ]),
         'abcd\negfh',
         const [Selection(1, 1, 1, 3), Selection(2, 4, 2, 4)],
+      );
+    });
+
+    test('leave a cursor at the start of the text where it is', () {
+      check(
+        _run(transpose, 'abcd\nefgh', const [
+          Selection(1, 1, 1, 1),
+          Selection(2, 3, 2, 3),
+        ]),
+        'abcd\negfh',
+        const [Selection(1, 1, 1, 1), Selection(2, 4, 2, 4)],
       );
     });
   });
