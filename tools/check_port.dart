@@ -11,6 +11,7 @@ import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
 import 'package:code_studio_tools/purity.dart';
 import 'package:code_studio_tools/repository.dart';
+import 'package:code_studio_tools/test_systems.dart';
 
 void main() {
   final problems = <String>[];
@@ -31,6 +32,13 @@ void main() {
 
   for (final file in dartFiles('packages')) {
     for (final problem in checkConstantNames(file.readAsStringSync())) {
+      problems.add('${file.path}: $problem');
+    }
+  }
+
+  for (final file in dartFiles('packages/fonaco/test')) {
+    final source = file.readAsStringSync();
+    for (final problem in checkTestSystems(file.path, source)) {
       problems.add('${file.path}: $problem');
     }
   }

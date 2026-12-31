@@ -9,11 +9,13 @@ import 'package:flutter/rendering.dart' show PipelineOwner;
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/fonaco.dart' show operatingSystemOf;
 import 'package:fonaco/src/editor/browser/controller/edit_context/screen_reader_field.dart';
 
 import '../../../../support/shown_editor.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_input.dart';
+import '../../../../support/test_system.dart';
 
 /// A field alone whose pages are counted. Its editor has the focus.
 class _CountedReader(String text) {
@@ -79,9 +81,8 @@ void main() {
     bool hasFocus = true,
     OperatingSystem system = .macintosh,
   }) async {
-    final previous = operatingSystem;
     operatingSystem = system;
-    addTearDown(() => operatingSystem = previous);
+    addTearDown(() => operatingSystem = .linux);
     TestSystem(tester);
     final shown = ShownEditor(
       tester,
@@ -134,7 +135,7 @@ void main() {
       const TextSelection(baseOffset: 10, extentOffset: 5),
     );
     expect(data.rect, const Rect.fromLTWH(0, 0, 400, 240));
-  }, variant: TargetPlatformVariant.only(.macOS));
+  }, variant: SystemVariant.only(.macOS));
 
   for (final OperatingSystem system in const [.windows, .linux]) {
     testWidgets('has only the line of the cursor on ${system.name}', (
@@ -239,7 +240,7 @@ void main() {
         expect(dataOf(tester).value, isNotEmpty);
         // The cursor stays: nothing was pressed in the text.
         expect(shown.editor.viewModel.selection, const Selection(1, 2, 1, 2));
-      }, variant: TargetPlatformVariant.only(.macOS));
+      }, variant: SystemVariant.only(.macOS));
     }
 
     testWidgets('leaves the text as it was when it goes', (tester) async {
@@ -423,11 +424,15 @@ void main() {
       'a screen reader that passes gives the focus on ${platform.name}: '
       '${!isPhone}',
       (tester) async {
-        await show(tester, hasFocus: false);
+        await show(
+          tester,
+          hasFocus: false,
+          system: operatingSystemOf(platform),
+        );
         expect(dataOf(tester).hasAction(.didGainAccessibilityFocus), !isPhone);
         expect(dataOf(tester).hasAction(.focus), isTrue);
       },
-      variant: TargetPlatformVariant.only(platform),
+      variant: SystemVariant.only(platform),
     );
   }
 

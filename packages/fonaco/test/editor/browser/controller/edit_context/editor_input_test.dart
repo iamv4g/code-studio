@@ -8,7 +8,6 @@ import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/core_commands.dart';
 import 'package:donaco/src/editor/common/view_model_event_dispatcher.dart';
 import 'package:donaco/view.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +20,7 @@ import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
+import '../../../../support/test_system.dart';
 
 class _Command(final FutureOr<void> Function() _run)
     extends SimpleEditorCommand {
@@ -1592,7 +1592,7 @@ void main() {
     });
 
     testWidgets('is lost with the window and comes back', (tester) async {
-      debugDefaultTargetPlatformOverride = .macOS;
+      testSystem = .macOS;
       final manager = tester.binding.focusManager
         ..listenToApplicationLifecycleChangesIfSupported();
       await show(tester, input());
@@ -1603,7 +1603,7 @@ void main() {
       await tester.pump();
       expect(focus, [true, false, true]);
       expect(manager.primaryFocus, isNotNull);
-      debugDefaultTargetPlatformOverride = null;
+      testSystem = null;
     });
 
     testWidgets('ends with the widget, and its node too', (tester) async {

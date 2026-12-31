@@ -12,6 +12,7 @@ import 'package:fonaco/src/editor/browser/view_parts/editor_scrollbar/wheel_scro
 
 import '../../../../support/test_editor.dart';
 import '../../../../support/test_font.dart';
+import '../../../../support/test_system.dart';
 
 void main() {
   setUpAll(loadTestFont);
@@ -65,8 +66,8 @@ void main() {
     });
 
     test('moves the text on Linux as far as VS Code', () {
-      debugDefaultTargetPlatformOverride = .linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .linux;
+      addTearDown(() => testSystem = null);
       final wheel = create()..turnWheel(const Offset(400, 4000));
       for (final (units, expected) in [
         // Where the editor of VS Code is after 20 movements of a finger by so many
@@ -112,33 +113,33 @@ void main() {
     });
 
     test('counts a long movement on Linux exactly', () {
-      debugDefaultTargetPlatformOverride = .linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .linux;
+      addTearDown(() => testSystem = null);
       create().moveBy(const Offset(0, 20 * 53));
       expect(place(), (0, 1000));
     });
 
     test('counts 120 pixels on Windows for a notch', () {
-      debugDefaultTargetPlatformOverride = .windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .windows;
+      addTearDown(() => testSystem = null);
       create().moveBy(const Offset(0, 20 * 120));
       expect(place(), (0, 1000));
     });
 
     test('says what is too little to scroll', () {
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      addTearDown(() => testSystem = null);
       final wheel = create();
-      debugDefaultTargetPlatformOverride = .linux;
+      testSystem = .linux;
       // A 120th of a notch is the least.
       expect(wheel.isTooLittle(const Offset(0.4, -0.4)), isTrue);
       expect(wheel.isTooLittle(const Offset(0.4, -0.45)), isFalse);
-      debugDefaultTargetPlatformOverride = .macOS;
+      testSystem = .macOS;
       expect(wheel.isTooLittle(const Offset(0, 0.01)), isFalse);
       expect(wheel.isTooLittle(.zero), isTrue);
     });
 
     test('leaves to others on Linux what is too little to scroll', () {
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      addTearDown(() => testSystem = null);
       final wheel = create(
         EditorOptions(
           scrollbar: const EditorScrollbarOptions(
@@ -152,7 +153,7 @@ void main() {
         (TargetPlatform.macOS, true),
         (TargetPlatform.windows, true),
       ]) {
-        debugDefaultTargetPlatformOverride = system;
+        testSystem = system;
         const pixels = Offset(0, 0.1);
         expect(
           wheel.accepts(pixels, turnsSideways: false, isFast: false),
@@ -174,8 +175,8 @@ void main() {
     });
 
     test('goes on on Linux as fast as the fingers were', () {
-      debugDefaultTargetPlatformOverride = .linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .linux;
+      addTearDown(() => testSystem = null);
       create(EditorOptions(inertialScroll: true))
           .release(const Offset(0, 1000));
       final way = FrictionSimulation(
@@ -296,10 +297,10 @@ void main() {
     });
 
     test('goes on after a finger as other lists of the system', () {
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      addTearDown(() => testSystem = null);
       create();
       int distance(TargetPlatform platform, double speed) {
-        debugDefaultTargetPlatformOverride = platform;
+        testSystem = platform;
         editor.layout.setScrollPosition(.immediate, scrollTop: 0);
         final wheel = editor.view.wheel..releaseDrag(Offset(0, -speed));
         for (var i = 0; wheel.isGoingOn; i++) {
@@ -321,8 +322,8 @@ void main() {
     });
 
     test('ends after a finger when nobody sees it move any more', () {
-      debugDefaultTargetPlatformOverride = .iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .iOS;
+      addTearDown(() => testSystem = null);
       final wheel = create()..releaseDrag(const Offset(0, -1000));
       final start = editor.now;
       var last = start;
@@ -382,8 +383,8 @@ void main() {
       ),
     ]) {
       test('begins on ${platform.name} where the finger has left', () {
-        debugDefaultTargetPlatformOverride = platform;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        testSystem = platform;
+        addTearDown(() => testSystem = null);
         create().releaseDrag(const Offset(0, -1000));
         editor.nextFrame();
         expect(place(), (0, simulation.x(0.016).floor()));
@@ -391,8 +392,8 @@ void main() {
     }
 
     test('goes on on Linux only if the user wants it', () {
-      debugDefaultTargetPlatformOverride = .linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .linux;
+      addTearDown(() => testSystem = null);
       final wheel = create()..release(const Offset(0, 1000));
       expect(wheel.isGoingOn, isFalse);
       editor.configuration.updateOptions(EditorOptions(inertialScroll: true));
