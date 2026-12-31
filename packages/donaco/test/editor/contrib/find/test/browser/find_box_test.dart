@@ -800,6 +800,17 @@ void main() {
       });
     });
 
+    test('go after two seconds without a mouse', () {
+      fakeAsync((async) {
+        final (editor, find) = create('foo');
+        find.highlightFindOptions();
+        async.elapse(const Duration(milliseconds: 1999));
+        expect(editor.overlayWidgets.isEmpty, isFalse);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(editor.overlayWidgets.isEmpty, isTrue);
+      });
+    });
+
     test('give way to the box', () {
       fakeAsync((async) {
         final (editor, find) = create('foo');
