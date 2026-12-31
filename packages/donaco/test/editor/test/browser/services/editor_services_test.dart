@@ -199,6 +199,21 @@ void main() {
     expect(services.activeEditor, isNull);
   });
 
+  test('an app has the commands of all contributions', () {
+    for (final command in [
+      ...BracketCommands.all,
+      ...CaretCommands.all,
+      ...CommentCommands.all,
+      ...FinalNewLineCommands.all,
+      ...LineSelectionCommands.all,
+      ...LinesCommands.all,
+      ...SmartSelectCommands.all,
+      ...WordPartCommands.all,
+    ]) {
+      expect(services.commands[command.id], same(command));
+    }
+  });
+
   test('each command that has a key can be called by its name', () {
     final editor = CodeEditor(services, text: services.createText('one'));
     addTearDown(editor.text.dispose);

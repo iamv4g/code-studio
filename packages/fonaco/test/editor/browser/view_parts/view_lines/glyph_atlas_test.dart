@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_pairs.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_sheet.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
 
 import '../../../../support/atlas_pixels.dart';
 import '../../../../support/test_editor.dart';
@@ -578,7 +579,6 @@ void main() {
           cell: paragraph.maxIntrinsicWidth,
           ascent: paragraph.alphabeticBaseline,
           descent: paragraph.height - paragraph.alphabeticBaseline,
-          reported: paragraph.alphabeticBaseline,
           layout: (text, style) {
             onLayout?.call(text, style);
             return layoutOf(text);
@@ -689,20 +689,20 @@ void main() {
         var isDrawn = false;
         final some = await look((canvas) {
           atlas.begin(canvas, TextPicture(place: (offset: .zero, scale: 1)));
-          isDrawn = atlas.add(GridGlyphs(runs), const Offset(3, 30.5));
+          isDrawn = atlas.add(GridGlyphs(runs), const Offset(3, 30.4));
           atlas.end();
         });
         final others = await look(
           (canvas) => canvas.drawParagraph(
             paragraph,
-            Offset(3, 30.5 - paragraph.alphabeticBaseline),
+            Offset(3, 30.4 - paragraph.paintedBaseline),
           ),
         );
         paragraph.dispose();
         return (isDrawn ? some : null, others);
       }
 
-      test('a space is as high as the font', () async {
+      test('how far up a font reaches does not move its letters', () async {
         // Letters of another font that does not reach up as far
         Paragraph layOut(String text) {
           final builder = ParagraphBuilder(
@@ -904,7 +904,7 @@ void main() {
           final other = await look(
             (canvas) => canvas.drawParagraph(
               paragraph,
-              origin.translate(0, -paragraph.alphabeticBaseline),
+              origin.translate(0, -paragraph.paintedBaseline),
             ),
           );
           paragraph.dispose();
@@ -1008,10 +1008,7 @@ void main() {
 
         test('a line between two pixels', () async {
           final atlas = acquire(layout);
-          final paragraph = layout('a');
-          final reported = paragraph.alphabeticBaseline;
-          paragraph.dispose();
-          final between = reported - reported.roundToDouble() + 20.5;
+          const between = 20.5;
           atlas.begin(Canvas(PictureRecorder()), pictureAtRest());
           expect(atlas.settle(between), between, reason: 'nobody knows yet');
           atlas.end();
@@ -1027,7 +1024,15 @@ void main() {
             expect(paint(atlas, [plain('a')], y: y, picture: picture), isThere);
             expect(picture.hasAtlasLetters, isThere);
           }
-          expect((atlas.settle(between) - between).abs(), 1 / 64);
+          // Down as in the engine, or to the side where it is.
+          for (final (off, side) in [(0.0, 1), (0.0005, 1), (-0.0005, -1)]) {
+            final y = between + off;
+            expect(
+              atlas.settle(y) - y,
+              moreOrLessEquals(side / 64),
+              reason: '$off',
+            );
+          }
           atlas.release();
         });
 

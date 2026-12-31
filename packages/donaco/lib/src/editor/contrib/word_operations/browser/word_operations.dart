@@ -1,3 +1,5 @@
+import 'package:meta/meta.dart';
+
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/key_binding.dart';
 import '../../../common/commands/replace_command.dart';
@@ -12,9 +14,9 @@ enum _Direction { left, right }
 
 /// The word operations in the text of [editor]. [separators] take the place of
 /// those that the user has set.
-WordOperations _wordsOf(ICommandEditor editor, {String? separators}) {
+WordPartOperations _wordsOf(ICommandEditor editor, {String? separators}) {
   final config = editor.viewModel.cursorConfig;
-  return WordOperations(
+  return WordPartOperations(
     .forSeparators(
       separators ?? config.wordSeparators,
       config.wordSegmenterLocales,
@@ -23,18 +25,24 @@ WordOperations _wordsOf(ICommandEditor editor, {String? separators}) {
   );
 }
 
-/// Moves the cursors over a word. With [_inSelectionMode] it selects the text
-/// on the way.
-class const MoveWordCommand._(
-  super.id,
-  final _Direction _direction,
-  final WordNavigationType _type, {
+/// Moves the cursors by [move]. With [_inSelectionMode] it selects the text on the
+/// way.
+abstract class const MoveWordCommand(
+  super.id, {
   final bool _inSelectionMode = false,
 
   /// Whether it ignores the separators that the user has set. The commands for
   /// screen readers are tuned to what NVDA expects.
   final bool _usesDefaultSeparators = false,
 }) extends SimpleEditorCommand {
+  /// Where a cursor at [position] goes.
+  @protected
+  Position move(
+    WordPartOperations words,
+    Position position, {
+    required bool hasMulticursor,
+  });
+
   @override
   void run(ICommandEditor editor, void arguments, String source) {
     final viewModel = editor.viewModel;
@@ -47,22 +55,19 @@ class const MoveWordCommand._(
     final selections = viewModel.selections;
     final hasMulticursor = selections.length > 1;
 
-    Selection move(Selection selection) {
-      final position = switch (_direction) {
-        .left => words.moveWordLeft(
-          selection.position,
-          _type,
-          hasMulticursor: hasMulticursor,
-        ),
-        .right => words.moveWordRight(selection.position, _type),
-      };
+    Selection moveIn(Selection selection) {
+      final position = move(
+        words,
+        selection.position,
+        hasMulticursor: hasMulticursor,
+      );
       return Selection.fromPositions(
         _inSelectionMode ? selection.selectionStart : position,
         position,
       );
     }
 
-    final result = [for (final selection in selections) move(selection)];
+    final result = [for (final selection in selections) moveIn(selection)];
     viewModel.model.pushStackElement();
     viewModel.setCursorStates(
       'moveWordCommand',
@@ -73,6 +78,28 @@ class const MoveWordCommand._(
       viewModel.revealPosition(only.position, smooth: true);
     }
   }
+}
+
+class const _MoveByWordCommand(
+  super.id,
+  final _Direction _direction,
+  final WordNavigationType _type, {
+  super.inSelectionMode,
+  super.usesDefaultSeparators,
+}) extends MoveWordCommand {
+  @override
+  Position move(
+    WordPartOperations words,
+    Position position, {
+    required bool hasMulticursor,
+  }) => switch (_direction) {
+    .left => words.moveWordLeft(
+      position,
+      _type,
+      hasMulticursor: hasMulticursor,
+    ),
+    .right => words.moveWordRight(position, _type),
+  };
 }
 
 bool _isWritable(ICommandEditor editor) =>
@@ -94,14 +121,20 @@ void _delete(
     ..pushUndoStop();
 }
 
-/// Deletes from each cursor over a word. With [_whitespaceHeuristics] white
+/// Deletes what [rangeOf] has for each cursor. With [_whitespaceHeuristics] white
 /// space of more than one character counts as a word.
-class const DeleteWordCommand._(
-  super.id,
-  final _Direction _direction,
-  final WordNavigationType _type, {
+abstract class const DeleteWordCommand(
+  super.id, {
   final bool _whitespaceHeuristics = false,
 }) extends SimpleEditorCommand {
+  /// What to delete for [selection].
+  @protected
+  Range rangeOf(
+    WordPartOperations words,
+    Selection selection,
+    DeleteWordContext context,
+  );
+
   @override
   bool isEnabled(ICommandEditor editor) => _isWritable(editor);
 
@@ -109,7 +142,6 @@ class const DeleteWordCommand._(
   void run(ICommandEditor editor, void arguments, String source) {
     final viewModel = editor.viewModel;
     final config = viewModel.cursorConfig;
-    final model = viewModel.model;
     final words = _wordsOf(editor);
     final context = DeleteWordContext(
       whitespaceHeuristics: _whitespaceHeuristics,
@@ -119,23 +151,36 @@ class const DeleteWordCommand._(
       autoClosingPairs: config.autoClosingPairs,
       autoClosedCharacters: viewModel.cursorAutoClosedCharacters,
     );
-    _delete(
-      id,
-      editor,
-      (selection) => switch (_direction) {
-        .left =>
-          words.deleteWordLeft(selection, context, _type) ??
-              const Range(1, 1, 1, 1),
-        .right =>
-          words.deleteWordRight(selection, context, _type) ??
-              Range.fromPositions(
-                Position(
-                  model.lineCount,
-                  model.getLineMaxColumn(model.lineCount),
-                ),
+    _delete(id, editor, (selection) => rangeOf(words, selection, context));
+  }
+}
+
+class const _DeleteByWordCommand(
+  super.id,
+  final _Direction _direction,
+  final WordNavigationType _type, {
+  super.whitespaceHeuristics,
+}) extends DeleteWordCommand {
+  @override
+  Range rangeOf(
+    WordPartOperations words,
+    Selection selection,
+    DeleteWordContext context,
+  ) {
+    final model = words.model;
+    return switch (_direction) {
+      .left =>
+        words.deleteWordLeft(selection, context, _type) ??
+            const Range(1, 1, 1, 1),
+      .right =>
+        words.deleteWordRight(selection, context, _type) ??
+            Range.fromPositions(
+              Position(
+                model.lineCount,
+                model.getLineMaxColumn(model.lineCount),
               ),
-      },
-    );
+            ),
+    };
   }
 }
 
@@ -166,125 +211,125 @@ class const DeleteInsideWordCommand._(super.id) extends EditorCommand<bool> {
 
 /// The commands that move over words and delete them.
 abstract final class WordCommands {
-  static const cursorWordStartLeft = MoveWordCommand._(
+  static const cursorWordStartLeft = _MoveByWordCommand(
     'cursorWordStartLeft',
     .left,
     .wordStart,
   );
-  static const cursorWordEndLeft = MoveWordCommand._(
+  static const cursorWordEndLeft = _MoveByWordCommand(
     'cursorWordEndLeft',
     .left,
     .wordEnd,
   );
-  static const cursorWordLeft = MoveWordCommand._(
+  static const cursorWordLeft = _MoveByWordCommand(
     'cursorWordLeft',
     .left,
     .wordStartFast,
   );
-  static const cursorWordStartLeftSelect = MoveWordCommand._(
+  static const cursorWordStartLeftSelect = _MoveByWordCommand(
     'cursorWordStartLeftSelect',
     .left,
     .wordStart,
     inSelectionMode: true,
   );
-  static const cursorWordEndLeftSelect = MoveWordCommand._(
+  static const cursorWordEndLeftSelect = _MoveByWordCommand(
     'cursorWordEndLeftSelect',
     .left,
     .wordEnd,
     inSelectionMode: true,
   );
-  static const cursorWordLeftSelect = MoveWordCommand._(
+  static const cursorWordLeftSelect = _MoveByWordCommand(
     'cursorWordLeftSelect',
     .left,
     .wordStartFast,
     inSelectionMode: true,
   );
-  static const cursorWordAccessibilityLeft = MoveWordCommand._(
+  static const cursorWordAccessibilityLeft = _MoveByWordCommand(
     'cursorWordAccessibilityLeft',
     .left,
     .wordAccessibility,
     usesDefaultSeparators: true,
   );
-  static const cursorWordAccessibilityLeftSelect = MoveWordCommand._(
+  static const cursorWordAccessibilityLeftSelect = _MoveByWordCommand(
     'cursorWordAccessibilityLeftSelect',
     .left,
     .wordAccessibility,
     inSelectionMode: true,
     usesDefaultSeparators: true,
   );
-  static const cursorWordStartRight = MoveWordCommand._(
+  static const cursorWordStartRight = _MoveByWordCommand(
     'cursorWordStartRight',
     .right,
     .wordStart,
   );
-  static const cursorWordEndRight = MoveWordCommand._(
+  static const cursorWordEndRight = _MoveByWordCommand(
     'cursorWordEndRight',
     .right,
     .wordEnd,
   );
-  static const cursorWordRight = MoveWordCommand._(
+  static const cursorWordRight = _MoveByWordCommand(
     'cursorWordRight',
     .right,
     .wordEnd,
   );
-  static const cursorWordStartRightSelect = MoveWordCommand._(
+  static const cursorWordStartRightSelect = _MoveByWordCommand(
     'cursorWordStartRightSelect',
     .right,
     .wordStart,
     inSelectionMode: true,
   );
-  static const cursorWordEndRightSelect = MoveWordCommand._(
+  static const cursorWordEndRightSelect = _MoveByWordCommand(
     'cursorWordEndRightSelect',
     .right,
     .wordEnd,
     inSelectionMode: true,
   );
-  static const cursorWordRightSelect = MoveWordCommand._(
+  static const cursorWordRightSelect = _MoveByWordCommand(
     'cursorWordRightSelect',
     .right,
     .wordEnd,
     inSelectionMode: true,
   );
-  static const cursorWordAccessibilityRight = MoveWordCommand._(
+  static const cursorWordAccessibilityRight = _MoveByWordCommand(
     'cursorWordAccessibilityRight',
     .right,
     .wordAccessibility,
     usesDefaultSeparators: true,
   );
-  static const cursorWordAccessibilityRightSelect = MoveWordCommand._(
+  static const cursorWordAccessibilityRightSelect = _MoveByWordCommand(
     'cursorWordAccessibilityRightSelect',
     .right,
     .wordAccessibility,
     inSelectionMode: true,
     usesDefaultSeparators: true,
   );
-  static const deleteWordStartLeft = DeleteWordCommand._(
+  static const deleteWordStartLeft = _DeleteByWordCommand(
     'deleteWordStartLeft',
     .left,
     .wordStart,
   );
-  static const deleteWordEndLeft = DeleteWordCommand._(
+  static const deleteWordEndLeft = _DeleteByWordCommand(
     'deleteWordEndLeft',
     .left,
     .wordEnd,
   );
-  static const deleteWordLeft = DeleteWordCommand._(
+  static const deleteWordLeft = _DeleteByWordCommand(
     'deleteWordLeft',
     .left,
     .wordStart,
     whitespaceHeuristics: true,
   );
-  static const deleteWordStartRight = DeleteWordCommand._(
+  static const deleteWordStartRight = _DeleteByWordCommand(
     'deleteWordStartRight',
     .right,
     .wordStart,
   );
-  static const deleteWordEndRight = DeleteWordCommand._(
+  static const deleteWordEndRight = _DeleteByWordCommand(
     'deleteWordEndRight',
     .right,
     .wordEnd,
   );
-  static const deleteWordRight = DeleteWordCommand._(
+  static const deleteWordRight = _DeleteByWordCommand(
     'deleteWordRight',
     .right,
     .wordEnd,

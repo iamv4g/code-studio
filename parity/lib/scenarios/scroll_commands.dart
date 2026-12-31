@@ -201,6 +201,9 @@ class _Editor(@override final ViewModel viewModel) implements ICommandEditor {
   ]) => throw UnimplementedError();
 
   @override
+  LanguageFeatures get languageFeatures => throw UnimplementedError();
+
+  @override
   Object? getSetting(String name) => null;
 
   @override

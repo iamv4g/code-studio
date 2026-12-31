@@ -13,6 +13,7 @@ import '../../../common/cursor/cursor_type_edit_operations.dart'
 import '../../../common/cursor_events.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
+import '../../../common/services/language_features.dart';
 import '../../../common/text_model_edit_source.dart';
 import '../../../common/text_model_events.dart';
 import '../../../common/view_events.dart';
@@ -753,6 +754,9 @@ class CodeEditor(
 
   @override
   IQuickInputService? get quickInput => services.quickInput;
+
+  @override
+  LanguageFeatures get languageFeatures => services.languageFeatures;
 
   @override
   void announce(String message) => services.announce(message);

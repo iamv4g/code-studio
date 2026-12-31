@@ -63,9 +63,6 @@ class GlyphAtlas._(
   required final double _ascent,
   required final double _descent,
 
-  /// Where the engine says that the baseline of its paragraphs is.
-  required final double _reported,
-
   /// Lays out a text, which most times is one character.
   required final Paragraph Function(String text, GlyphStyle style) _layout,
 }) {
@@ -107,7 +104,6 @@ class GlyphAtlas._(
     required double cell,
     required double ascent,
     required double descent,
-    required double reported,
     required Paragraph Function(String text, GlyphStyle style) layout,
   }) {
     final atlas = _shared[font] ??= GlyphAtlas._(
@@ -115,7 +111,6 @@ class GlyphAtlas._(
       cell: cell,
       ascent: ascent,
       descent: descent,
-      reported: reported,
       layout: layout,
     );
     atlas._userCount++;
@@ -294,7 +289,7 @@ class GlyphAtlas._(
   /// smaller numbers, and with their errors it could decide for each line in
   /// another way.
   double settle(double y) {
-    final row = _rowOf(y, _reported);
+    final row = _rowOf(y);
     final rest = row - row.roundToDouble();
     if (rest.abs() >= _tie) {
       return y;
@@ -307,11 +302,8 @@ class GlyphAtlas._(
   /// and Impeller do. 0 while nobody knows, then such a line stays a paragraph.
   int _tieSide = 0;
 
-  /// The row of pixels of a baseline at [y], with what rounds it. The paragraph
-  /// is put where the baseline is that the engine tells, and that is
-  /// [reported]. It draws the text at a whole point beside it.
-  double _rowOf(double y, double reported) =>
-      (_dy + y - reported + reported.roundToDouble()) * _ratio + 0.5;
+  /// The row of pixels of a baseline at [y], with what rounds it.
+  double _rowOf(double y) => (_dy + y) * _ratio + 0.5;
 
   late Canvas _canvas;
   late TextPicture _picture;
@@ -346,7 +338,7 @@ class GlyphAtlas._(
       paragraphCount++;
       return false;
     }
-    final y = _rowOf(origin.dy, glyphs._baseline);
+    final y = _rowOf(origin.dy);
     final row = y.floor();
     if (y - row < _tie || y - row > 1 - _tie) {
       paragraphCount++;
@@ -548,7 +540,6 @@ class GlyphAtlas._(
         sheet,
         area: GlyphPrinter.slotAt(i, room),
         baseline: room.baseline,
-        reported: sheet.baselines[i],
         ink: ink,
       );
     }
@@ -636,9 +627,6 @@ class const _Slot(
   final GlyphSheet sheet, {
   required final Rect area,
   required final int baseline,
-
-  /// Where the engine says that its baseline is.
-  required final double reported,
   required final GlyphInk ink,
 });
 
@@ -694,11 +682,6 @@ class GridGlyphs._(
     );
   }
 
-  /// Whether there is a space, which is as high as the font although nobody sees it.
-  late final bool _hasSpace = _runs.any(
-    (run) => run.$1.contains(' ') || run.$1.contains('\u00A0'),
-  );
-
   late final Int32List _places = Int32List(_charCodes.length);
 
   /// Usually 0. The images are drawn one after another, so that a character of
@@ -706,9 +689,6 @@ class GridGlyphs._(
   /// in the text, the neighbor is drawn in the next pass.
   late final Int32List _passes = Int32List(_charCodes.length);
   late final List<_Slot?> _slots = List.filled(_charCodes.length, null);
-
-  /// Where the engine would say that the baseline of them as a paragraph is.
-  late double _baseline;
 
   /// How far up and down from the baseline they reach
   late int _inkTop;
@@ -751,7 +731,6 @@ class GridGlyphs._(
     _start = start;
     final advance = atlas._cell * atlas._ratio;
     final left = atlas._left;
-    var baseline = _hasSpace ? atlas._reported : 0.0;
     _inkTop = _inkBottom = 0;
     var isComplete = true;
     _Slot? last;
@@ -782,9 +761,6 @@ class GridGlyphs._(
         isComplete = false;
         continue;
       }
-      if (slot.reported > baseline) {
-        baseline = slot.reported;
-      }
       if (slot.ink.top < _inkTop) {
         _inkTop = slot.ink.top;
       }
@@ -801,7 +777,6 @@ class GridGlyphs._(
       _places[i] = lastPlace = place;
       _passes[i] = pass;
     }
-    _baseline = baseline;
     return _isReady = isComplete && _areSame != null;
   }
 

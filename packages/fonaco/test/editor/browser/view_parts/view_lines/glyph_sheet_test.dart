@@ -7,6 +7,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_sheet.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
 
 import '../../../../support/test_font.dart';
 
@@ -141,7 +142,6 @@ void main() {
             .draw(_keysOf('ag', quarter: quarter), room);
         for (final (i, text) in ['a', 'g'].indexed) {
           final paragraph = _layOut(text, color: _kLook.color);
-          expect(sheet.baselines[i], paragraph.alphabeticBaseline);
           final recorder = PictureRecorder();
           Canvas(recorder)
             ..scale(ratio)
@@ -149,8 +149,7 @@ void main() {
               paragraph,
               Offset(
                 (_kLeft + quarter / 4) / ratio,
-                room.baseline / ratio -
-                    paragraph.alphabeticBaseline.roundToDouble(),
+                room.baseline / ratio - paragraph.paintedBaseline,
               ),
             );
           paragraph.dispose();

@@ -7,6 +7,7 @@ import '../../platform/quickinput/common/quick_input.dart';
 import '../common/core/edit_operation.dart';
 import '../common/core/selection.dart';
 import '../common/editor_common.dart';
+import '../common/services/language_features.dart';
 import '../common/view_model.dart';
 import 'controller/edit_context/clipboard_utils.dart';
 import 'services/editor_services.dart';
@@ -39,6 +40,9 @@ abstract interface class ICommandEditor {
 
   /// The lists of the application to pick from, if it has them.
   IQuickInputService? get quickInput;
+
+  /// Who tells of the text of each language what the editor does not know itself.
+  LanguageFeatures get languageFeatures;
 
   /// Has a screen reader say [message] when it is free.
   void announce(String message);

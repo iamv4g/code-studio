@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/editor_input.dart';
 import 'package:fonaco/src/editor/browser/controller/edit_context/system_text_input.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
+import 'package:fonaco/src/platform/immediate_frames.dart';
 
 import '../../../../../../donaco/test/editor/test/common/test_text_model.dart';
 import '../../../../support/test_editor.dart';
@@ -55,6 +56,19 @@ class _Page {
     this.onEnd = onEnd;
     return toDisposable(() => this.onInput = this.onUpdate = this.onEnd = null);
   }
+}
+
+/// Counts how often a picture at once is asked for.
+class _TestDrawer implements ImmediateFrameDrawer {
+  @override
+  bool isWanted = false;
+  int askCount = 0;
+
+  @override
+  void ask() => askCount++;
+
+  @override
+  void noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Another text field of the application.
@@ -672,6 +686,37 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testInput('only typed text asks for a picture at once', 'one', (
+    tester,
+    editor,
+    system,
+  ) async {
+    final drawer = ImmediateFrames.drawer = _TestDrawer();
+    ImmediateFrames.isEnabled = true;
+    addTearDown(() {
+      ImmediateFrames.isEnabled = false;
+      ImmediateFrames.drawer = null;
+    });
+    await showInput(tester, editor);
+    expect(drawer.isWanted, isTrue);
+    await system.type('a');
+    expect(drawer.askCount, 1);
+    await system.type('\n');
+    expect(drawer.askCount, 2);
+    await tester.sendKeyEvent(.backspace);
+    await tester.sendKeyEvent(.arrowLeft);
+    await system.type('', range: const TextRange(start: 0, end: 1));
+    expect(drawer.askCount, 2);
+    await system.compose('b');
+    await system.compose('bc');
+    await system.commit('bc');
+    expect(drawer.askCount, 2);
+    await system.type('d');
+    expect(drawer.askCount, 3);
+    await tester.pumpWidget(const SizedBox());
+    expect(drawer.isWanted, isFalse);
   });
 
   for (final hasSemantics in [true, false]) {

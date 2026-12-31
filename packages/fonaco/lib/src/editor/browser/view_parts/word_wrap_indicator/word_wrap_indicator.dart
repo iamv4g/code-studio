@@ -115,11 +115,11 @@ class WordWrapIndicatorOverlay(super.context) extends ViewOverlay {
   @override
   void paintLine(Canvas canvas, int lineNumber, Rect box) {
     if (_lines.contains(lineNumber)) {
-      (_sign ??= _typesetter!.createLabel(_kSign, classNames: 'wwi')).paint(
-        canvas,
-        Offset(box.left + _look!.left, box.top),
-        lineHeight: box.height,
-      );
+      final (:top, :height) = exactPlaceOf(lineNumber);
+      (_sign ??= _typesetter!.createLabel(
+        _kSign,
+        classNames: 'wwi',
+      )).paint(canvas, Offset(box.left + _look!.left, top), lineHeight: height);
     }
   }
 }

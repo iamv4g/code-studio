@@ -10,6 +10,7 @@ export 'src/base/common/cancellation.dart';
 export 'src/base/common/color.dart';
 export 'src/base/common/errors.dart';
 export 'src/base/common/event.dart';
+export 'src/base/common/glob.dart' show GlobPattern;
 export 'src/base/common/html_content.dart';
 export 'src/base/common/lifecycle.dart';
 export 'src/base/common/observable.dart';
@@ -75,8 +76,14 @@ export 'src/editor/common/cursor_events.dart' show CursorChangeReason;
 export 'src/editor/common/diff/lines_diff_computer.dart';
 export 'src/editor/common/diff/range_mapping.dart';
 export 'src/editor/common/editor_common.dart';
+export 'src/editor/common/language_feature_registry.dart'
+    show LanguageFeatureRegistry;
+export 'src/editor/common/language_selector.dart'
+    show LanguageFilter, LanguageFilters, LanguageSelector;
 export 'src/editor/common/languages.dart'
     show
+        ISelectionRangeProvider,
+        ProviderResult,
         EncodedTokenizationResult,
         IState,
         ITokenizationSupport,
@@ -100,6 +107,7 @@ export 'src/editor/common/model.dart'
         shouldSynchronizeModel,
         kFirstLineDetectionLengthLimit;
 export 'src/editor/common/model/text_model.dart' show ModelDecorationOptions;
+export 'src/editor/common/services/language_features.dart';
 export 'src/editor/common/text_model_edit_source.dart';
 export 'src/editor/common/text_model_events.dart'
     show
@@ -116,6 +124,10 @@ export 'src/editor/common/view_layout/lines_layout.dart' show WhitespaceId;
 export 'src/editor/common/view_model/view_model_impl.dart' show ViewState;
 export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
+export 'src/editor/contrib/bracket_matching/browser/bracket_matching.dart'
+    show BracketCommands;
+export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'
+    show CaretCommands;
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'
     show ClipboardCommand, ClipboardCommands;
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
@@ -123,8 +135,16 @@ export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
     show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'
     show ChangeIndentationSizeEditorCommand, IndentationCommands;
+export 'src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart'
+    show FinalNewLineCommands;
+export 'src/editor/contrib/line_selection/browser/line_selection.dart'
+    show LineSelectionCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
+export 'src/editor/contrib/smart_select/browser/smart_select.dart'
+    show SmartSelectCommands;
+export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
+    show WordPartCommands;
 export 'src/nls.dart' show MessageLookup, messageLookup;
 export 'src/platform/accessibility/common/accessibility.dart';
 export 'src/platform/configuration/common/configuration.dart';
