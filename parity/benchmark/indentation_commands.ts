@@ -3,8 +3,11 @@ import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { createModel, createViewModel } from '../upstream/cursorSetup.js';
+import { Disposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { createTwoLanguages, indentationLanguages, longStringsTokenizer, twoLanguageNames } from '../upstream/indentation.js';
 import { createIndentationEditor } from '../upstream/indentationCommands.js';
+// After the stand-in for the window, which that file brings
+import { AutoIndentOnPaste } from '../../upstream/src/vs/editor/contrib/indentation/browser/indentation.js';
 import { check, measure } from './measure.js';
 
 TokenizationRegistry.register(twoLanguageNames[0], longStringsTokenizer);
@@ -49,6 +52,25 @@ for (const lines of [100, 100000]) {
 		if (isRight) {
 			row('indentationToTabs', 'editor.action.indentationToTabs', 1);
 			row('indentationToSpaces', 'editor.action.indentationToSpaces', 1);
+		}
+		if (!isRight) {
+			// As if all of it had just been pasted
+			const range = model.getFullModelRange();
+			const none = () => Disposable.None;
+			const controller = new AutoIndentOnPaste({
+				onDidChangeConfiguration: none, onDidChangeModel: none, onDidChangeModelLanguage: none,
+				getSelections: () => viewModel.getSelections(),
+				getSelection: () => viewModel.getSelection(),
+				getModel: () => model,
+				getOption: (id: number) => configuration.options.get(id),
+				pushUndoStop: () => model.pushStackElement(),
+				executeCommand: (source: string, command: any) => viewModel.executeCommand(command, source),
+			} as any, service);
+			measure(`${lines} lines, wrong: indent what is pasted`, 1, () => {
+				viewModel.setSelections('api', [new Selection(1, 1, 1, 1)], CursorChangeReason.NotSet);
+				controller.trigger(range);
+				model.undo();
+			});
 		}
 		check(`${lines} lines, ${isRight}`, model.getValue().length);
 		viewModel.dispose();

@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/contrib/indentation/browser/auto_indent_on_paste.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
@@ -52,6 +53,8 @@ class IndentationCommandsScenario extends Scenario {
       'options': {
         if (rng.below(8) == 0) 'multiCursorMergeOverlapping': false,
         if (rng.below(16) == 0) 'readOnly': true,
+        if (rng.below(2) == 0) 'autoIndentOnPasteWithinString': false,
+        if (rng.below(8) == 0) 'autoIndent': 'advanced',
       },
       'settings': {
         if (rng.below(2) == 0)
@@ -70,6 +73,17 @@ class IndentationCommandsScenario extends Scenario {
                 ? IndentationCommands.reindentSelectedLines.id
                 : pick(IndentationCommands.all).id,
             null,
+          ],
+          if (rng.below(3) == 0) ...[
+            if (rng.below(3) > 0) ['select', _selections(rng).sublist(0, 1)],
+            [
+              'paste',
+              [
+                for (var i = 1 + rng.below(5); i > 0; i--)
+                  '${pick(_indents)}${pick(_texts)}${pick(_ends)}',
+                if (rng.below(2) == 0) '',
+              ].join('\n'),
+            ],
           ],
           if (rng.below(8) == 0)
             [
@@ -140,12 +154,24 @@ class IndentationCommandsScenario extends Scenario {
         model,
         viewModel,
         input['settings']! as Map<String, Object?>,
+        withinString:
+            (input['options']! as Map)['autoIndentOnPasteWithinString']
+                as bool? ??
+            true,
       );
       final results = [
         for (final step in (input['steps']! as List).cast<List<Object?>>())
           () {
             final version = model.versionId;
             final result = editor.run(step);
+            if (!const [
+              'select',
+              'type',
+              'undo',
+              'redo',
+            ].contains(step.first)) {
+              model.tokenization.forceTokenization(model.lineCount);
+            }
             final options = model.options;
             return [
               result,
@@ -169,9 +195,27 @@ class IndentationCommandsScenario extends Scenario {
 class _Editor(
   super.model,
   super.viewModel,
-  final Map<String, Object?> _settings,
-) extends LinesEditor {
+  final Map<String, Object?> _settings, {
+  required final bool _withinString,
+}) extends LinesEditor {
   this : super(commands: IndentationCommands.all);
+
+  @override
+  void execute(String id, [Object? arguments]) {
+    if (id != 'paste') return super.execute(id, arguments);
+    if (viewModel.cursorConfig.readOnly) return;
+    final start = viewModel.selections.first.startPosition;
+    viewModel.paste(
+      arguments! as String,
+      pasteOnNewLine: false,
+      source: kKeyboardSource,
+    );
+    indentPastedText(
+      this,
+      .fromPositions(start, viewModel.selections.first.startPosition),
+      withinString: _withinString,
+    );
+  }
 
   @override
   Object? getSetting(String name) =>

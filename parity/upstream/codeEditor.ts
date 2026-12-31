@@ -292,6 +292,7 @@ export function codeEditor(input: Input): unknown {
 		// The rule of the port: what another text changes in the options is told after that text.
 		const held: unknown[][] = [];
 		let isAttaching = false;
+		let isWholeLine = false;
 		const { _attachModel, _postDetachModelCleanup, _onDidChangeConfiguration } = editor as any;
 		const tellOptions = _onDidChangeConfiguration.fire;
 		_onDidChangeConfiguration.fire = (e: unknown) => isAttaching ? held.at(-1)!.push(e) : tellOptions.call(_onDidChangeConfiguration, e);
@@ -366,6 +367,7 @@ export function codeEditor(input: Input): unknown {
 					editor.trigger('keyboard', 'type', { text: args[0] });
 					return;
 				case 'paste':
+					isWholeLine = args[1] && editor.getSelections()?.length === 1 && editor.getSelection()!.isEmpty() && /^[^\n]*\n$/.test(args[0]);
 					editor.trigger('keyboard', 'paste', { text: args[0], pasteOnNewLine: args[1], multicursorText: null, mode: null });
 					return;
 				case 'cut':
@@ -503,7 +505,8 @@ export function codeEditor(input: Input): unknown {
 			on('focus', listener => editor.onDidBlurEditorText(() => hadFocus && listener(hadFocus = false)), hasFocus => hasFocus);
 			on('willType', editor.onWillType, text => text);
 			on('didType', editor.onDidType, text => text);
-			on('paste', editor.onDidPaste, e => String(e.range));
+			// A line that is pasted above that of the cursor does not begin at the column of the cursor.
+			on('paste', editor.onDidPaste, e => String(isWholeLine && e.range.endLineNumber > e.range.startLineNumber ? new Range(e.range.startLineNumber, 1, e.range.endLineNumber, 1) : e.range));
 			on('composition', editor.onDidCompositionStart, () => true);
 			on('composition', editor.onDidCompositionEnd, () => false);
 		};

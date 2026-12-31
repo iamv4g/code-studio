@@ -23,7 +23,7 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { IModelService } from '../../upstream/src/vs/editor/common/services/model.js';
 import { ModelService } from '../../upstream/src/vs/editor/common/services/modelService.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
-import '../../upstream/src/vs/editor/contrib/indentation/browser/indentation.js';
+import { AutoIndentOnPaste, AutoIndentOnPasteCommand } from '../../upstream/src/vs/editor/contrib/indentation/browser/indentation.js';
 import { generateIndent } from '../../upstream/src/vs/editor/contrib/indentation/common/indentUtils.js';
 import { getReindentEditOperations } from '../../upstream/src/vs/editor/contrib/indentation/common/indentation.js';
 import { ServicesAccessor } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
@@ -309,6 +309,42 @@ export function indentationCommands(input: Input): unknown {
 	const { configuration, viewModel } = createViewModel(model, input.options, service);
 	const execute = createIndentationEditor(model, configuration, viewModel, service, input.settings, true);
 	const isReadOnly = configuration.options.get(EditorOption.readOnly);
+	/**
+	 * Pastes, and calls upstream's `trigger` as the event does. Upstream takes the line behind whole lines for one of them, fills lines
+	 * without text, and can look at tokens that are not there yet.
+	 */
+	const paste = (text: string) => {
+		const start = viewModel.getSelection().getStartPosition();
+		viewModel.paste(text, false, undefined, 'keyboard');
+		const range = Range.fromPositions(start, viewModel.getSelection().getStartPosition());
+		// One of several cursors can take the text of another away, so that the start is no more.
+		if (!model.validateRange(range).equalsRange(range) || !model.tokenization.isCheapToTokenize(range.startLineNumber)) {
+			return;
+		}
+		// Upstream takes a no-break space for white space in the first and the last line, and for text in those between.
+		if (!/\S/.test(model.getValueInRange(range))) {
+			return;
+		}
+		model.tokenization.forceTokenization(model.getLineCount());
+		const none = () => Disposable.None;
+		new AutoIndentOnPaste({
+			onDidChangeConfiguration: none, onDidChangeModel: none, onDidChangeModelLanguage: none,
+			getSelections: () => viewModel.getSelections(),
+			getSelection: () => viewModel.getSelection(),
+			getModel: () => model,
+			getOption: (id: EditorOption) => configuration.options.get(id),
+			pushUndoStop: () => { },
+			executeCommand: (source: string, command: ICommand) => {
+				const edits = ((command as any)._edits as { range: Range; text: string }[]).filter(({ range: { startLineNumber } }) =>
+					/\S/.test(model.getLineContent(startLineNumber)) && !(startLineNumber === range.endLineNumber && startLineNumber > range.startLineNumber && range.startColumn === 1 && range.endColumn === 1));
+				if (edits.length > 0) {
+					model.pushStackElement();
+					viewModel.executeCommand(new AutoIndentOnPasteCommand(edits, viewModel.getSelection()), source);
+					model.pushStackElement();
+				}
+			},
+		} as unknown as ICodeEditor, service).trigger(range);
+	};
 	const unexpectedErrorHandler = errorHandler.getUnexpectedErrorHandler();
 	const errors: string[] = [];
 	errorHandler.setUnexpectedErrorHandler(() => errors.push('unexpected'));
@@ -327,9 +363,11 @@ export function indentationCommands(input: Input): unknown {
 					return Selection.fromPositions(at(line, column), at(line + endLine, endColumn));
 				}), CursorChangeReason.NotSet); break;
 				case 'type': viewModel.type(argument, 'keyboard'); break;
+				case 'paste': if (!isReadOnly) { paste(argument); } model.tokenization.forceTokenization(model.getLineCount()); break;
 				case 'undo': if (!isReadOnly) { model.undo(); } break;
 				case 'redo': if (!isReadOnly) { model.redo(); } break;
-				default: execute(kind);
+				// How many lines have tokens then is not the same as in the port, and a paste asks for it.
+				default: execute(kind); model.tokenization.forceTokenization(model.getLineCount());
 			}
 			const options = model.getOptions();
 			return [

@@ -18,6 +18,7 @@ import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
+import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
 import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
@@ -115,7 +116,9 @@ class EditorServices({
   ];
 
   /// Those of VS Code that are ported.
-  static const defaultContributions = <EditorContribution<IDisposable>>[];
+  static const defaultContributions = <EditorContribution<IDisposable>>[
+    AutoIndentOnPaste.contribution,
+  ];
 
   /// The options of a new text, as VS Code has them before a user changes a
   /// setting. The indentation is guessed from the text, and one step of it is as

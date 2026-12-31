@@ -1003,6 +1003,53 @@ void main() {
       expect(log, hasLength(2));
     });
 
+    test(
+      'a line that goes above that of the cursor is where it is said to be',
+      () {
+        final editor = create('one\n  two');
+        final ranges = <Range>[];
+        editor.onDidPaste.listen((event) => ranges.add(event.range));
+        void paste(
+          Selection selection,
+          String text, {
+          bool pasteOnNewLine = true,
+        }) {
+          editor
+            ..selection = selection
+            ..paste(text, pasteOnNewLine: pasteOnNewLine);
+          final Selection(:startPosition) = editor.selection;
+          expect(ranges, hasLength(1));
+          expect(ranges.single.endLineNumber, startPosition.lineNumber);
+        }
+
+        paste(const Selection(2, 4, 2, 4), 'x\n');
+        expect(editor.text.getValue(), 'one\nx\n  two');
+        expect(editor.selection, const Selection(3, 4, 3, 4));
+        expect(ranges.single, const Range(2, 1, 3, 1));
+        ranges.clear();
+        // Not in place of a selection, nor without the wish, nor for several lines
+        paste(const Selection(3, 3, 3, 5), 'y\n');
+        expect(ranges.single, const Range(3, 3, 4, 1));
+        ranges.clear();
+        paste(const Selection(1, 2, 1, 2), 'z\n', pasteOnNewLine: false);
+        expect(ranges.single, const Range(1, 2, 2, 1));
+        ranges.clear();
+        paste(const Selection(1, 2, 1, 2), 'z\nz');
+        expect(ranges.single, const Range(1, 2, 2, 2));
+      },
+    );
+
+    test('a read-only text has no line that was pasted', () {
+      final editor = create('abc')
+        ..updateOptions(EditorOptions(readOnly: true));
+      final ranges = <Range>[];
+      editor
+        ..onDidPaste.listen((event) => ranges.add(event.range))
+        ..position = const Position(1, 2)
+        ..paste('x\n', pasteOnNewLine: true);
+      expect(ranges, [const Range(1, 2, 1, 2)]);
+    });
+
     test('no text is said to be pasted into another one', () {
       final editor = create('abc');
       final next = createText('');

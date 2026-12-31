@@ -2,6 +2,7 @@ import 'package:code_studio_parity/cursor_setup.dart';
 import 'package:code_studio_parity/scenarios/indentation.dart';
 import 'package:code_studio_parity/scenarios/lines_operations.dart';
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/contrib/indentation/browser/auto_indent_on_paste.dart';
 
 import 'measure.dart';
 
@@ -68,6 +69,17 @@ void main() {
       if (isRight) {
         row('indentationToTabs', IndentationCommands.convertToTabs, 1);
         row('indentationToSpaces', IndentationCommands.convertToSpaces, 1);
+      }
+      if (!isRight) {
+        // As if all of it had just been pasted
+        final range = model.fullModelRange;
+        measure('$lines lines, wrong: indent what is pasted', 1, (_) {
+          viewModel.setSelections(kProgramSource, const [
+            Selection(1, 1, 1, 1),
+          ], .notSet);
+          indentPastedText(editor, range, withinString: true);
+          model.undo();
+        });
       }
       check('$lines lines, $isRight', model.getValue().length);
       viewModel.dispose();
