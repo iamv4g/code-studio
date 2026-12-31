@@ -179,10 +179,7 @@ List<IndentationEdit> _findEdits(
 
   // A line that whole lines were pasted above is not a part of them. But the rest of a
   // line that was split has lost its indentation, and gets that of the text.
-  final last =
-      range.startColumn == 1 &&
-          range.endColumn == 1 &&
-          range.endLineNumber > first
+  final last = range.startColumn == 1 && range.endColumn == 1
       ? range.endLineNumber - 1
       : range.endLineNumber;
   var second = first + 1;
