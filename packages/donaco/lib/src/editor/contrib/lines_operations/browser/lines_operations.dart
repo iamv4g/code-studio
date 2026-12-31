@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
+
+import '../../../../base/common/letter_case.dart' as letter_case;
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/key_binding.dart';
 import '../../../common/commands/replace_command.dart';
@@ -8,8 +11,11 @@ import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/cursor/cursor_type_edit_operations.dart';
 import '../../../common/cursor/cursor_type_operations.dart';
+import '../../../common/cursor/cursor_word_operations.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
+import '../../../common/view_model.dart';
+import 'change_case.dart' as change_case;
 import 'copy_lines_command.dart';
 import 'line_edits.dart' as line_edits;
 import 'line_edits.dart' show EditsWithCursors, transposeLetters;
@@ -106,6 +112,62 @@ class const TrimTrailingWhitespaceEditorCommand._(super.id)
         for (final _ in selections.skip(1)) null,
       ])
       ..pushUndoStop();
+  }
+}
+
+/// Writes what is selected in another way, or the word of a cursor, as a step of its
+/// own to undo.
+class const CaseCommand._(super.id, final String Function(String text) _change)
+    extends SimpleEditorCommand {
+  @override
+  bool isEnabled(ICommandEditor editor) =>
+      !editor.viewModel.cursorConfig.readOnly;
+
+  @override
+  void run(ICommandEditor editor, void arguments, String source) {
+    final viewModel = editor.viewModel;
+    editor
+      ..pushUndoStop()
+      ..executeEdits(id, [
+        for (final range in _rangesOf(viewModel))
+          .new(
+            range: range,
+            text: _change(viewModel.model.getValueInRange(range)),
+          ),
+      ])
+      ..pushUndoStop();
+  }
+
+  /// In the order of the text. Those that overlap are one, such as the same word
+  /// for two cursors.
+  static List<Range> _rangesOf(ICursorViewModel viewModel) {
+    final config = viewModel.cursorConfig;
+    final words = WordOperations(
+      .forSeparators(config.wordSeparators, config.wordSegmenterLocales),
+      viewModel.model,
+    );
+    final ranges = <Range>[
+      for (final selection in viewModel.selections)
+        if (!selection.isEmpty)
+          selection
+        else if (words.getWordAtPosition(selection.position) case final word?)
+          Range(
+            selection.positionLineNumber,
+            word.startColumn,
+            selection.positionLineNumber,
+            word.endColumn,
+          ),
+    ];
+    mergeSort(ranges, compare: Range.compareRangesUsingStarts);
+    final result = <Range>[];
+    for (final range in ranges) {
+      if (result.lastOrNull case final last? when last.isIntersecting(range)) {
+        result.last = last.plusRange(range);
+      } else {
+        result.add(range);
+      }
+    }
+    return result;
   }
 }
 
@@ -280,6 +342,35 @@ abstract final class LinesCommands {
     'editor.action.trimTrailingWhitespace',
   );
 
+  static const toUpperCase = CaseCommand._(
+    'editor.action.transformToUppercase',
+    letter_case.toUpperCase,
+  );
+  static const toLowerCase = CaseCommand._(
+    'editor.action.transformToLowercase',
+    letter_case.toLowerCase,
+  );
+  static const toTitleCase = CaseCommand._(
+    'editor.action.transformToTitlecase',
+    change_case.toTitleCase,
+  );
+  static const toSnakeCase = CaseCommand._(
+    'editor.action.transformToSnakecase',
+    change_case.toSnakeCase,
+  );
+  static const toCamelCase = CaseCommand._(
+    'editor.action.transformToCamelcase',
+    change_case.toCamelCase,
+  );
+  static const toPascalCase = CaseCommand._(
+    'editor.action.transformToPascalcase',
+    change_case.toPascalCase,
+  );
+  static const toKebabCase = CaseCommand._(
+    'editor.action.transformToKebabcase',
+    change_case.toKebabCase,
+  );
+
   static const all = <EditorCommand<Object?>>[
     copyLinesUp,
     copyLinesDown,
@@ -298,6 +389,13 @@ abstract final class LinesCommands {
     deleteDuplicateLines,
     transposeLetters,
     trimTrailingWhitespace,
+    toUpperCase,
+    toLowerCase,
+    toTitleCase,
+    toSnakeCase,
+    toCamelCase,
+    toPascalCase,
+    toKebabCase,
   ];
 
   static const keyBindings = [

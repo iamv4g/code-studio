@@ -25,6 +25,8 @@ class LinesOperationsScenario extends Scenario {
     ...[' * x', ' */', ' *', '* ', '# x', 'begin', 'end', 'else', 'return x'],
     ...['if x', 'x', 'x', 'y', '"{" + x', '`(` {', '<if (x)', '<begin', '>'],
     ...['', '', '', 'Việt', '😀 =>', '\u00a0', 'const a = {', 'foo;'],
+    ...['fooBar_a_B_c', 'ABCd-Ef.gHI', "it's 'x", '__init__', 'FOO BAR9Baz'],
+    ...['straße ﬁ_İ', 'ΟΔΟΣ_Σ', '𐐀𐐨B𐐀', 'Ǆx.ǅ_ǆ'],
   ];
   static const _ends = ['', '', '', '', ' ', '\t', ' {', '('];
 

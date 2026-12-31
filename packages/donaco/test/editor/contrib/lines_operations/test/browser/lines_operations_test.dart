@@ -702,6 +702,474 @@ void main() {
     );
   });
 
+  test('toggle case', () {
+    withTestCodeEditor(
+      [
+        'hello world',
+        'öçşğü',
+        'parseHTMLString',
+        'getElementById',
+        'insertHTML',
+        'PascalCase',
+        'CSSSelectorsList',
+        'iD',
+        'tEST',
+        'öçşÖÇŞğüĞÜ',
+        'audioConverter.convertM4AToMP3();',
+        'snake_case',
+        'Capital_Snake_Case',
+        'function helloWorld() {',
+        'return someGlobalObject.printHelloWorld("en", "utf-8");',
+        '}',
+        'helloWorld();',
+        "'JavaScript'",
+        'parseHTML4String',
+        '_accessor: ServicesAccessor',
+      ].join('\n'),
+      (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toUpperCase.execute(editor);
+        expect(model.getLineContent(1), 'HELLO WORLD');
+        expect(editor.selections, [const Selection(1, 1, 1, 12)]);
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toLowerCase.execute(editor);
+        expect(model.getLineContent(1), 'hello world');
+        expect(editor.selections, [const Selection(1, 1, 1, 12)]);
+
+        editor.selection = const Selection(1, 3, 1, 3);
+        LinesCommands.toUpperCase.execute(editor);
+        expect(model.getLineContent(1), 'HELLO world');
+        expect(editor.selections, [const Selection(1, 3, 1, 3)]);
+
+        editor.selection = const Selection(1, 4, 1, 4);
+        LinesCommands.toLowerCase.execute(editor);
+        expect(model.getLineContent(1), 'hello world');
+        expect(editor.selections, [const Selection(1, 4, 1, 4)]);
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(1), 'Hello World');
+        expect(editor.selections, [const Selection(1, 1, 1, 12)]);
+
+        editor.selection = const Selection(2, 1, 2, 6);
+        LinesCommands.toUpperCase.execute(editor);
+        expect(model.getLineContent(2), 'ÖÇŞĞÜ');
+        expect(editor.selections, [const Selection(2, 1, 2, 6)]);
+
+        editor.selection = const Selection(2, 1, 2, 6);
+        LinesCommands.toLowerCase.execute(editor);
+        expect(model.getLineContent(2), 'öçşğü');
+        expect(editor.selections, [const Selection(2, 1, 2, 6)]);
+
+        editor.selection = const Selection(2, 1, 2, 6);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(2), 'Öçşğü');
+        expect(editor.selections, [const Selection(2, 1, 2, 6)]);
+
+        editor.selection = const Selection(3, 1, 3, 16);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(3), 'parse_html_string');
+        expect(editor.selections, [const Selection(3, 1, 3, 18)]);
+
+        editor.selection = const Selection(4, 1, 4, 15);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(4), 'get_element_by_id');
+        expect(editor.selections, [const Selection(4, 1, 4, 18)]);
+
+        editor.selection = const Selection(5, 1, 5, 11);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(5), 'insert_html');
+        expect(editor.selections, [const Selection(5, 1, 5, 12)]);
+
+        editor.selection = const Selection(6, 1, 6, 11);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(6), 'pascal_case');
+        expect(editor.selections, [const Selection(6, 1, 6, 12)]);
+
+        editor.selection = const Selection(7, 1, 7, 17);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(7), 'css_selectors_list');
+        expect(editor.selections, [const Selection(7, 1, 7, 19)]);
+
+        editor.selection = const Selection(8, 1, 8, 3);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(8), 'i_d');
+        expect(editor.selections, [const Selection(8, 1, 8, 4)]);
+
+        editor.selection = const Selection(9, 1, 9, 5);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(9), 't_est');
+        expect(editor.selections, [const Selection(9, 1, 9, 6)]);
+
+        editor.selection = const Selection(10, 1, 10, 11);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(10), 'öçş_öç_şğü_ğü');
+        expect(editor.selections, [const Selection(10, 1, 10, 14)]);
+
+        editor.selection = const Selection(11, 1, 11, 34);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(
+          model.getLineContent(11),
+          'audio_converter.convert_m4a_to_mp3();',
+        );
+        expect(editor.selections, [const Selection(11, 1, 11, 38)]);
+
+        editor.selection = const Selection(12, 1, 12, 11);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(12), 'snake_case');
+        expect(editor.selections, [const Selection(12, 1, 12, 11)]);
+
+        editor.selection = const Selection(13, 1, 13, 19);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(13), 'capital_snake_case');
+        expect(editor.selections, [const Selection(13, 1, 13, 19)]);
+
+        editor.selection = const Selection(14, 1, 17, 14);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(
+          model.getValueInRange(const Selection(14, 1, 17, 15)),
+          'function hello_world() {\n'
+          'return some_global_object.print_hello_world("en", "utf-8");\n'
+          '}\n'
+          'hello_world();',
+        );
+        expect(editor.selections, [const Selection(14, 1, 17, 15)]);
+
+        editor.selection = const Selection(18, 1, 18, 13);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(18), "'java_script'");
+        expect(editor.selections, [const Selection(18, 1, 18, 14)]);
+
+        editor.selection = const Selection(19, 1, 19, 17);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(19), 'parse_html4_string');
+        expect(editor.selections, [const Selection(19, 1, 19, 19)]);
+
+        editor.selection = const Selection(20, 1, 20, 28);
+        LinesCommands.toSnakeCase.execute(editor);
+        expect(model.getLineContent(20), '_accessor: services_accessor');
+        expect(editor.selections, [const Selection(20, 1, 20, 29)]);
+      },
+    );
+
+    withTestCodeEditor(
+      [
+        'foO baR BaZ',
+        'foO\'baR\'BaZ',
+        'foO[baR]BaZ',
+        'foO`baR~BaZ',
+        'foO^baR%BaZ',
+        r'foO$baR!BaZ',
+        '\'physician\'s assistant\'',
+      ].join('\n'),
+      (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(1), 'Foo Bar Baz');
+
+        editor.selection = const Selection(2, 1, 2, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(2), 'Foo\'bar\'baz');
+
+        editor.selection = const Selection(3, 1, 3, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(3), 'Foo[Bar]Baz');
+
+        editor.selection = const Selection(4, 1, 4, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(4), 'Foo`Bar~Baz');
+
+        editor.selection = const Selection(5, 1, 5, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(5), 'Foo^Bar%Baz');
+
+        editor.selection = const Selection(6, 1, 6, 12);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(6), r'Foo$Bar!Baz');
+
+        editor.selection = const Selection(7, 1, 7, 23);
+        LinesCommands.toTitleCase.execute(editor);
+        expect(model.getLineContent(7), '\'Physician\'s Assistant\'');
+      },
+    );
+
+    withTestCodeEditor(
+      [
+        'camel from words',
+        'from_snake_case',
+        'from-kebab-case',
+        'alreadyCamel',
+        'ReTain_some_CAPitalization',
+        'my_var.test_function()',
+        'öçş_öç_şğü_ğü',
+        'XMLHttpRequest',
+        '\tfunction hello_world() {',
+        '\t\treturn some_global_object;',
+        '\t}',
+      ].join('\n'),
+      (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 1, 18);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(1), 'camelFromWords');
+
+        editor.selection = const Selection(2, 1, 2, 15);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(2), 'fromSnakeCase');
+
+        editor.selection = const Selection(3, 1, 3, 15);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(3), 'fromKebabCase');
+
+        editor.selection = const Selection(4, 1, 4, 12);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(4), 'alreadyCamel');
+
+        editor.selection = const Selection(5, 1, 5, 26);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(5), 'reTainSomeCAPitalization');
+
+        editor.selection = const Selection(6, 1, 6, 23);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(6), 'myVar.testFunction()');
+
+        editor.selection = const Selection(7, 1, 7, 14);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(7), 'öçşÖçŞğüĞü');
+
+        editor.selection = const Selection(8, 1, 8, 14);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(model.getLineContent(8), 'XMLHttpRequest');
+
+        editor.selection = const Selection(9, 1, 11, 2);
+        LinesCommands.toCamelCase.execute(editor);
+        expect(
+          model.getValueInRange(const Selection(9, 1, 11, 3)),
+          '\tfunction helloWorld() {\n\t\treturn someGlobalObject;\n\t}',
+        );
+      },
+    );
+
+    withTestCodeEditor(['', '   '].join('\n'), (editor) {
+      final model = editor.model;
+
+      editor.selection = const Selection(1, 1, 1, 1);
+      LinesCommands.toUpperCase.execute(editor);
+      expect(model.getLineContent(1), '');
+      expect(editor.selections, [const Selection(1, 1, 1, 1)]);
+
+      editor.selection = const Selection(1, 1, 1, 1);
+      LinesCommands.toLowerCase.execute(editor);
+      expect(model.getLineContent(1), '');
+      expect(editor.selections, [const Selection(1, 1, 1, 1)]);
+
+      editor.selection = const Selection(2, 2, 2, 2);
+      LinesCommands.toUpperCase.execute(editor);
+      expect(model.getLineContent(2), '   ');
+      expect(editor.selections, [const Selection(2, 2, 2, 2)]);
+
+      editor.selection = const Selection(2, 2, 2, 2);
+      LinesCommands.toLowerCase.execute(editor);
+      expect(model.getLineContent(2), '   ');
+      expect(editor.selections, [const Selection(2, 2, 2, 2)]);
+    });
+
+    withTestCodeEditor(
+      [
+        'hello world',
+        'öçşğü',
+        'parseHTMLString',
+        'getElementById',
+        'PascalCase',
+        'öçşÖÇŞğüĞÜ',
+        'audioConverter.convertM4AToMP3();',
+        'Capital_Snake_Case',
+        'parseHTML4String',
+        '_accessor: ServicesAccessor',
+        'Kebab-Case',
+      ].join('\n'),
+      (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(1), 'hello world');
+        expect(editor.selections, [const Selection(1, 1, 1, 12)]);
+
+        editor.selection = const Selection(2, 1, 2, 6);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(2), 'öçşğü');
+        expect(editor.selections, [const Selection(2, 1, 2, 6)]);
+
+        editor.selection = const Selection(3, 1, 3, 16);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(3), 'parse-html-string');
+        expect(editor.selections, [const Selection(3, 1, 3, 18)]);
+
+        editor.selection = const Selection(4, 1, 4, 15);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(4), 'get-element-by-id');
+        expect(editor.selections, [const Selection(4, 1, 4, 18)]);
+
+        editor.selection = const Selection(5, 1, 5, 11);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(5), 'pascal-case');
+        expect(editor.selections, [const Selection(5, 1, 5, 12)]);
+
+        editor.selection = const Selection(6, 1, 6, 11);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(6), 'öçş-öç-şğü-ğü');
+        expect(editor.selections, [const Selection(6, 1, 6, 14)]);
+
+        editor.selection = const Selection(7, 1, 7, 34);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(
+          model.getLineContent(7),
+          'audio-converter.convert-m4a-to-mp3();',
+        );
+        expect(editor.selections, [const Selection(7, 1, 7, 38)]);
+
+        editor.selection = const Selection(8, 1, 8, 19);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(8), 'capital-snake-case');
+        expect(editor.selections, [const Selection(8, 1, 8, 19)]);
+
+        editor.selection = const Selection(9, 1, 9, 17);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(9), 'parse-html4-string');
+        expect(editor.selections, [const Selection(9, 1, 9, 19)]);
+
+        editor.selection = const Selection(10, 1, 10, 28);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(10), '_accessor: services-accessor');
+        expect(editor.selections, [const Selection(10, 1, 10, 29)]);
+
+        editor.selection = const Selection(11, 1, 11, 11);
+        LinesCommands.toKebabCase.execute(editor);
+        expect(model.getLineContent(11), 'kebab-case');
+        expect(editor.selections, [const Selection(11, 1, 11, 11)]);
+      },
+    );
+
+    withTestCodeEditor(
+      [
+        'hello world',
+        'öçşğü',
+        'parseHTMLString',
+        'getElementById',
+        'PascalCase',
+        'öçşÖÇŞğüĞÜ',
+        'audioConverter.convertM4AToMP3();',
+        'Capital_Snake_Case',
+        'parseHTML4String',
+        'Kebab-Case',
+        'FOO_BAR',
+        'FOO BAR A',
+        'xML_HTTP-reQUEsT',
+        'ÉCOLE',
+        'ΩMEGA_CASE',
+        'ДОМ_ТЕСТ',
+      ].join('\n'),
+      (editor) {
+        final model = editor.model;
+
+        editor.selection = const Selection(1, 1, 1, 12);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(1), 'HelloWorld');
+        expect(editor.selections, [const Selection(1, 1, 1, 11)]);
+
+        editor.selection = const Selection(2, 1, 2, 6);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(2), 'Öçşğü');
+        expect(editor.selections, [const Selection(2, 1, 2, 6)]);
+
+        editor.selection = const Selection(3, 1, 3, 16);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(3), 'ParseHTMLString');
+        expect(editor.selections, [const Selection(3, 1, 3, 16)]);
+
+        editor.selection = const Selection(4, 1, 4, 15);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(4), 'GetElementById');
+        expect(editor.selections, [const Selection(4, 1, 4, 15)]);
+
+        editor.selection = const Selection(5, 1, 5, 11);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(5), 'PascalCase');
+        expect(editor.selections, [const Selection(5, 1, 5, 11)]);
+
+        editor.selection = const Selection(6, 1, 6, 11);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(6), 'ÖçşÖÇŞğüĞÜ');
+        expect(editor.selections, [const Selection(6, 1, 6, 11)]);
+
+        editor.selection = const Selection(7, 1, 7, 34);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(7), 'AudioConverter.ConvertM4AToMP3();');
+        expect(editor.selections, [const Selection(7, 1, 7, 34)]);
+
+        editor.selection = const Selection(8, 1, 8, 19);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(8), 'CapitalSnakeCase');
+        expect(editor.selections, [const Selection(8, 1, 8, 17)]);
+
+        editor.selection = const Selection(9, 1, 9, 17);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(9), 'ParseHTML4String');
+        expect(editor.selections, [const Selection(9, 1, 9, 17)]);
+
+        editor.selection = const Selection(10, 1, 10, 11);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(10), 'KebabCase');
+        expect(editor.selections, [const Selection(10, 1, 10, 10)]);
+
+        editor.selection = const Selection(9, 1, 10, 11);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(
+          model.getValueInRange(const Selection(9, 1, 10, 11)),
+          'ParseHTML4String\nKebabCase',
+        );
+        expect(editor.selections, [const Selection(9, 1, 10, 10)]);
+
+        editor.selection = const Selection(11, 1, 11, 8);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(11), 'FooBar');
+        expect(editor.selections, [const Selection(11, 1, 11, 7)]);
+
+        editor.selection = const Selection(12, 1, 12, 10);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(12), 'FooBarA');
+        expect(editor.selections, [const Selection(12, 1, 12, 8)]);
+
+        editor.selection = const Selection(13, 1, 13, 17);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(13), 'XmlHttpReQUEsT');
+        expect(editor.selections, [const Selection(13, 1, 13, 15)]);
+
+        editor.selection = const Selection(14, 1, 14, 6);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(14), 'École');
+        expect(editor.selections, [const Selection(14, 1, 14, 6)]);
+
+        editor.selection = const Selection(15, 1, 15, 11);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(15), 'ΩmegaCase');
+        expect(editor.selections, [const Selection(15, 1, 15, 10)]);
+
+        editor.selection = const Selection(16, 1, 16, 9);
+        LinesCommands.toPascalCase.execute(editor);
+        expect(model.getLineContent(16), 'ДомТест');
+        expect(editor.selections, [const Selection(16, 1, 16, 8)]);
+      },
+    );
+  });
+
   group('DeleteAllRightAction', () {
     test('should be noop on empty', () {
       withTestCodeEditor([''].join('\n'), (editor) {

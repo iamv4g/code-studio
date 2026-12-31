@@ -9,6 +9,7 @@ import 'scenarios/block_decorations.dart';
 import 'scenarios/bracket_parser.dart';
 import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
+import 'scenarios/change_case.dart';
 import 'scenarios/char_code.dart';
 import 'scenarios/character_classifier.dart';
 import 'scenarios/code_editor.dart';
@@ -125,6 +126,7 @@ const scenarios = <Scenario>[
   BracketParserScenario(),
   BracketTreeScenario(),
   CancellationScenario(),
+  ChangeCaseScenario(),
   CharCodeScenario(),
   CharacterClassifierScenario(),
   ColorScenario(),

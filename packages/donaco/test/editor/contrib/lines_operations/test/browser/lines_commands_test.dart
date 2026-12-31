@@ -27,6 +27,13 @@ const _kResults = {
   'editor.action.removeDuplicateLines': (' a\n b', Position(2, 2)),
   'editor.action.transpose': (' a\nb ', Position(2, 3)),
   'editor.action.trimTrailingWhitespace': (' a\n b', Position(2, 2)),
+  'editor.action.transformToUppercase': (' a\n B', Position(2, 2)),
+  'editor.action.transformToLowercase': (' a\n b', Position(2, 2)),
+  'editor.action.transformToTitlecase': (' a\n B', Position(2, 2)),
+  'editor.action.transformToSnakecase': (' a\n b', Position(2, 2)),
+  'editor.action.transformToCamelcase': (' a\n b', Position(2, 2)),
+  'editor.action.transformToPascalcase': (' a\n B', Position(2, 2)),
+  'editor.action.transformToKebabcase': (' a\n b', Position(2, 2)),
 };
 
 /// Those after which typing goes on in the same step to undo.
@@ -570,6 +577,47 @@ void main() {
         expect(editor.model.canUndo, isFalse);
       });
     }
+  });
+
+  test('two cursors in a word change its case once', () {
+    withTestCodeEditor('hello world\nhello world', (editor) {
+      editor.selections = const [
+        Selection(2, 8, 2, 8),
+        Selection(1, 2, 1, 2),
+        Selection(1, 4, 1, 4),
+        // From the middle of a word on.
+        Selection(1, 9, 1, 12),
+        Selection(1, 8, 1, 8),
+      ];
+      LinesCommands.toUpperCase.execute(editor);
+      expect(editor.value, 'HELLO WORLD\nhello WORLD');
+    });
+  });
+
+  test('a case with more letters moves the cursors behind it', () {
+    withTestCodeEditor('straße ﬁx ß', (editor) {
+      editor.selections = const [
+        Selection(1, 1, 1, 7),
+        Selection(1, 8, 1, 10),
+        Selection(1, 11, 1, 12),
+      ];
+      LinesCommands.toUpperCase.execute(editor);
+      expect(editor.value, 'STRASSE FIX SS');
+      expect(editor.selections, const [
+        Selection(1, 1, 1, 8),
+        Selection(1, 9, 1, 12),
+        Selection(1, 13, 1, 15),
+      ]);
+    });
+  });
+
+  test('kebab case has a dash for every underscore between letters', () {
+    withTestCodeEditor('a_b_c __init__ aB_c', (editor) {
+      editor.selection = const Selection(1, 1, 1, 20);
+      LinesCommands.toKebabCase.execute(editor);
+      // Upstream: `a-b_c _-init-_ a-b-c`.
+      expect(editor.value, 'a-b-c _-init-_ a-b-c');
+    });
   });
 
   test('every key', () {

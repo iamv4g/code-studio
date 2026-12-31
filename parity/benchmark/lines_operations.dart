@@ -13,7 +13,11 @@ void main() {
     TwoLanguages.names.first,
     const TwoLanguagesTokenizer(),
   );
-  for (final lines in [100, 100000]) {
+  for (final (lines, isVietnamese) in [
+    (100, false),
+    (100000, false),
+    (100000, true),
+  ]) {
     final service = TwoLanguages([
       indentationLanguages[0],
       indentationLanguages[1],
@@ -21,11 +25,19 @@ void main() {
     final model = createModel(
       [
         for (var i = 0; i < lines; i += 5) ...[
-          'function f$i(a, b) {',
-          '    if (a > $i) {',
-          '        const value$i = compute(${i * 7919 % 10007}, "text");',
-          '    }',
-          '}',
+          if (isVietnamese) ...[
+            'Đường phố ở Huế f$i,',
+            '    Tiếng Việt_có dấu ${i * 7919 % 10007}',
+            '        trường học gần-nhà, ĐẸP lắm $i',
+            '    ạ',
+            'Ừ',
+          ] else ...[
+            'function f$i(a, b) {',
+            '    if (a > $i) {',
+            '        const value$i = compute(${i * 7919 % 10007}, "text");',
+            '    }',
+            '}',
+          ],
         ],
       ].join('\n'),
       service,
@@ -46,6 +58,7 @@ void main() {
           ),
       ];
       for (final id in _ids) {
+        if (isVietnamese && !id.contains('transformTo')) continue;
         measure('$lines lines, $name: ${id.split('.').last}', 1, (_) {
           viewModel.setSelections(kProgramSource, start, .notSet);
           editor.execute(id);
@@ -54,8 +67,12 @@ void main() {
       }
     }
 
-    rows('1 cursor', 1);
-    if (lines > 5000) {
+    if (isVietnamese) {
+      rows('10000 selected in Vietnamese', 1, selected: 10000);
+    } else {
+      rows('1 cursor', 1);
+    }
+    if (lines > 5000 && !isVietnamese) {
       rows('1000 cursors', 1000);
       rows('10000 selected', 1, selected: 10000);
     }
@@ -81,6 +98,13 @@ const _ids = [
   'editor.action.removeDuplicateLines',
   'editor.action.transpose',
   'editor.action.trimTrailingWhitespace',
+  'editor.action.transformToUppercase',
+  'editor.action.transformToLowercase',
+  'editor.action.transformToTitlecase',
+  'editor.action.transformToSnakecase',
+  'editor.action.transformToCamelcase',
+  'editor.action.transformToPascalcase',
+  'editor.action.transformToKebabcase',
 ];
 
 extension on String {

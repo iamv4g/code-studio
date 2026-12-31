@@ -13,10 +13,13 @@ import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEv
 import { ICommand } from '../../upstream/src/vs/editor/common/editorCommon.js';
 import { TokenizationRegistry } from '../../upstream/src/vs/editor/common/languages.js';
 import { ILanguageConfigurationService } from '../../upstream/src/vs/editor/common/languages/languageConfigurationRegistry.js';
+import { WordOperations } from '../../upstream/src/vs/editor/common/cursor/cursorWordOperations.js';
+import { IWordAtPosition } from '../../upstream/src/vs/editor/common/core/wordHelper.js';
 import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import { EditSources } from '../../upstream/src/vs/editor/common/textModelEditSource.js';
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import '../../upstream/src/vs/editor/contrib/linesOperations/browser/linesOperations.js';
+import { replaceEachUnderscore } from './changeCase.js';
 import { IConfigurationService } from '../../upstream/src/vs/platform/configuration/common/configuration.js';
 import { ServicesAccessor } from '../../upstream/src/vs/platform/instantiation/common/instantiation.js';
 import { describeSelection } from './cursors.js';
@@ -97,6 +100,30 @@ const selectionsFor: Record<string, (selections: Selection[], model: TextModel) 
 	},
 };
 
+/** The words of the cursors and the selections, those that overlap as one: the edits of upstream overlap for these. */
+function rangesWithWords(selections: Selection[], getWord: (position: Position) => IWordAtPosition | null): Selection[] {
+	const ranges: Range[] = [];
+	for (const selection of selections) {
+		const word = selection.isEmpty() ? getWord(selection.getPosition()) : null;
+		if (word || !selection.isEmpty()) {
+			ranges.push(word ? new Range(selection.positionLineNumber, word.startColumn, selection.positionLineNumber, word.endColumn) : selection);
+		}
+	}
+	const result: Range[] = [];
+	for (const range of ranges.sort(Range.compareRangesUsingStarts)) {
+		const last = result.at(-1);
+		if (last && Range.areIntersecting(last, range)) {
+			result[result.length - 1] = last.plusRange(range);
+		} else {
+			result.push(range);
+		}
+	}
+	return result.map(range => Selection.fromRange(range, SelectionDirection.LTR));
+}
+
+// Upstream leaves out each second underscore of `a_b_c_d`.
+replaceEachUnderscore();
+
 /** Where `position` is after `ranges` were deleted, which are sorted and do not touch. */
 function moveWithDeleted(position: Position, ranges: Range[]): Position {
 	let { lineNumber, column } = position;
@@ -126,8 +153,12 @@ export function createLinesEditor(model: TextModel, configuration: IEditorConfig
 		getModel: () => model,
 		getSelections: () => {
 			const selections = viewModel.getSelections();
+			if (running.startsWith('editor.action.transformTo')) {
+				return rangesWithWords(selections, position => editor.getConfiguredWordAtPosition(position));
+			}
 			return selectionsFor[running]?.(selections, model) ?? selections;
 		},
+		getConfiguredWordAtPosition: (position: Position) => WordOperations.getWordAtPosition(model, configuration.options.get(EditorOption.wordSeparators), configuration.options.get(EditorOption.wordSegmenterLocales), position),
 		getSelection: () => viewModel.getSelection(),
 		getOption: (option: EditorOption) => configuration.options.get(option),
 		_getViewModel: () => viewModel,
