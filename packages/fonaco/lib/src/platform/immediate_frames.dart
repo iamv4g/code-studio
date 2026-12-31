@@ -128,7 +128,7 @@ class ImmediateFrameDrawer({
   bool _isHeldBack = false;
   bool _isDrawing = false;
 
-  /// The time of the last frame, and when it began.
+  /// The time of the last frame, and when the engine began one.
   Duration _time = Duration.zero;
   int _beganAt = 0;
 
@@ -212,7 +212,6 @@ class ImmediateFrameDrawer({
     _hasPlace = false;
     final now = _now();
     _time += Duration(microseconds: now - _beganAt);
-    _beganAt = now;
     _expectReport(now);
     _binding.handleBeginFrame(_time);
   }
@@ -252,10 +251,11 @@ class ImmediateFrameDrawer({
     }
   }
 
+  /// The engine does not tell of a picture without any size, which it drops.
   bool get _canDraw =>
-      _binding.framesEnabled &&
       _binding.schedulerPhase == .idle &&
-      _binding.sendFramesToEngine;
+      _binding.sendFramesToEngine &&
+      !_dispatcher.views.any((view) => view.physicalSize.isEmpty);
 
   // ---- The frames of the engine
 
@@ -271,9 +271,6 @@ class ImmediateFrameDrawer({
     _waitsForPlace = false;
     if (!_isEmpty) {
       _beginOfFramework(_time);
-      return;
-    }
-    if (_isDrawing) {
       return;
     }
     _hasPlace = true;

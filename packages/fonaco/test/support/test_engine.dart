@@ -18,6 +18,7 @@ class TestTime {
   );
 
   bool get hasEvents => _events.isNotEmpty;
+  int get eventCount => _events.length;
 
   Timer at(Duration time, FutureOr<void> Function() callback) {
     final event = _Event(this, time, callback);

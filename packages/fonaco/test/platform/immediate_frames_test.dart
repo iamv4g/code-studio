@@ -249,6 +249,9 @@ void main() {
       up(.keyB, .keyB);
       await time.pass(_kMs * 400);
       expect(immediate(), [true, false]);
+      engine.warmUpZone = null;
+      up(.keyB, .keyB);
+      expect(engine.warmUpZone, isNull);
     });
 
     test('but not before a letter that has come too', () async {
@@ -283,6 +286,14 @@ void main() {
     expect(immediate().last, isTrue);
   });
 
+  test('also not when they come slower than the frames', () async {
+    for (var i = 0; i < 20; i++) {
+      text.value = 'wheel $i';
+      await time.pass(_kMs * 20);
+    }
+    expect(engine.beginCount, lessThanOrEqualTo(22));
+  });
+
   test('a cursor that blinks: a place for the letter after it', () async {
     for (var i = 0; i < 4; i++) {
       text.value = 'blink $i';
@@ -307,7 +318,6 @@ void main() {
       await type(_kMs * 9900);
       engine.beginCount = 0;
       await blink(1);
-      // The last one that is asked for within the time.
       // The last place that is asked for.
       expect(engine.beginCount, 2);
       await blink(10);
@@ -340,6 +350,15 @@ void main() {
       expect(immediate(), [true]);
     });
 
+    test('no timer runs, also while pictures follow each other', () async {
+      drawer.isWanted = false;
+      for (var i = 0; i < 5; i++) {
+        text.value = 'wheel $i';
+        await time.pass(TestEngine.turn);
+      }
+      expect(time.hasEvents, isFalse);
+    });
+
     test('a letter that was asked for just before still comes', () async {
       final letter = await type();
       engine.pictures.clear();
@@ -352,6 +371,18 @@ void main() {
       expect(contents(), ['$letter+']);
       expect(immediate(), [false]);
     });
+  });
+
+  test('a window without any size', () async {
+    final view = engine.implicitView!;
+    addTearDown(view.resetPhysicalSize);
+    view.physicalSize = const Size(800, 0);
+    await type(_kMs * 100);
+    expect(immediate(), [false]);
+    view.resetPhysicalSize();
+    await time.pass(_kMs * 100);
+    await type();
+    expect(immediate().last, isTrue);
   });
 
   group('an animation', () {
@@ -367,6 +398,8 @@ void main() {
     test('goes on with each frame, and letters come with them', () async {
       unawaited(ticker.start());
       await time.pass(_kMs * 100);
+      // The next frame, and no timer beside it.
+      expect(time.eventCount, 1);
       engine.pictures.clear();
       ticks.clear();
       await untilTurn();
@@ -462,8 +495,24 @@ void main() {
     },
   );
 
+  test('and one more comes for what wants it, also without a focus', () async {
+    var isLate = false;
+    binding.scheduleFrameCallback((_) {
+      binding.scheduleFrameCallback((_) => isLate = true);
+      engine
+        ..beginNow(time.now + TestEngine.turn)
+        ..drawNow();
+      drawer.isWanted = false;
+    });
+    await type(_kMs * 100);
+    expect(immediate(), [true, false]);
+    expect(isLate, isTrue);
+  });
+
   test('a frame that somebody else has begun is not disturbed', () async {
     text.value = 'begun';
+    // Wants one more, so that one is asked for while this one is drawn.
+    binding.scheduleFrameCallback((_) => binding.scheduleFrameCallback((_) {}));
     engine.beginNow(time.now + TestEngine.turn);
     text.value = 'typed';
     drawer.ask();
@@ -472,6 +521,7 @@ void main() {
     engine.drawNow();
     expect(contents(), ['typed']);
     expect(immediate(), [false]);
+    await time.pass(_kMs * 100);
   });
 
   test('what an application changes afterwards is not lost', () async {
@@ -597,6 +647,15 @@ void main() {
       expect(drawer.isWorking, isFalse);
     });
 
+    test('it does not wait for keys, as it shows nothing new', () async {
+      drawer.isWanted = false;
+      hasMoreKeys = true;
+      final other = create()..isWanted = true;
+      await time.pass(_kMs * 1200);
+      expect(other.isWorking, isTrue);
+      other.isWanted = false;
+    });
+
     test('that picture waits while there is something new', () async {
       drawer.isWanted = false;
       await time.pass(_kMs * 100);
@@ -665,7 +724,7 @@ void main() {
     test('nobody hears of the pictures at rest', () async {
       expect(binding.timingsListenerCount, 0);
       await type();
-      expect(binding.timingsListenerCount, 0 + 1);
+      expect(binding.timingsListenerCount, 1);
       await time.pass(_kMs * 1100);
       expect(binding.timingsListenerCount, 0);
       expect(time.hasEvents, isFalse);
