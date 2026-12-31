@@ -54,6 +54,8 @@ class CursorCollection(var CursorContext _context) {
     for (final cursor in _cursors) cursor.asCursorState(),
   ];
 
+  bool get hasOne => _cursors.length == 1;
+
   List<Position> getViewPositions() => [
     for (final cursor in _cursors) cursor.viewState.position,
   ];

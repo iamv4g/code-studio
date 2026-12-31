@@ -179,10 +179,7 @@ List<IndentationEdit> _findEdits(
 
   // A line that whole lines were pasted above is not a part of them. But the rest of a
   // line that was split has lost its indentation, and gets that of the text.
-  final last =
-      range.startColumn == 1 &&
-          range.endColumn == 1 &&
-          range.endLineNumber > first
+  final last = range.startColumn == 1 && range.endColumn == 1
       ? range.endLineNumber - 1
       : range.endLineNumber;
   var second = first + 1;
@@ -242,13 +239,12 @@ class AutoIndentOnPasteCommand(
     }
     _selectionId = builder.trackSelection(
       _selection,
+      // At the end of the old indentation the cursor goes with the text anyway.
       trackPreviousOnEmpty: switch (_edits) {
-        [(:final range, text: _)] when _selection.isEmpty =>
-          range.startPosition == _selection.endPosition
-              ? true
-              : range.endPosition == _selection.startPosition
-              ? false
-              : null,
+        [(:final range, text: _)]
+            when _selection.isEmpty &&
+                range.startPosition == _selection.endPosition =>
+          true,
         _ => null,
       },
     );

@@ -40,28 +40,14 @@ List<SingleEditOperation> reindentSelectedLines(
 ) {
   final reindenter = _Reindenter.of(model, configurations);
   if (reindenter == null) return const [];
-  for (final (:first, :last) in _blocksOf(selections)) {
-    reindenter.reindent(first, last);
-  }
-  return reindenter.edits;
-}
-
-/// The lines of [selections] in the order of the text. Those that touch are one
-/// block, because each line follows from the one above.
-List<({int first, int last})> _blocksOf(List<Selection> selections) {
-  final blocks = <({int first, int last})>[];
   for (final selection in selections.sorted(Range.compareRangesUsingStarts)) {
     final first = selection.startLineNumber;
     final last = first < selection.endLineNumber && selection.endColumn == 1
         ? selection.endLineNumber - 1
         : selection.endLineNumber;
-    if (blocks.lastOrNull case final block? when first <= block.last + 1) {
-      blocks.last = (first: block.first, last: math.max(block.last, last));
-    } else {
-      blocks.add((first: first, last: last));
-    }
+    reindenter.reindent(first, last);
   }
-  return blocks;
+  return reindenter.edits;
 }
 
 /// Finds new indentations from the first line to the last. The text must not change
@@ -118,10 +104,10 @@ class _Reindenter._(
   String? _open;
 
   /// How many columns a comment moves that began in a line before and goes on.
-  int _shift = 0;
+  late int _shift;
 
-  /// Indents the lines from [first] to [last], which are below those of all calls
-  /// before.
+  /// Indents the lines from [first] to [last], but for those of the calls before. These
+  /// begin no further down.
   void reindent(int first, int last) {
     _model.tokenization.forceTokenization(last);
     final base = _lineAbove(first) ?? _firstLine;
