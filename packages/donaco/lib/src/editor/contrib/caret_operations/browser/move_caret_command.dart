@@ -22,10 +22,15 @@ List<_Block> _blocksOf(List<Selection> selections) {
   final blocks = <_Block>[];
   for (final index in order) {
     final selection = selections[index];
+    final start = selection.startPosition;
+    bool isTouchedBy(int index) =>
+        selections[index].isSingleLine &&
+        selections[index].endPosition == start;
     if (blocks.lastOrNull case (:final range, :final indexes)
-        when range.isSingleLine && selection.isSingleLine
-            ? selection.startPosition.isBeforeOrEqual(range.endPosition)
-            : selection.startPosition.isBefore(range.endPosition)) {
+        when start.isBefore(range.endPosition) ||
+            start == range.endPosition &&
+                selection.isSingleLine &&
+                indexes.reversed.any(isTouchedBy)) {
       blocks.last = (
         range: range.plusRange(selection),
         indexes: indexes..add(index),
@@ -67,17 +72,17 @@ moveSelectedText(
         : blocks.elementAtOrNull(i + 1)?.range;
     final int from, to;
     if (isLeft) {
-      final limit = neighbor?.endLineNumber == lineNumber
-          ? neighbor!.endColumn
-          : 1;
       to = startColumn;
-      from = math.max(limit, to - strings.prevCharLength(line, to - 1));
+      final start = to - strings.prevCharLength(line, to - 1);
+      from = neighbor != null && neighbor.endLineNumber == lineNumber
+          ? math.max(neighbor.endColumn, start)
+          : start;
     } else {
-      final limit = neighbor?.startLineNumber == lineNumber
-          ? neighbor!.startColumn
-          : line.length + 1;
       from = endColumn;
-      to = math.min(limit, from + strings.nextCharLength(line, from - 1));
+      final end = from + strings.nextCharLength(line, from - 1);
+      to = neighbor != null && neighbor.startLineNumber == lineNumber
+          ? math.min(neighbor.startColumn, end)
+          : end;
     }
     if (from == to) continue;
     final otherSide = isLeft ? endColumn : startColumn;
