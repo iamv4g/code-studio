@@ -1650,6 +1650,17 @@ To sort needs memory for the keys of the lines, which goes away afterwards. The 
 
 The case of 10000 selected lines is up to 1.06 times as slow ahead of time in ASCII, and with Vietnamese up to 1.15 times, but 1.31 times for Pascal case: 5 ms more. That is the work on the letters, 0.2 million characters here, for which Node has compiled code of its own. Dart has none that is right for all letters, see `letter_case.dart`: Pascal case with Vietnamese takes 86 ns for a character against 40, upper case 8 against 3. On the web all of them are 4 to 8 ms behind; what takes the time there was not looked for.
 
+### Comments
+
+`comments`. A row is one command with its step to undo, which is taken back, in nanoseconds.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, 1 cursor: blockComment | 42538.4 | 8525.5 | 18750.6 | 0.20 | 0.44 |
+| 100000 lines, 1 cursor: blockComment | 46147.1 | 8630.0 | 18451.9 | 0.19 | 0.40 |
+| 100000 lines, 1000 cursors: blockComment | 11649916.7 | 7723250.0 | 10305333.3 | 0.66 | 0.88 |
+| 100000 lines, all selected: blockComment | 110737.4 | 11112.0 | 24425.9 | 0.10 | 0.22 |
+
 ### Providers for a text
 
 `language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.

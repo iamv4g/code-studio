@@ -219,7 +219,7 @@ src/vs/editor/common/config/editorOptions.ts	IComputedEditorOptions	merged	Compu
 src/vs/editor/common/config/editorOptions.ts	IDiffEditorBaseOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
 src/vs/editor/common/config/editorOptions.ts	IDiffEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
 src/vs/editor/common/config/editorOptions.ts	IDropIntoEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
-src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	value	EditorCommentsOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	value	EditorHoverOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorInlayHintsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.

@@ -488,8 +488,8 @@ src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorP
 src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerController.ts	tbd	todo	63			
 src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerParticipant.ts	tbd	todo	139			
 src/vs/editor/contrib/colorPicker/browser/standaloneColorPicker/standaloneColorPickerWidget.ts	tbd	todo	230			
-src/vs/editor/contrib/comment/browser/blockCommentCommand.ts	tbd	todo	207			
-src/vs/editor/contrib/comment/browser/comment.ts	tbd	todo	181			
+src/vs/editor/contrib/comment/browser/blockCommentCommand.ts	donaco	verified	207	packages/donaco/lib/src/editor/contrib/comment/browser/block_comment_command.dart	packages/donaco/test/editor/contrib/comment/test/browser/block_comment_command_test.dart;packages/donaco/test/editor/contrib/comment/test/browser/comment_commands_test.dart	Also the scenario comments; port/notes/cursor.md. _haystackHasNeedleAtOffset, which only lineCommentCommand.ts calls, comes with it
+src/vs/editor/contrib/comment/browser/comment.ts	donaco	partial	181	packages/donaco/lib/src/editor/contrib/comment/browser/comment.dart	packages/donaco/test/editor/contrib/comment/test/browser/comment_commands_test.dart	Open: the three commands for line comments, with lineCommentCommand.ts
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	tbd	todo	481			
 src/vs/editor/contrib/contextmenu/browser/contextmenu.ts	tbd	todo	418			
 src/vs/editor/contrib/cursorUndo/browser/cursorUndo.ts	tbd	todo	163			

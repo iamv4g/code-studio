@@ -17,6 +17,7 @@ import '../../common/model.dart';
 import '../../common/model/text_model.dart';
 import '../../common/services/language_service.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
+import '../../contrib/comment/browser/comment.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../config/font_measurements.dart';
@@ -92,6 +93,7 @@ class EditorServices({
     ...CoreEditingCommands.all,
     ...WordCommands.all,
     ...ClipboardCommands.all,
+    ...CommentCommands.all,
     ...LinesCommands.all,
   ]);
 
@@ -101,6 +103,7 @@ class EditorServices({
     ...CoreEditingCommands.keyBindings,
     ...WordCommands.keyBindings,
     ...ClipboardCommands.keyBindings,
+    ...CommentCommands.keyBindings,
     ...LinesCommands.keyBindings,
   ];
 

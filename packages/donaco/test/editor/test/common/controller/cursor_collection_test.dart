@@ -376,6 +376,7 @@ void main() {
     // options.
     const without = <EditorOption<Object?>>{
       .columnSelection,
+      .comments,
       .copyWithSyntaxHighlighting,
       .tabFocusMode,
       // Only the mouse reads these.
