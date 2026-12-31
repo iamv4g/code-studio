@@ -294,6 +294,34 @@ void main() {
     expect(immediate(), [false, false, false, false, true]);
   });
 
+  test(
+    'nobody types for long: a cursor that blinks has only its frames',
+    () async {
+      Future<void> blink(int count) async {
+        for (var i = 0; i < count; i++) {
+          text.value = 'blink ${text.value}';
+          await time.pass(_kMs * 500);
+        }
+      }
+
+      await type(_kMs * 9900);
+      engine.beginCount = 0;
+      await blink(1);
+      // The last one that is asked for within the time.
+      expect(engine.beginCount, 1);
+      await blink(10);
+      expect(engine.beginCount, 12);
+      engine.pictures.clear();
+      // Whoever types again has the first letter in a frame, and the others at once.
+      await type(_kMs * 100);
+      await type(_kMs * 100);
+      expect(immediate(), [false, true]);
+      engine.beginCount = 0;
+      await blink(4);
+      expect(engine.beginCount, 8);
+    },
+  );
+
   group('without a text', () {
     test('nothing is asked and nothing drawn at once', () async {
       drawer.isWanted = false;

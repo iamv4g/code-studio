@@ -114,6 +114,9 @@ class ImmediateFrameDrawer({
   /// Whether the engine has a place for a picture.
   bool _hasPlace = false;
 
+  /// When somebody typed last, or a text got the focus.
+  int _typedAt = 0;
+
   /// Whether the next begin was asked for here, to get a place.
   bool _waitsForPlace = false;
 
@@ -162,6 +165,7 @@ class ImmediateFrameDrawer({
   set isWanted(bool value) {
     if (value != _isWanted) {
       _isWanted = value;
+      _typedAt = _now();
       _askForPlace();
     }
   }
@@ -169,6 +173,7 @@ class ImmediateFrameDrawer({
   /// Draws what the framework wants to draw, if there is a place for it. Otherwise it
   /// comes with the next frame of the engine, as always.
   void ask() {
+    _typedAt = _now();
     if (isWorking && _hasPlace) {
       _drawSoon();
     }
@@ -315,7 +320,10 @@ class ImmediateFrameDrawer({
     }
   }
 
-  bool get _needsPlace => _isWanted && _trust != .lost;
+  bool get _needsPlace =>
+      _isWanted &&
+      _trust != .lost &&
+      _now() - _typedAt < _kPause.inMicroseconds;
 
   void _askForPlace() {
     if (_hasPlace) {
@@ -383,6 +391,10 @@ int _timelineNow() => Timeline.now;
 /// frame to the next at 60 Hz, and less than from one letter to the next of a key that is
 /// held down.
 const _kQuiet = Duration(milliseconds: 25);
+
+/// After so long without a letter a cursor that blinks does not ask for a place each time.
+/// The next letter comes with the frame of the engine then, and those after it at once.
+const _kPause = Duration(seconds: 10);
 
 /// The engine tells of its pictures at least once a second.
 const _kReportTime = Duration(milliseconds: 1250);
