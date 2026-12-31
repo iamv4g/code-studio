@@ -220,6 +220,48 @@ void main() {
       expect(second.end, offset);
     });
 
+    test('a long text of ASCII takes one byte for a character', () {
+      const line = '\tif (a > 1) { ~ }\r\n';
+      final long = line * 100;
+      for (final (text, size) in [
+        (line, 2 * line.length),
+        ('a' * 255, 510),
+        ('a' * 256, 256),
+        (long, long.length),
+        // Any other character makes all of them take two.
+        for (final other in ['\u0001', '\u0008', '\u000b', '\u001f', '\u007f'])
+          ('$long$other', 2 * long.length + 2),
+        ('\ufeff$long', 2 * long.length + 2),
+        ('$longé', 2 * long.length + 2),
+        ('$long😀', 2 * long.length + 4),
+      ]) {
+        for (final (change, changeSize) in [
+          (TextChange(3, text, 4, ''), 16 + size),
+          (TextChange(3, 'é', 4, text), 18 + size),
+          (TextChange(3, text, 4, text), 16 + 2 * size),
+        ]) {
+          expect(change.writeSize, changeSize);
+          final buff = Uint8List(5 + change.writeSize + 5);
+          final end = change.write(buff, 5);
+          expect(end, 5 + changeSize);
+          expect(buff.skip(end), everyElement(0));
+          expect(TextChange.read(buff, 5), (change: change, end: end));
+          // Also in a part of a longer list
+          final part = Uint8List.sublistView(
+            Uint8List(change.writeSize + 9),
+            3,
+          );
+          expect(change.write(part, 5), end);
+          expect(part.take(end), buff.take(end));
+          expect(TextChange.read(part, 5), (change: change, end: end));
+          // The highest bit of a length says that each character has one byte.
+          final oldLength = ByteData.sublistView(buff).getUint32(13);
+          final isPacked = change.oldText == text && size < 2 * text.length;
+          expect(oldLength, change.oldLength + (isPacked ? 0x80000000 : 0));
+        }
+      }
+    });
+
     test('is a value', () {
       const change = TextChange(1, 'a', 2, 'b');
       expect(change.hashCode, TextChange(1, 'ab'[0], 2, 'b').hashCode);
