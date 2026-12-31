@@ -1716,6 +1716,18 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 
 Upstream goes from bracket to bracket through the text and stops after about 60 ms in one direction. The port asks the tree of all pairs, which the text keeps for its colors too. The tree was there already in each row; a text of which nobody has asked for brackets yet builds it with the first step. After the first step both keep the ranges.
 
+Since then the events of a moved cursor cost less: no copy of the list of listeners for each batch, no list for the one cursor to show, and plain loops where a general comparison of lists or an iterator was used. Before and after in turn, medians of three runs on the same machine, load 5, in µs:
+
+| 1 cursor | Web before | Web after | AOT before | AOT after |
+|---|---:|---:|---:|---:|
+| expandLineSelection | 2.44 | 1.96 | 1.45 | 1.27 |
+| cursorWordPartLeft | 3.41 | 2.88 | 1.87 | 1.73 |
+| cursorWordPartRight | 3.83 | 3.24 | 2.11 | 1.97 |
+| moveCarretLeftAction | 21.9 | 19.7 | 11.0 | 11.0 |
+| deleteWordPartLeft | 18.0 | 16.5 | 8.5 | 8.3 |
+
+With 1000 cursors, and to type or delete, nothing changed: there the work for each cursor or the text is what counts. What is left of the difference on the web is spread over many small functions.
+
 ### Indentation
 
 `indentation_commands`. A row is one command with its step to undo, which is taken back, in nanoseconds. "Right" is a text in which every line has the indentation that it should have, and "wrong" one in which none but the first has it.

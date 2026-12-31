@@ -124,6 +124,8 @@ export 'src/editor/common/view_layout/lines_layout.dart' show WhitespaceId;
 export 'src/editor/common/view_model/view_model_impl.dart' show ViewState;
 export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
+export 'src/editor/contrib/anchor_select/browser/anchor_select.dart'
+    show SelectionAnchor, SelectionAnchorCommands;
 export 'src/editor/contrib/bracket_matching/browser/bracket_matching.dart'
     show BracketCommands;
 export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'
@@ -131,6 +133,8 @@ export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'
     show ClipboardCommand, ClipboardCommands;
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
+export 'src/editor/contrib/cursor_undo/browser/cursor_undo.dart'
+    show CursorUndo, CursorUndoCommands;
 export 'src/editor/contrib/indentation/browser/indentation.dart'
     show IndentationCommands;
 export 'src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart'

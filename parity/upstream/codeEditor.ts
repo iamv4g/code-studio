@@ -2,6 +2,9 @@ import './browserStandIns.js';
 import { CoreNavigationCommands } from '../../upstream/src/vs/editor/browser/coreCommands.js';
 import { StableEditorScrollState } from '../../upstream/src/vs/editor/browser/stableEditorScroll.js';
 import { IdentityCoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
+import { CursorUndoRedoController } from '../../upstream/src/vs/editor/contrib/cursorUndo/browser/cursorUndo.js';
+import { SelectionAnchorController } from '../../upstream/src/vs/editor/contrib/anchorSelect/browser/anchorSelect.js';
+import { EditorAction, EditorExtensionsRegistry } from '../../upstream/src/vs/editor/browser/editorExtensions.js';
 import { CursorContext } from '../../upstream/src/vs/editor/common/cursor/cursorContext.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
@@ -77,6 +80,9 @@ interface Editor {
 	describe(): unknown;
 }
 
+/** The commands that keep something for each editor. */
+const placeActions = new Map([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action as EditorAction]));
+
 /** There is nothing left to do in `setModel`. */
 class Settled { }
 
@@ -142,12 +148,15 @@ export function codeEditor(input: Input): unknown {
 		const result = editors[0].run(step) ?? null;
 		return [result, log.slice(), ...editors.map(editor => editor.describe()), texts.map(text => text.isDisposed() ? null : [
 			text.getValue(), text.getAttachedEditorCount(),
-			text.getAllDecorations().filter(decoration => decoration.options.description === 'test').map(decoration => String(decoration.range)),
+			text.getAllDecorations().filter(decoration => ['test', 'selection-anchor'].includes(decoration.options.description)).map(decoration => String(decoration.range)),
 		])];
 	}
 
 	function createEditor(number: number): Editor {
 		const editor = store.add(instantiateTestCodeEditor(services, null, { ...input.settings, hasTextFocus: false })) as unknown as TestCodeEditor;
+		editor.registerAndInstantiateContribution(CursorUndoRedoController.ID, CursorUndoRedoController);
+		const anchors = editor.registerAndInstantiateContribution(SelectionAnchorController.ID, SelectionAnchorController);
+		const isAnchorSet = () => anchors['selectionAnchorSetContextKey'].get();
 		// The view would give the focus to the new view model.
 		editor.focus = () => editor.getViewModel()?.setHasFocus(true);
 		editor['_createView'] = viewModel => {
@@ -400,9 +409,24 @@ export function codeEditor(input: Input): unknown {
 				case 'tabSize':
 					model.updateOptions({ tabSize: args[0] });
 					return;
+				case 'width':
+					editor.getViewModel()!.viewLayout.setMaxLineWidth(args[0]);
+					return;
 				case 'scroll':
 					editor.setScrollPosition({ scrollTop: args[0], scrollLeft: args[1] });
 					return;
+				case 'place': {
+					const anchor = () => {
+						const id = anchors['decorationId'];
+						return id && isAnchorSet() ? editor.getModel()?.getDecorationRange(id)?.getStartPosition() : undefined;
+					};
+					const needsAnchor = /Anchor/.test(args[0]) && args[0] !== 'editor.action.setSelectionAnchor';
+					const canRun = !needsAnchor || !!anchor();
+					if (canRun) {
+						placeActions.get(args[0])!.run(null!, editor, {});
+					}
+					return [canRun, anchor()?.toString() ?? null];
+				}
 				case 'reveal':
 					editor.revealRange(new Range(...args[0] as [number, number, number, number]), 1);
 					return;

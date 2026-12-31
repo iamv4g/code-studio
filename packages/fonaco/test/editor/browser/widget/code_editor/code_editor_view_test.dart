@@ -6,12 +6,14 @@ library;
 import 'package:donaco/donaco.dart';
 import 'package:donaco/view.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
 import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/widget/code_editor/code_editor_view.dart';
 import 'package:fonaco/src/platform/colors.dart';
 import 'package:fonaco/src/platform/frames.dart';
@@ -19,6 +21,7 @@ import 'package:fonaco/src/platform/system_screen_reader.dart';
 
 import '../../../../../../donaco/test/base/test/common/utils.dart';
 import '../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
+import '../../../../support/test_editor.dart' show TestPicture;
 import '../../../../support/test_font.dart';
 import '../../../../support/test_input.dart';
 
@@ -1172,6 +1175,50 @@ void main() {
     ]);
     expect(styles, {'text'});
     expect(boxes, {'box'});
+  });
+
+  testWidgets('shows the anchor of a selection, unless the application does', (
+    tester,
+  ) async {
+    const blue = Color(0xff007acc);
+    const red = Color(0xffff0000);
+    final editor = create('ab\n')..position = const Position(1, 3);
+    SelectionAnchorCommands.setSelectionAnchor.execute(editor, null);
+
+    /// Where [color] is in the middle of the first two lines.
+    Future<List<(int, int)>> placesOf(CodeEditorView view, Color color) async {
+      final key = GlobalKey();
+      await show(tester, [RepaintBoundary(key: key, child: view)]);
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final picture = (await tester.runAsync(() async {
+        final image = await boundary.toImage();
+        final bytes = await image.toByteData();
+        image.dispose();
+        return TestPicture(400, 240, bytes!);
+      }))!;
+      return [
+        for (final y in const [12, 36])
+          for (var x = 0; x < 400; x++)
+            if (picture.colorAt(x, y) == color) (x, y),
+      ];
+    }
+
+    final left = editor.getOption(.layoutInfo).contentLeft + 2 * 12;
+    expect(await placesOf(CodeEditorView(editor: editor), blue), [
+      (left, 12),
+      (left + 1, 12),
+    ]);
+    final other = CodeEditorView(
+      editor: editor,
+      boxStyleOfDecoration: (className) => className == 'selection-anchor'
+          ? const DecorationStyle(background: red, width: 5)
+          : null,
+    );
+    expect(await placesOf(other, red), [
+      for (var x = left; x < left + 5; x++) (x, 12),
+    ]);
+    expect(await placesOf(other, blue), isEmpty);
   });
 
   testWidgets('has the keys of its services, and those of words', (
