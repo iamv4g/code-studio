@@ -1899,3 +1899,27 @@ A window that does nothing but change its color took 15.1, 10.8 and 9.3 in the s
 - **At rest,** with a cursor that blinks: 1029 million cycles in 15 seconds without, and 1025 with, three rounds. In the first 10 seconds after a letter it takes 14% more, 960 against 839 in 12 seconds, for the begins without a picture. That is less than half a percent of one core. Before it ended after 10 seconds, it was always so.
 - **The wheel, just after a key was held down:** 54.9 pictures a second without, and 55.9 with, for 9799 and 9871 million cycles, 10 times 5 seconds each.
 - **With a place that something else takes,** see the limits in [view.md](view.md), so that the engine drops the picture: with a cursor that blinks one letter came after 0.57 seconds, and without one after 1.28. Then nothing was drawn at once any more, and all later letters came as without it. This is a fault made on purpose.
+
+**Several windows and UniKey,** the same day and machine, before it was on by default. Two windows are two processes. Three rounds, and five of ten runs for the changing size:
+
+| | Letters | Without | With |
+|---|---:|---:|---:|
+| the other window is still | 180 | 25.1, 32.8 | 18.7, 23.7 |
+| the other window shows an animation | 180 | 25.7, 33.4 | 21.2, 26.7 |
+| the other window scrolls | 180 | 25.3, 32.6 | 18.6, 24.2 |
+| a click into the other window between letters, first window | 139, 141 | 29.5, 52.0 | 22.2, 54.6 |
+| the same, second window | 140, 137 | 28.5, 59.6 | 20.7, 55.0 |
+| windows that cover each other in turns | 88, 90 | 27.9, 65.4 | 26.1, 66.9 |
+| minimized and restored between letters | 144 | 25.9, 33.6 | 21.0, 27.5 |
+| the window moves | 180 | 24.8, 31.2 | 18.1, 23.4 |
+| the size changes each 33 ms | 1600 | 45.3, 78.1 | 46.1, 77.6 |
+| UniKey, Telex, letters at an uneven pace | 612 | 24.7, 32.6 | 18.8, 29.7 |
+| UniKey, letters each 30 ms | 612 | 23.2, 30.6 | 18.8, 28.5 |
+| UniKey, corrected with Backspace | 312 | 24.1, 33.0 | 20.7, 33.5 |
+| UniKey, English words that it gives back | 339 | 24.9, 33.3 | 18.2, 28.2 |
+| UniKey, letters each 8 ms | 587, 585 | 19.6, 28.0 | 19.2, 27.7 |
+
+- **No letter was lost.** The letters sent were in the text and on the screen in each run. The one exception: of 30 letters, each followed by a minimized window within 35 ms, one did not reach the text, in each round and both ways. It went away with the focus of the window.
+- **UniKey:** the text was the same with and without in every case. It sends Backspaces and letters for one key, so the text has states in between for a moment. None of about 1300 was drawn at once. The ordinary pictures show some, 107 with and 111 without.
+- **While the size changes** nothing is drawn at once, and nothing is won. A picture with the letter before it came back for about 15 ms in 3 of 52 runs with and in 1 of 51 without. In the three, nothing had been drawn at once for 0.4, 1.2 and 2.5 seconds, so it comes with the ordinary pictures.
+- **Not measured:** another graphics card, 120 or 144 Hz, a remote desktop.
