@@ -7,6 +7,10 @@ import 'model/bracket_pairs_text_model_part/bracket_pairs_tree/ast.dart';
 
 /// The part of a text model that knows its brackets.
 abstract interface class IBracketPairsTextModelPart {
+  /// Whether a tree of the brackets is there, so that an answer needs no search
+  /// through the text. The first question makes it, unless the text is too long.
+  bool get hasTree;
+
   /// Is fired when bracket pairs change, either due to a text or a settings
   /// change.
   Event<void> get onDidChange;
@@ -82,6 +86,13 @@ abstract interface class IBracketPairsTextModelPart {
   /// As upstream, the opening bracket is the first one only when the model has
   /// a tree of brackets. Otherwise it is the one at [position].
   (Range, Range)? matchBracket(Position position, [Duration? maxDuration]);
+
+  /// The brackets of [matchBracket], or if there are none those of
+  /// [findEnclosingBrackets], found together. [maxDuration] is for both.
+  ({(Range, Range) pair, bool isAtPosition})? matchOrFindEnclosingBrackets(
+    Position position, [
+    Duration? maxDuration,
+  ]);
 }
 
 class const FoundBracket({

@@ -11,9 +11,9 @@ import '../../../common/view_model.dart';
 /// The pair of which one bracket is at [position], or else the innermost pair around
 /// it. The opening bracket comes first.
 (Range, Range)? _pairAt(ITextModel model, Position position) => switch (model
-        .bracketPairs
-        .matchBracket(position) ??
-    model.bracketPairs.findEnclosingBrackets(position)) {
+    .bracketPairs
+    .matchOrFindEnclosingBrackets(position)
+    ?.pair) {
   (final a, final b) when Range.compareRangesUsingStarts(a, b) > 0 => (b, a),
   final pair => pair,
 };

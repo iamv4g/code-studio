@@ -104,6 +104,17 @@ enum RenderValidationDecorations {
 /// when the text ends with a line break.
 enum RenderFinalNewline { off, on, dimmed }
 
+/// Which brackets have a frame.
+enum MatchBrackets {
+  never,
+
+  /// Those of the pair of which one is at the cursor.
+  near,
+
+  /// Also those of the pair around the cursor.
+  always,
+}
+
 /// Where the line of the cursor is highlighted.
 enum RenderLineHighlight {
   none,
@@ -1078,6 +1089,7 @@ enum EditorOption<T> {
       fromSettings: EditorSmartSelectOptions._fromSettings,
     ),
   ),
+  matchBrackets<MatchBrackets>(_EnumOption(.always, MatchBrackets.values)),
   comments<EditorCommentsOptions>(
     _ObjectOption(
       EditorCommentsOptions(),
@@ -1998,6 +2010,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? columnSelection,
     EditorCommentsOptions? comments,
     EditorSmartSelectOptions? smartSelect,
+    MatchBrackets? matchBrackets,
     bool? folding,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
@@ -2102,6 +2115,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .columnSelection: ?columnSelection,
          .comments: ?comments,
          .smartSelect: ?smartSelect,
+         .matchBrackets: ?matchBrackets,
          .folding: ?folding,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,

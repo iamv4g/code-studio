@@ -2,6 +2,9 @@ import './browserStandIns.js';
 import { CoreNavigationCommands } from '../../upstream/src/vs/editor/browser/coreCommands.js';
 import { StableEditorScrollState } from '../../upstream/src/vs/editor/browser/stableEditorScroll.js';
 import { IdentityCoordinatesConverter } from '../../upstream/src/vs/editor/common/coordinatesConverter.js';
+import { CursorUndoRedoController } from '../../upstream/src/vs/editor/contrib/cursorUndo/browser/cursorUndo.js';
+import { SelectionAnchorController } from '../../upstream/src/vs/editor/contrib/anchorSelect/browser/anchorSelect.js';
+import { EditorAction, EditorExtensionsRegistry } from '../../upstream/src/vs/editor/browser/editorExtensions.js';
 import { CursorContext } from '../../upstream/src/vs/editor/common/cursor/cursorContext.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
@@ -77,6 +80,9 @@ interface Editor {
 	describe(): unknown;
 }
 
+/** The commands that keep something for each editor. */
+const placeActions = new Map([...EditorExtensionsRegistry.getEditorActions()].map(action => [action.id, action as EditorAction]));
+
 /** There is nothing left to do in `setModel`. */
 class Settled { }
 
@@ -142,12 +148,15 @@ export function codeEditor(input: Input): unknown {
 		const result = editors[0].run(step) ?? null;
 		return [result, log.slice(), ...editors.map(editor => editor.describe()), texts.map(text => text.isDisposed() ? null : [
 			text.getValue(), text.getAttachedEditorCount(),
-			text.getAllDecorations().filter(decoration => decoration.options.description === 'test').map(decoration => String(decoration.range)),
+			text.getAllDecorations().filter(decoration => ['test', 'selection-anchor'].includes(decoration.options.description)).map(decoration => String(decoration.range)),
 		])];
 	}
 
 	function createEditor(number: number): Editor {
 		const editor = store.add(instantiateTestCodeEditor(services, null, { ...input.settings, hasTextFocus: false })) as unknown as TestCodeEditor;
+		editor.registerAndInstantiateContribution(CursorUndoRedoController.ID, CursorUndoRedoController);
+		const anchors = editor.registerAndInstantiateContribution(SelectionAnchorController.ID, SelectionAnchorController);
+		const isAnchorSet = () => anchors['selectionAnchorSetContextKey'].get();
 		// The view would give the focus to the new view model.
 		editor.focus = () => editor.getViewModel()?.setHasFocus(true);
 		editor['_createView'] = viewModel => {
@@ -292,8 +301,13 @@ export function codeEditor(input: Input): unknown {
 		// The rule of the port: what another text changes in the options is told after that text.
 		const held: unknown[][] = [];
 		let isAttaching = false;
-		let isWholeLine = false;
-		const { _attachModel, _postDetachModelCleanup, _onDidChangeConfiguration } = editor as any;
+		// Where the cursor was when a whole line was pasted.
+		let lineAt: Position | undefined;
+		const { _attachModel, _postDetachModelCleanup, _onDidChangeConfiguration, _onDidPaste } = editor as any;
+		// A line that is pasted above that of the cursor does not begin at the column of the cursor. It is
+		// said when the event begins, because a listener can paste too before the next one hears of it.
+		const tellPaste = _onDidPaste.fire;
+		_onDidPaste.fire = (e: { range: Range }) => tellPaste.call(_onDidPaste, lineAt?.equals(e.range.getStartPosition()) && e.range.endLineNumber > lineAt.lineNumber ? { ...e, range: new Range(e.range.startLineNumber, 1, e.range.endLineNumber, 1) } : e);
 		const tellOptions = _onDidChangeConfiguration.fire;
 		_onDidChangeConfiguration.fire = (e: unknown) => isAttaching ? held.at(-1)!.push(e) : tellOptions.call(_onDidChangeConfiguration, e);
 		editor['_attachModel'] = model => {
@@ -366,10 +380,18 @@ export function codeEditor(input: Input): unknown {
 				case 'type':
 					editor.trigger('keyboard', 'type', { text: args[0] });
 					return;
-				case 'paste':
-					isWholeLine = args[1] && editor.getSelections()?.length === 1 && editor.getSelection()!.isEmpty() && /^[^\n]*\n$/.test(args[0]);
-					editor.trigger('keyboard', 'paste', { text: args[0], pasteOnNewLine: args[1], multicursorText: null, mode: null });
+				case 'paste': {
+					// A listener can paste in the middle of a paste.
+					const outer = lineAt;
+					const isLine = args[1] && editor.getSelections()?.length === 1 && editor.getSelection()!.isEmpty() && /^[^\n]*\n$/.test(args[0]);
+					lineAt = isLine ? editor.getPosition()! : undefined;
+					try {
+						editor.trigger('keyboard', 'paste', { text: args[0], pasteOnNewLine: args[1], multicursorText: null, mode: null });
+					} finally {
+						lineAt = outer;
+					}
 					return;
+				}
 				case 'cut':
 					editor.trigger('keyboard', 'cut', undefined);
 					return;
@@ -402,9 +424,24 @@ export function codeEditor(input: Input): unknown {
 				case 'tabSize':
 					model.updateOptions({ tabSize: args[0] });
 					return;
+				case 'width':
+					editor.getViewModel()!.viewLayout.setMaxLineWidth(args[0]);
+					return;
 				case 'scroll':
 					editor.setScrollPosition({ scrollTop: args[0], scrollLeft: args[1] });
 					return;
+				case 'place': {
+					const anchor = () => {
+						const id = anchors['decorationId'];
+						return id && isAnchorSet() ? editor.getModel()?.getDecorationRange(id)?.getStartPosition() : undefined;
+					};
+					const needsAnchor = /Anchor/.test(args[0]) && args[0] !== 'editor.action.setSelectionAnchor';
+					const canRun = !needsAnchor || !!anchor();
+					if (canRun) {
+						placeActions.get(args[0])!.run(null!, editor, {});
+					}
+					return [canRun, anchor()?.toString() ?? null];
+				}
 				case 'reveal':
 					editor.revealRange(new Range(...args[0] as [number, number, number, number]), 1);
 					return;
@@ -505,8 +542,7 @@ export function codeEditor(input: Input): unknown {
 			on('focus', listener => editor.onDidBlurEditorText(() => hadFocus && listener(hadFocus = false)), hasFocus => hasFocus);
 			on('willType', editor.onWillType, text => text);
 			on('didType', editor.onDidType, text => text);
-			// A line that is pasted above that of the cursor does not begin at the column of the cursor.
-			on('paste', editor.onDidPaste, e => String(isWholeLine && e.range.endLineNumber > e.range.startLineNumber ? new Range(e.range.startLineNumber, 1, e.range.endLineNumber, 1) : e.range));
+			on('paste', editor.onDidPaste, e => String(e.range));
 			on('composition', editor.onDidCompositionStart, () => true);
 			on('composition', editor.onDidCompositionEnd, () => false);
 		};

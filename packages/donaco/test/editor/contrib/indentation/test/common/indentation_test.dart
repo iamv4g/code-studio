@@ -69,7 +69,8 @@ enum _State implements IState {
 /// Reindenting, whose commands are in `indentation_commands_test.dart`. Upstream has no
 /// test for it.
 void main() {
-  /// What becomes of [text]. Without [selections] all of it is reindented.
+  /// What becomes of [text]. Without [selections] all of it is reindented. The text is as
+  /// before when [onEdits] is called.
   String reindent(
     String text, {
     List<Selection>? selections,
@@ -78,6 +79,7 @@ void main() {
     bool insertSpaces = true,
     bool hasTokens = true,
     IndentationRule? rules,
+    void Function(ITextModel model)? onEdits,
   }) {
     final configurations = TestLanguageConfigurationService();
     addTearDown(configurations.dispose);
@@ -106,19 +108,16 @@ void main() {
       languageIdCodec: codec,
     );
     try {
-      model
-        ..updateOptions(
-          tabSize: tabSize,
-          indentSize: .new(indentSize ?? tabSize),
-          insertSpaces: insertSpaces,
-        )
-        ..pushEditOperations(
-          null,
-          selections == null
-              ? reindentLines(model, configurations)
-              : reindentSelectedLines(model, configurations, selections),
-          null,
-        );
+      model.updateOptions(
+        tabSize: tabSize,
+        indentSize: .new(indentSize ?? tabSize),
+        insertSpaces: insertSpaces,
+      );
+      final edits = selections == null
+          ? reindentLines(model, configurations)
+          : reindentSelectedLines(model, configurations, selections);
+      onEdits?.call(model);
+      model.pushEditOperations(null, edits, null);
       return model.getValue();
     } finally {
       model.dispose();
@@ -323,6 +322,28 @@ class A {
         ),
         'a\n/*\n  b\nc',
       );
+    });
+
+    test('is read only as far as it can change how far it moves', () {
+      for (final (text, last) in const [
+        // It is right already.
+        ('{\n    /*\n     * a\n     * b\n     */\n}', 2),
+        // Its second line has no room, whatever the others have.
+        ('a\n    /*\nb\n c\n*/\nd', 3),
+      ]) {
+        reindent(
+          text,
+          selections: [line(2)],
+          onEdits: (model) => expect(
+            [
+              for (var line = 1; line <= model.lineCount; line++)
+                if (model.tokenization.hasAccurateTokensForLine(line)) line,
+            ],
+            [for (var line = 1; line <= last; line++) line],
+            reason: text,
+          ),
+        );
+      }
     });
 
     test('needs no star, and has lines without text', () {

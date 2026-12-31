@@ -50,6 +50,11 @@ const _groups = <String, List<_Step>>{
       command: ['dart', 'run', 'tools/check_port.dart'],
     ),
     (
+      name: 'overrides that the VM mixes up',
+      directory: '.',
+      command: ['dart', 'run', 'tools/check_shared_overrides.dart'],
+    ),
+    (
       name: 'version of packs',
       directory: '.',
       command: ['dart', 'run', 'tools/pack_version.dart', '--check'],
