@@ -1983,16 +1983,54 @@ class TextModel({
   List<LineInjectedText> getLineInjectedText(
     int lineNumber, {
     int ownerId = 0,
-  }) => [
+  }) => getLinesInjectedText(lineNumber, lineNumber, ownerId: ownerId);
+
+  @override
+  List<LineInjectedText> getLinesInjectedText(
+    int startLineNumber,
+    int endLineNumber, {
+    int ownerId = 0,
+  }) {
+    _assertLineNumber(startLineNumber);
+    _assertLineNumber(endLineNumber);
+    if (_decorationsTrees.hasNone(.injectedText)) {
+      return const []; // As in most texts, and each edit asks.
+    }
+    final result = _injectedText(startLineNumber, endLineNumber, ownerId);
+    if (startLineNumber == endLineNumber ||
+        result.every((it) => it.column <= getLineMaxColumn(it.lineNumber))) {
+      return result;
+    }
+    // An edit has left a decoration between the two characters of a line ending,
+    // and setEol may have made it one character since. The decoration counts only
+    // for a line that it touches elsewhere.
+    return [
+      for (var line = startLineNumber; line <= endLineNumber; line++)
+        ..._injectedText(line, line, ownerId),
+    ];
+  }
+
+  List<LineInjectedText> _injectedText(
+    int startLineNumber,
+    int endLineNumber,
+    int ownerId,
+  ) => [
     for (final text in LineInjectedText.fromDecorations(
       _decorationsTrees.inRange(
-        Range(lineNumber, 1, lineNumber, getLineMaxColumn(lineNumber)),
+        Range(
+          startLineNumber,
+          1,
+          endLineNumber,
+          getLineMaxColumn(endLineNumber),
+        ),
         kinds: const [.injectedText],
         ownerId: ownerId,
         where: _isInjected,
       ),
     ))
-      if (text.lineNumber == lineNumber) text,
+      if (text.lineNumber >= startLineNumber &&
+          text.lineNumber <= endLineNumber)
+        text,
   ];
 
   /// An empty range shows its injected text only if it says so.
@@ -2267,6 +2305,8 @@ class _DecorationsTrees(final TextModel _model) {
   }
 
   IntervalTree _treeOf(IntervalNode node) => _trees[node.options._kind.index];
+
+  bool hasNone(_DecorationKind kind) => _trees[kind.index].isEmpty;
 
   /// How many decorations have something in the glyph margin.
   int marginDecorationCount = 0;

@@ -130,5 +130,8 @@ class const _Lines(
   String getLineContent(int lineNumber) => _lines[lineNumber - 1];
 
   @override
-  List<LineInjectedText>? getLineInjectedText(int lineNumber) => _injected;
+  Map<int, List<LineInjectedText>> getInjectedTexts(List<int> lineNumbers) => {
+    if (_injected.isNotEmpty)
+      for (final lineNumber in lineNumbers) lineNumber: _injected,
+  };
 }

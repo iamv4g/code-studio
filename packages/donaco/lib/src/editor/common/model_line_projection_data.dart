@@ -273,9 +273,9 @@ class const OutputPosition(final int outputLineIndex, final int outputOffset) {
 abstract interface class ILineBreaksComputerContext {
   String getLineContent(int lineNumber);
 
-  /// The texts that are injected into the line. Null stands for none, as an
-  /// empty list does.
-  List<LineInjectedText>? getLineInjectedText(int lineNumber);
+  /// The texts that are injected into the lines [lineNumbers], by their line.
+  /// A line without any is not there.
+  Map<int, List<LineInjectedText>> getInjectedTexts(List<int> lineNumbers);
 }
 
 abstract interface class ILineBreaksComputerFactory {
