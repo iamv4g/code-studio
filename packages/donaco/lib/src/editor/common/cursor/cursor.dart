@@ -237,24 +237,25 @@ class CursorsController._(
     VerticalRevealType verticalType = .simple,
     bool revealsHorizontally = true,
     ScrollType scrollType = .smooth,
-  }) => events.emitViewEvent(switch (_cursors.getViewPositions()) {
-    [final position] => ViewRevealRangeRequestEvent(
-      .fromPositions(position),
-      source: source,
-      isMinimal: isMinimal,
-      verticalType: verticalType,
-      revealsHorizontally: revealsHorizontally,
-      scrollType: scrollType,
-    ),
-    _ => ViewRevealSelectionsRequestEvent(
-      _cursors.getViewSelections(),
-      source: source,
-      isMinimal: isMinimal,
-      verticalType: verticalType,
-      revealsHorizontally: revealsHorizontally,
-      scrollType: scrollType,
-    ),
-  });
+  }) => events.emitViewEvent(
+    _cursors.hasOne
+        ? ViewRevealRangeRequestEvent(
+            .fromPositions(_cursors.primaryCursor.viewState.position),
+            source: source,
+            isMinimal: isMinimal,
+            verticalType: verticalType,
+            revealsHorizontally: revealsHorizontally,
+            scrollType: scrollType,
+          )
+        : ViewRevealSelectionsRequestEvent(
+            _cursors.getViewSelections(),
+            source: source,
+            isMinimal: isMinimal,
+            verticalType: verticalType,
+            revealsHorizontally: revealsHorizontally,
+            scrollType: scrollType,
+          ),
+  );
 
   void revealPrimary(
     ViewModelEventsCollector events,
@@ -374,7 +375,7 @@ class CursorsController._(
     final (:versionId, :states) = _snapshot();
     if (before != null &&
         before.versionId == versionId &&
-        const ListEquality<CursorState>().equals(before.states, states)) {
+        _areEqual(before.states, states)) {
       return false;
     }
 
@@ -403,6 +404,14 @@ class CursorsController._(
           reachedMaxCursorCount: reachedMaxCursorCount,
         ),
       );
+    }
+    return true;
+  }
+
+  static bool _areEqual(List<CursorState> a, List<CursorState> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
     }
     return true;
   }

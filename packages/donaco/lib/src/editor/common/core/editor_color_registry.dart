@@ -291,6 +291,13 @@ const kEditorBracketMatchForeground = ColorContribution.all(
   null,
 );
 
+/// The marks of matching brackets in the overview ruler. Upstream registers it with
+/// the contribution.
+const kEditorOverviewRulerBracketMatchForeground = ColorContribution.all(
+  'editorOverviewRuler.bracketMatchForeground',
+  .hex('#A0A0A0'),
+);
+
 /// Color of the overview ruler border.
 const kEditorOverviewRulerBorder = ColorContribution(
   'editorOverviewRuler.border',
@@ -593,6 +600,7 @@ const _kColors = [
   kEditorBracketMatchBackground,
   kEditorBracketMatchBorder,
   kEditorBracketMatchForeground,
+  kEditorOverviewRulerBracketMatchForeground,
   kEditorOverviewRulerBorder,
   kEditorOverviewRulerBackground,
   kEditorGutter,

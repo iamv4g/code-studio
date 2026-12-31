@@ -195,6 +195,7 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     RenderFinalNewline.off,
     'off',
   ),
+  .matchBrackets: (MatchBrackets.always, MatchBrackets.near, 'near'),
   .renderLineHighlight: (
     RenderLineHighlight.line,
     RenderLineHighlight.gutter,
@@ -463,6 +464,7 @@ final _allSet = EditorOptions(
   experimentalWhitespaceRendering: .off,
   renderControlCharacters: false,
   renderFinalNewline: .off,
+  matchBrackets: .near,
   renderLineHighlight: .gutter,
   renderLineHighlightOnlyWhenFocus: true,
   renderWhitespace: .trailing,
