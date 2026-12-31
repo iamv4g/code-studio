@@ -378,6 +378,7 @@ void main() {
       .columnSelection,
       .comments,
       .copyWithSyntaxHighlighting,
+      .matchBrackets,
       .smartSelect,
       .tabFocusMode,
       // Only the mouse reads these.

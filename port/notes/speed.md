@@ -39,6 +39,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
 - **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
+- **A move of the cursor while a key is held, ahead of time:** 3 to 4 µs and not 1.1, because the pause before the frames around brackets starts anew and the VM takes long for a timer, see above. It is 30 times in a second, and a move that comes alone starts none.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
 - **To compress a character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more. The VM copies each part, and `+` is a call into the runtime. Typing, an input method and deleting backwards do not take this way any more, see [model.md](model.md); what is left are edits in other places of one undo element.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
@@ -1702,6 +1703,21 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 | 1000 cursors: deleteWordPartLeft | 10671889.0 | 7283400.0 | 10533666.7 | 0.68 | 0.99 |
 
 With one cursor the commands that only move it or select take 0.6 to 1.7 µs longer than upstream on the web, and to select a line 0.07 µs longer on the VM. With 1000 cursors, where the work for each cursor counts, they are faster or level. A profile of the web build shows where: to select a line takes 2.19 µs there and 1.22 upstream, and three quarters of the difference are the events of a cursor that has moved. To send them takes 0.48 µs and 0.10, to compare the cursors with those before 0.34 and 0.12, and to show the cursor 0.23 and 0.06. Every key that moves a cursor pays that, not only these commands. To move by a part of a word has another 0.24 µs in the search for the end of a word, which asks for the class of each character. To move selected text takes 1.06 and 1.13 times as long on the web; the port also takes whole characters and touching selections into account.
+
+### Frames around brackets
+
+`bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| no frames, in the same pair | 843.7 | 551.6 | 958.5 | 0.65 | 1.14 |
+| no frames, to another pair | 844.4 | 553.7 | 962.2 | 0.66 | 1.14 |
+| a held key, in the same pair | 1132.4 | 4132.5 | 1350.7 | 3.65 | 1.19 |
+| a held key, to another pair | 1127.3 | 4460.4 | 1360.2 | 3.96 | 1.21 |
+| frames, in the same pair | 18460.6 | 2831.1 | 8510.5 | 0.15 | 0.46 |
+| frames, to another pair | 18633.1 | 3495.1 | 9852.5 | 0.19 | 0.53 |
+
+With the two searches one after the other, each with an object for every pair around the cursor, a move with frames took 10.1 µs ahead of time and 25.1 on the web.
 
 ### Expanding the selection
 

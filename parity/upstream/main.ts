@@ -50,6 +50,7 @@ import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
 import { smartSelect } from './smartSelect.js';
 import { bracketCommands } from './bracketCommands.js';
+import { bracketFrames } from './bracketFrames.js';
 import { caretCommands } from './caretCommands.js';
 import { comments } from './comments.js';
 import { linesOperations } from './linesOperations.js';
@@ -180,6 +181,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	linesLayout,
 	linesOperations,
 	bracketCommands,
+	bracketFrames,
 	caretCommands,
 	smartSelect,
 	comments,

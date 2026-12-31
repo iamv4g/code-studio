@@ -158,4 +158,15 @@ void _addBracketStyles(IColorTheme theme, AddStyle addStyle) {
 /// Who gives styles to the class names of the decorations of the editor.
 ///
 /// A contribution registers its own participant when the application adds it.
-final themingRegistry = ThemingRegistry(const [_addBracketStyles]);
+final themingRegistry = ThemingRegistry(const [
+  _addBracketStyles,
+  _addBracketMatchStyle,
+]);
+
+/// The brackets in frames have their own color before that of their level, if [theme]
+/// has one.
+void _addBracketMatchStyle(IColorTheme theme, AddStyle addStyle) {
+  if (theme.getColor(kEditorBracketMatchForeground) case final color?) {
+    addStyle('bracket-match-inline', ClassStyle(color: color), priority: 1);
+  }
+}

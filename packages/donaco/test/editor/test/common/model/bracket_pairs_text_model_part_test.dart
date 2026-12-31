@@ -429,6 +429,34 @@ void main() {
       expect(columns(6), [1, 2, 3, 5]);
     });
 
+    test('finds the pair at a place or around it together', () {
+      const text = '({(())()})()\n[ (a] ( )\n) (( b';
+      final model = create(text);
+      final withoutTree = BracketPairsTextModelPart(
+        create(text),
+        languages,
+        maxLengthForTree: 0,
+      );
+      addTearDown(withoutTree.dispose);
+      for (final part in [model.bracketPairs, withoutTree]) {
+        var count = 0;
+        for (var line = 1; line <= 3; line++) {
+          for (var i = 1; i <= model.getLineMaxColumn(line); i++) {
+            final position = Position(line, i);
+            final match = part.matchBracket(position);
+            final pair = match ?? part.findEnclosingBrackets(position);
+            expect(
+              part.matchOrFindEnclosingBrackets(position),
+              pair == null ? null : (pair: pair, isAtPosition: match != null),
+              reason: '$position',
+            );
+            if (pair != null) count++;
+          }
+        }
+        expect(count, greaterThan(15));
+      }
+    });
+
     test('counts the equal brackets around a pair', () {
       final model = create('({(())()})()');
       expect(

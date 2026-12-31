@@ -126,6 +126,8 @@ export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
 export 'src/editor/contrib/anchor_select/browser/anchor_select.dart'
     show SelectionAnchor, SelectionAnchorCommands;
+export 'src/editor/contrib/bracket_matching/browser/bracket_frames.dart'
+    show BracketFrames;
 export 'src/editor/contrib/bracket_matching/browser/bracket_matching.dart'
     show BracketCommands;
 export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'

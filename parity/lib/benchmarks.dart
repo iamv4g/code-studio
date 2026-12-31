@@ -16,6 +16,7 @@ Future<void> bundle(String source, String target, {String only = ''}) =>
       '--format=esm',
       // It finds its wasm beside itself.
       '--external:@vscode/diff',
+      '--alias:sinon=./parity/upstream/sinonStandIn.ts',
       '--log-level=warning',
       '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
           '"useDefineForClassFields":false}}',

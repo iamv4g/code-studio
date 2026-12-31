@@ -38,6 +38,9 @@ class BracketPairsTextModelPart(
   BracketPairsTree? _tree;
 
   @override
+  bool get hasTree => _tree != null;
+
+  @override
   void dispose() {
     super.dispose();
     _tree = null;
@@ -197,25 +200,7 @@ class BracketPairsTextModelPart(
       );
     }
 
-    /// The bracket of a pair that is at the position, or null.
-    Range? getBracketAtPosition(BracketPairInfo pair) => [
-      pair.openingBracketRange,
-      pair.closingBracketRange!,
-    ].where((range) => range.containsPosition(position)).firstOrNull;
-
-    final pair = getBracketPairsInRange(Range.fromPositions(position))
-        .where(
-          (pair) =>
-              pair.closingBracketRange != null &&
-              getBracketAtPosition(pair) != null,
-        )
-        .findLastMaxBy(
-          (a, b) => Range.compareRangesUsingStarts(
-            getBracketAtPosition(a),
-            getBracketAtPosition(b),
-          ),
-        );
-    return _toRanges(pair);
+    return _requestTree()?.findPairsAt(position).match;
   }
 
   @override
@@ -231,14 +216,37 @@ class BracketPairsTextModelPart(
       );
     }
 
-    final range = Range.fromPositions(position);
-    return _toRanges(
-      getBracketPairsInRange(range).lastWhereOrNull(
-        (pair) =>
-            pair.closingBracketRange != null &&
-            pair.range.strictContainsRange(range),
-      ),
-    );
+    return _requestTree()?.findPairsAt(position).enclosing;
+  }
+
+  @override
+  ({(Range, Range) pair, bool isAtPosition})? matchOrFindEnclosingBrackets(
+    Position position, [
+    Duration? maxDuration,
+  ]) {
+    position = _textModel.validatePosition(position);
+    final (Range, Range)? match, enclosing;
+    if (_canBuildTree) {
+      (:match, :enclosing) =
+          _requestTree()?.findPairsAt(position) ??
+          (match: null, enclosing: null);
+    } else {
+      final timeLimit = _TimeLimit(maxDuration);
+      match = _untilTime(
+        timeLimit,
+        (timeLimit) => _matchBracket(position, timeLimit),
+      );
+      enclosing = match == null
+          ? _untilTime(
+              timeLimit,
+              (timeLimit) => _findEnclosingBrackets(position, timeLimit),
+            )
+          : null;
+    }
+    return switch (match ?? enclosing) {
+      final pair? => (pair: pair, isAtPosition: match != null),
+      null => null,
+    };
   }
 
   @override

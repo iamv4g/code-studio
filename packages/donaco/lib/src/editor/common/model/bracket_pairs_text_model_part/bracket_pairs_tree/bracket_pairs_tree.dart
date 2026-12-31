@@ -178,6 +178,16 @@ class BracketPairsTree(
     );
   }
 
+  /// The pair of which a bracket is at [position], the one with the later bracket if
+  /// there are two, and the innermost pair around it. Pairs that are not closed do not
+  /// count.
+  ({(Range, Range)? match, (Range, Range)? enclosing}) findPairsAt(
+    Position position,
+  ) {
+    final ast = _flushQueue();
+    return (_PairFinder(.fromPosition(position))..visit(ast, .zero, 0)).result;
+  }
+
   bool hasUnmatchedClosingBracketAfter(
     Position position,
     OpeningBracketKind openingBracket,
@@ -337,6 +347,80 @@ abstract class _Collector(final Length _start, final Length _end) {
 
   bool _touches(Length start, Length end) =>
       start.isLessThanOrEqualTo(_end) && end.isGreaterThanOrEqualTo(_start);
+}
+
+/// Finds the pairs at [_position]. It goes down to there once and makes the ranges of
+/// what it found at the end, not those of each pair around.
+class _PairFinder(final Length _position) {
+  ({PairAstNode node, Length offset, Length bracket})? _match;
+  ({PairAstNode node, Length offset})? _enclosing;
+
+  void visit(AstNode node, Length offset, int level) {
+    if (level > _kMaxLevel) {
+      return;
+    }
+    if (node is! PairAstNode) {
+      for (var i = 0; i < node.childrenLength; i++) {
+        if (offset.isGreaterThan(_position)) {
+          return;
+        }
+        final child = node.getChild(i)!;
+        final end = offset.add(child.length);
+        if (child is! TextAstNode && end.isGreaterThanOrEqualTo(_position)) {
+          visit(child, offset, level);
+        }
+        offset = end;
+      }
+      return;
+    }
+
+    final PairAstNode(:openingBracket, :child, :closingBracket) = node;
+    final childOffset = offset.add(openingBracket.length);
+    final childEnd = childOffset.add(child?.length ?? .zero);
+    if (closingBracket != null) {
+      final end = childEnd.add(closingBracket.length);
+      if (offset.isLessThan(_position) && _position.isLessThan(end)) {
+        _enclosing = (node: node, offset: offset);
+      }
+      final bracket = _position.isLessThanOrEqualTo(childOffset)
+          ? offset
+          : _position.isGreaterThanOrEqualTo(childEnd)
+          ? childEnd
+          : null;
+      if (bracket != null &&
+          (_match?.bracket.isLessThanOrEqualTo(bracket) ?? true)) {
+        _match = (node: node, offset: offset, bracket: bracket);
+      }
+    }
+    if (child != null &&
+        child is! TextAstNode &&
+        childOffset.isLessThanOrEqualTo(_position) &&
+        childEnd.isGreaterThanOrEqualTo(_position)) {
+      visit(child, childOffset, level + 1);
+    }
+  }
+
+  ({(Range, Range)? match, (Range, Range)? enclosing}) get result => (
+    match: switch (_match) {
+      (:final node, :final offset, bracket: _) => _rangesOf(node, offset),
+      null => null,
+    },
+    enclosing: switch (_enclosing) {
+      (:final node, :final offset) => _rangesOf(node, offset),
+      null => null,
+    },
+  );
+
+  static (Range, Range) _rangesOf(PairAstNode node, Length offset) {
+    final PairAstNode(:openingBracket, :child, :closingBracket) = node;
+    final childEnd = offset
+        .add(openingBracket.length)
+        .add(child?.length ?? .zero);
+    return (
+      _rangeOfBracket(openingBracket, offset),
+      _rangeOfBracket(closingBracket!, childEnd),
+    );
+  }
 }
 
 /// The range of a bracket at [offset]. It does not leave its line.

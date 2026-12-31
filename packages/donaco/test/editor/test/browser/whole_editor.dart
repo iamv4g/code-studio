@@ -19,9 +19,10 @@ EditorServices createTestServices({
   void Function(String message) announce = _say,
   List<EditorContribution<IDisposable>> contributions =
       EditorServices.defaultContributions,
+  TestThemeService? themes,
 }) {
   final font = _Font();
-  final themes = TestThemeService();
+  themes ??= TestThemeService();
   final services = EditorServices(
     fontMeasurements: font,
     themes: themes,
@@ -32,7 +33,7 @@ EditorServices createTestServices({
   );
   addTearDown(() {
     services.dispose();
-    themes.dispose();
+    themes!.dispose();
     font.dispose();
   });
   return services;
@@ -47,9 +48,10 @@ CodeEditor createWholeEditor(
   EditorServices? services,
   EditorOptions? options,
   int linesInView = 10,
+  String language = kPlaintextLanguageId,
 }) {
   services ??= createTestServices();
-  final model = services.createText(text);
+  final model = services.createText(text, language: language);
   final editor = CodeEditor(services, text: model, options: options);
   editor.configuration.environment = EditorEnvironment(
     width: 500,
