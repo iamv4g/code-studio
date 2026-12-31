@@ -115,6 +115,45 @@ void main() {
     );
   });
 
+  test('a search from a place on finds the same in each part of a line', () {
+    final model = createTextModel('a\ud83d\ud83d😀b\n\ud83d\ud83d😀');
+    addTearDown(model.dispose);
+    const params = SearchParams(
+      '.',
+      isRegex: true,
+      matchCase: true,
+      wordSeparators: null,
+    );
+    final search = TextModelSearch(model);
+    for (var start = 1; start <= model.getLineMaxColumn(1); start++) {
+      for (var end = 1; end <= model.getLineMaxColumn(2); end++) {
+        final scope = Range(1, start, 2, end);
+        List<String> said(Iterable<FindMatch> found) => [
+          for (final FindMatch(:range, :matches) in found) '$range $matches',
+        ];
+        expect(
+          said(
+            search.findMatchesFrom(
+              params,
+              scope,
+              scope.startPosition,
+              captureMatches: true,
+            ),
+          ),
+          said(
+            search.findMatches(
+              params,
+              scope,
+              captureMatches: true,
+              limitResultCount: 100,
+            ),
+          ),
+          reason: '$scope',
+        );
+      }
+    }
+  });
+
   test('leaves what cannot match a line break as it is', () {
     expect(withoutLineBreaks('[ a]b'), '[ a]b');
     // These are no expressions.

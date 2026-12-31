@@ -233,15 +233,17 @@ class const TextModelSearch(final ITextModel _model) {
         line,
         line == scope.startLineNumber ? scope.startColumn : 1,
       );
-      final text = _model.getValueInRange(
-        .fromPositions(
-          textStart,
-          isMultiLine || line == scope.endLineNumber
-              ? scope.endPosition
-              : Position(line, _model.getLineMaxColumn(line)),
-        ),
-        .lf,
-      );
+      final text = isMultiLine
+          ? _model.getValueInRange(
+              .fromPositions(textStart, scope.endPosition),
+              .lf,
+            )
+          : _model
+                .getLineContent(line)
+                .substring(
+                  textStart.column - 1,
+                  line == scope.endLineNumber ? scope.endColumn - 1 : null,
+                );
       if (budget != null &&
           !(isMultiLine
               ? budget.allowsLength(text.length)
