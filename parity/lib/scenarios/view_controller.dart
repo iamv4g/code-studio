@@ -244,6 +244,11 @@ class _Editor(@override final ViewModel viewModel) implements ICommandEditor {
   @override
   Future<void> useClipboard(ClipboardAction action) =>
       throw UnimplementedError();
+
+  @override
+  T? getContribution<T extends IDisposable>(
+    EditorContribution<T> contribution,
+  ) => null;
 }
 
 class _Log() extends ViewEventHandler {
