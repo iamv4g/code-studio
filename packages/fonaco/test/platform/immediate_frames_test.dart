@@ -459,6 +459,22 @@ void main() {
     expect(engine.lost, isEmpty);
   });
 
+  test('150 ms after another size it draws at once again', () async {
+    await untilTurn();
+    var count = 0;
+    onLook = () => count++;
+    // Without the frame that comes with another size and takes the place.
+    drawer.didChangeMetrics();
+    await time.pass(_kMs * 150 - const Duration(microseconds: 1));
+    drawer.ask();
+    expect(count, 0);
+    await time.pass(const Duration(microseconds: 1));
+    await type(_kMs);
+    expect(count, 1);
+    expect(immediate(), [true]);
+    expect(engine.lost, isEmpty);
+  });
+
   test('a window without any size', () async {
     final view = engine.implicitView!;
     addTearDown(view.resetPhysicalSize);
