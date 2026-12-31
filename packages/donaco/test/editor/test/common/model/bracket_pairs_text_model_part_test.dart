@@ -672,6 +672,27 @@ void main() {
       expect(brackets.findNextBracket(const Position(2, 16)), isNull);
     });
 
+    test('says whether it has a tree, also before it hears of a change', () {
+      final model = create('{}');
+      final brackets = createLimited(model, 3);
+      final heard = <bool>[];
+      store
+        ..add(
+          model.onDidChangeContent.listen((_) => heard.add(brackets.hasTree)),
+        )
+        ..add(model.onDidChangeContent.listen(brackets.handleDidChangeContent));
+      expect(brackets.hasTree, isFalse, reason: 'nobody has asked');
+      brackets.matchBracket(const Position(1, 1));
+      expect(brackets.hasTree, isTrue);
+      for (final hasTree in [true, false]) {
+        model.applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: ' '),
+        ]);
+        expect(brackets.hasTree, hasTree);
+      }
+      expect(heard, [true, false]);
+    });
+
     test('loses its tree when it grows, and gets it back', () {
       final model = create('{}');
       final brackets = createLimited(model, 3);
