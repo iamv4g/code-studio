@@ -874,25 +874,42 @@ void main() {
       for (final it in FindBoxButton.values)
         if (button(it).evaluate().isNotEmpty) it: placeOf(tester, button(it)),
     };
-    const above = <FindBoxButton, Rect>{
-      .toggleReplace: .fromLTWH(0, 4, 18, 62),
-      .matchCase: .fromLTWH(171, 10.5, 20, 20),
-      .wholeWord: .fromLTWH(193, 10.5, 20, 20),
-      .regex: .fromLTWH(215, 10.5, 20, 20),
-      .previous: .fromLTWH(318, 8, 22, 22),
-      .next: .fromLTWH(343, 8, 22, 22),
-      .inSelection: .fromLTWH(368, 8, 22, 22),
-      .close: .fromLTWH(393, 9, 22, 22),
+    double widthOf(String text) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: tester.widget<Text>(find.text(text)).style,
+        ),
+        textDirection: .ltr,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width.ceilToDouble();
+    }
+
+    // The field gets what the count leaves. Its text is not as wide on each system: it
+    // takes 72 pixels on macOS and 73 on Linux.
+    final end = 309 - widthOf('No results');
+    expect(end, inInclusiveRange(236, 237));
+    final above = <FindBoxButton, Rect>{
+      .toggleReplace: const .fromLTWH(0, 4, 18, 62),
+      .matchCase: .fromLTWH(end - 66, 10.5, 20, 20),
+      .wholeWord: .fromLTWH(end - 44, 10.5, 20, 20),
+      .regex: .fromLTWH(end - 22, 10.5, 20, 20),
+      .previous: const .fromLTWH(318, 8, 22, 22),
+      .next: const .fromLTWH(343, 8, 22, 22),
+      .inSelection: const .fromLTWH(368, 8, 22, 22),
+      .close: const .fromLTWH(393, 9, 22, 22),
     };
-    const beside = <FindBoxButton, Rect>{
-      .preserveCase: .fromLTWH(215, 39.5, 20, 20),
-      .replace: .fromLTWH(240, 37, 22, 22),
-      .replaceAll: .fromLTWH(265, 37, 22, 22),
+    final beside = <FindBoxButton, Rect>{
+      .preserveCase: .fromLTWH(end - 22, 39.5, 20, 20),
+      .replace: .fromLTWH(end + 3, 37, 22, 22),
+      .replaceAll: .fromLTWH(end + 28, 37, 22, 22),
     };
     expect(buttons(), {...above, ...beside});
     final fields = find.byType(BoxField);
-    expect(placeOf(tester, fields.first), const Rect.fromLTWH(26, 8, 211, 25));
-    expect(placeOf(tester, fields.last), const Rect.fromLTWH(26, 37, 211, 25));
+    expect(placeOf(tester, fields.first), Rect.fromLTRB(26, 8, end, 33));
+    expect(placeOf(tester, fields.last), Rect.fromLTRB(26, 37, end, 62));
     expect(tester.widget<BoxField>(fields.first).coveredWidth, 66);
     expect(tester.widget<BoxField>(fields.last).coveredWidth, 22);
     expect(
@@ -917,14 +934,9 @@ void main() {
       themes.colorTheme.getColor(kErrorForeground)!.toUi(),
     );
     final place = placeOf(tester, find.text('No results'));
-    expect(place.topLeft, const Offset(242, 10));
-    final text = TextPainter(
-      text: TextSpan(text: 'No results', style: count.style),
-      textDirection: .ltr,
-    )..layout();
+    expect(place.topLeft, Offset(end + 5, 10));
     // With 2 pixels before it.
-    expect(place.width, text.width.ceil() + 3 - 2);
-    text.dispose();
+    expect(place.width, widthOf('No results') + 3 - 2);
     await type(tester, 'foo');
     expect(placeOf(tester, find.text('1 of 2')).size, Size(place.width, 23));
     expect(
