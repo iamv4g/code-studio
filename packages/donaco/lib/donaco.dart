@@ -116,11 +116,19 @@ export 'src/editor/common/view_layout/lines_layout.dart' show WhitespaceId;
 export 'src/editor/common/view_model/view_model_impl.dart' show ViewState;
 export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
+export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'
+    show CaretCommands;
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'
     show ClipboardCommand, ClipboardCommands;
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
+export 'src/editor/contrib/insert_final_new_line/browser/insert_final_new_line.dart'
+    show FinalNewLineCommands;
+export 'src/editor/contrib/line_selection/browser/line_selection.dart'
+    show LineSelectionCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
+export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
+    show WordPartCommands;
 export 'src/nls.dart' show MessageLookup, messageLookup;
 export 'src/platform/accessibility/common/accessibility.dart';
 export 'src/platform/configuration/common/configuration.dart';
