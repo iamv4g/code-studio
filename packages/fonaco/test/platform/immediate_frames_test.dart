@@ -95,9 +95,8 @@ void main() {
 
   /// Types a letter, and gives the text with it.
   Future<String> type([Duration rest = Duration.zero]) async {
-    text.value = '${++letterCount}';
+    final result = text.value = '${++letterCount}';
     drawer.ask();
-    final result = text.value;
     await time.pass(rest);
     return result;
   }
@@ -132,7 +131,7 @@ void main() {
   });
 
   // Windows gives a window its new size in the middle of the look, and the engine draws
-  // it before the look is over.
+  // it before the look is over. See also the next test.
   for (final isSecondLetter in [false, true]) {
     final what = isSecondLetter ? 'and a letter after it' : '';
     test('a frame that comes during the look is the picture $what', () async {
@@ -156,6 +155,18 @@ void main() {
       expect(immediate().last, isTrue);
     });
   }
+
+  test('it looks for more keys at once, and not within a timer', () async {
+    await untilTurn();
+    var count = 0;
+    onLook = () => count++;
+    text.value = '${++letterCount}';
+    drawer.ask();
+    expect(count, 1);
+    await time.pass(_kMs * 400);
+    expect(count, 1);
+    expect(immediate(), [true]);
+  });
 
   test('nothing new needs no picture', () async {
     drawer.ask();

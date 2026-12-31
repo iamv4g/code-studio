@@ -170,9 +170,18 @@ class ImmediateFrameDrawer({
 
   /// Draws what the framework wants to draw, if there is a place for it. Otherwise it
   /// comes with the next frame of the engine, as always.
+  ///
+  /// It looks for more keys here, while the letter is handled, and not in [_begin]. In
+  /// that look Windows can give the window a new size, and then the engine waits for a
+  /// picture of it. Within a timer that could not come before the look is over.
   void ask() {
     _typedAt = _now();
-    if (isWorking && _hasPlace) {
+    if (!isWorking || !_hasPlace) {
+      return;
+    }
+    if (_hasMoreKeys()) {
+      _waitForKey();
+    } else {
       _drawSoon();
     }
   }
@@ -190,19 +199,6 @@ class ImmediateFrameDrawer({
         // The picture for trial may get lost, so it must not have anything new.
         _binding.hasScheduledFrame == isTrial) {
       return;
-    }
-    if (!isTrial) {
-      final beganAt = _beganAt;
-      if (_hasMoreKeys()) {
-        _waitForKey();
-        return;
-      }
-      // Windows can give the window a new size during that look, and the engine then
-      // draws frames in the middle of it. Nothing of the above holds any more, and the
-      // timer for [_draw] may have been passed over. What is new has its frame.
-      if (_beganAt != beganAt) {
-        return;
-      }
     }
     if (isTrial) {
       _trust = .onTrial;
