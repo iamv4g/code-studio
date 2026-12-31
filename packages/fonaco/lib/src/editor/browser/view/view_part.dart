@@ -51,8 +51,9 @@ abstract class ViewPart(final ViewContext context) extends ViewEventHandler {
 /// The box nearest to [box] whose edges are whole pixels of a screen that has
 /// [pixelRatio] of them for each of ours.
 Rect snapToPixels(Rect box, double pixelRatio) {
+  // A half goes down, as that of a text, also above the editor.
   double snapped(double value) =>
-      (value * pixelRatio).roundToDouble() / pixelRatio;
+      (value * pixelRatio + 0.5).floorToDouble() / pixelRatio;
   return Rect.fromLTRB(
     snapped(box.left),
     snapped(box.top),

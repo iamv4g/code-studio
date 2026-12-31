@@ -15,6 +15,7 @@ import 'package:fonaco/src/editor/browser/config/char_width_reader.dart';
 import 'package:fonaco/src/editor/browser/config/font_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/glyph_atlas.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/view_line.dart';
 
 import '../../../../support/test_font.dart';
@@ -312,7 +313,7 @@ void main() {
               400,
               (canvas) => canvas.drawParagraph(
                 paragraph,
-                Offset(-from, 22 - paragraph.alphabeticBaseline),
+                Offset(-from, 22 - paragraph.paintedBaseline),
               ),
             ),
             reason: '$from, $hasOtherFonts, $hasLigatures',
@@ -553,7 +554,7 @@ void main() {
             200,
             (canvas) => canvas.drawParagraph(
               paragraph,
-              Offset(60 - left, 22 - paragraph.alphabeticBaseline),
+              Offset(60 - left, 22 - paragraph.paintedBaseline),
             ),
           ),
           reason: '$count, $hasTokenOfItsOwn',
@@ -2274,7 +2275,7 @@ void main() {
     final expected = await draw(260, (canvas) {
       canvas
         ..drawPaint(Paint()..color = _kGreen)
-        ..drawParagraph(label, Offset(5, 22 - label.alphabeticBaseline));
+        ..drawParagraph(label, Offset(5, 22 - label.paintedBaseline));
     });
     for (var y = 4; y < 27; y++) {
       for (var x = 3; x < 259; x++) {
@@ -2360,11 +2361,37 @@ void main() {
   });
 
   test('puts the characters on a whole pixel of the screen', () {
-    for (final height in [20.0, 25.0, 27.0, 40.0]) {
-      final baseline = typesetter.baselineIn(height);
-      expect(baseline * 2, (baseline * 2).roundToDouble());
-      // The font is 1020/1000 em high above and 300/1000 em below.
-      expect(baseline, closeTo((height + 20.4 - 6) / 2, 0.26));
+    // The font reaches 40.8 pixels up and 12 down here, for which Chrome takes 41
+    // and 12. The smaller half of what is left is above them.
+    for (final (height, below) in [
+      (20.0, 41 - 7),
+      (25.0, 41 - 2),
+      (27.0, 41 + 0),
+      (40.0, 41 + 13),
+    ]) {
+      final baseline = typesetter.baselineIn(height) * 2;
+      expect(baseline.floor(), below);
+      // So little that nobody sees it, but the errors of the engine are smaller.
+      expect(baseline - below, 1 / 256);
+    }
+  });
+
+  test('leaves the gap out that a font asks for between lines', () async {
+    // As Monaco has it. The engine would put half of it on each side.
+    await loadTestFontWithGap('gap', 200);
+    double reachOf(String family) {
+      final paragraph = (ParagraphBuilder(
+        ParagraphStyle(fontFamily: family, fontSize: 20),
+      )..addText('x')).build()..layout(const ParagraphConstraints(width: 100));
+      final result = paragraph.alphabeticBaseline;
+      paragraph.dispose();
+      return result;
+    }
+
+    expect(reachOf('gap') - reachOf(kTestFontFamily), closeTo(2, 1e-3));
+    for (final family in [kTestFontFamily, 'gap']) {
+      final it = typesetterOf(fontOf(20, family: family));
+      expect(it.baselineIn(24) * 2, 38 + 1 / 256, reason: family);
     }
   });
 

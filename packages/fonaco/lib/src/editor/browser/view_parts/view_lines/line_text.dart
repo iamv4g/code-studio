@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../../config/font_style.dart';
 import 'glyph_atlas.dart';
+import 'painted_baseline.dart';
 
 /// How the characters of a part of a line look.
 @immutable
@@ -111,6 +112,14 @@ class FontWidths() {
 
 typedef _FontStyle = ({bool isBold, bool isItalic});
 
+/// How many pixels each baseline is further down than it should be.
+///
+/// With 1.5 pixels for each point every other line of 19 points begins in the middle
+/// of a pixel. Chrome and the engine then take the lower row, but the engine computes
+/// with small errors, and these could decide for each line, or for a line and its
+/// number, in another way. This is more than they are, and too little to be seen.
+const _kNudge = 1 / 256;
+
 /// Makes lines ready to be drawn in one font and with one set of colors.
 ///
 /// This file alone knows how a line is drawn.
@@ -133,14 +142,27 @@ class LineTypesetter({
   final Map<String, PartStyle> _styles = {};
   final Map<({PartStyle style, bool isMark}), TextStyle> _textStyles = {};
 
-  late final ({double ascent, double descent, double baseline}) _metrics = () {
-    final paragraph = _layout(const [_Run('0', PartStyle())], .ltr);
-    final LineMetrics(:ascent, :descent) = paragraph
-        .computeLineMetrics()
-        .single;
-    final baseline = paragraph.alphabeticBaseline;
+  /// How far the font reaches up and down from the baseline.
+  ///
+  /// Some fonts ask for a gap between two lines, such as Monaco. `LineMetrics` has
+  /// half of it on each side, a browser leaves it out of a line whose height is
+  /// given. The engine does that when nothing is added above and below the text.
+  late final ({double ascent, double descent}) _metrics = () {
+    final paragraph = _layout(
+      const [_Run('0', PartStyle())],
+      .ltr,
+      heightBehavior: const TextHeightBehavior(
+        applyHeightToFirstAscent: false,
+        applyHeightToLastDescent: false,
+      ),
+    );
+    final Paragraph(:alphabeticBaseline, :ideographicBaseline) = paragraph;
     paragraph.dispose();
-    return (ascent: ascent, descent: descent, baseline: baseline);
+    return (
+      ascent: alphabeticBaseline,
+      // This one is where the characters end below.
+      descent: ideographicBaseline - alphabeticBaseline,
+    );
   }();
 
   /// How far the engine draws a text to the right of where it is put: half of the
@@ -150,12 +172,21 @@ class LineTypesetter({
   /// Whether there is space between letters.
   late final bool _hasSpace = font.letterSpacing != 0;
 
-  /// How far below the top of a line of this height its characters stand: a
-  /// whole number of the pixels of the screen, so that all lines are as sharp.
+  /// How far below the top of a line of this height its characters stand.
+  ///
+  /// That is a whole number of the pixels of the screen, so that all lines are as
+  /// sharp, and the one that Chrome takes: it rounds how far the font reaches up and
+  /// down, each by itself, and gives the smaller half of what is left to the top.
+  ///
+  /// [_kNudge] comes to it.
   double baselineIn(double lineHeight) {
-    final (:ascent, :descent, baseline: _) = _metrics;
-    final baseline = (lineHeight + ascent - descent) / 2;
-    return (baseline * font.pixelRatio).roundToDouble() / font.pixelRatio;
+    final FontInfo(:pixelRatio) = font;
+    final (:ascent, :descent) = _metrics;
+    final up = (ascent * pixelRatio).roundToDouble();
+    final down = (descent * pixelRatio).roundToDouble();
+    // 21 points with 1.1 pixels for each are not exactly 23.1.
+    final left = lineHeight * pixelRatio - up - down + 1e-6;
+    return (up + (left / 2).floorToDouble() + _kNudge) / pixelRatio;
   }
 
   /// What draws plain text, or null if the font joins letters or has space between
@@ -170,7 +201,6 @@ class LineTypesetter({
           cell: _cell,
           ascent: _metrics.ascent,
           descent: _metrics.descent,
-          reported: _metrics.baseline,
           layout: _layoutWith(
             LineTypesetter(
               font: font,
@@ -381,12 +411,17 @@ class LineTypesetter({
     return width;
   }
 
-  Paragraph _layout(List<_Item> items, TextDirection direction) {
+  Paragraph _layout(
+    List<_Item> items,
+    TextDirection direction, {
+    TextHeightBehavior? heightBehavior,
+  }) {
     final builder = ParagraphBuilder(
       ParagraphStyle(
         // The width has no end, so that nothing can be at the right side.
         textAlign: .left,
         textDirection: direction,
+        textHeightBehavior: heightBehavior,
       ),
     );
     for (final item in items) {
@@ -1133,7 +1168,7 @@ class _Piece(final int start) {
     final paragraph = _paragraphOf(line);
     canvas.drawParagraph(
       paragraph,
-      Offset(-indentWith(line), -paragraph.alphabeticBaseline),
+      Offset(-indentWith(line), -paragraph.paintedBaseline),
     );
     final gaps = [
       for (final item in items)
@@ -1153,7 +1188,7 @@ class _Piece(final int start) {
           text,
           Offset(
             boxes[i].left + indent - indentWith(line) - typesetter._indent,
-            -text.alphabeticBaseline,
+            -text.paintedBaseline,
           ),
         );
         text.dispose();
@@ -1207,7 +1242,7 @@ class _OverflowButton(
   /// It is higher than the text and may reach into the lines around it. The text
   /// counts with whole pixels, as in a browser, so that the border is sharp.
   void paint(Canvas canvas, Offset origin) {
-    final (:ascent, :descent, baseline: _) = _typesetter._metrics;
+    final (:ascent, :descent) = _typesetter._metrics;
     final box = Rect.fromLTRB(
       origin.dx,
       origin.dy - ascent.roundToDouble() - _margin,
@@ -1236,7 +1271,7 @@ class _OverflowButton(
       _paragraph,
       origin.translate(
         _margin - _typesetter._indent,
-        -_paragraph.alphabeticBaseline,
+        -_paragraph.paintedBaseline,
       ),
     );
   }
@@ -1261,7 +1296,7 @@ class LineLabel._(
         _paragraph,
         origin.translate(
           -_typesetter._indent,
-          _typesetter.baselineIn(lineHeight) - _paragraph.alphabeticBaseline,
+          _typesetter.baselineIn(lineHeight) - _paragraph.paintedBaseline,
         ),
       );
 

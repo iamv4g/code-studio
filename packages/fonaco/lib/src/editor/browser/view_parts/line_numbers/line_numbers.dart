@@ -258,6 +258,7 @@ class LineNumbersOverlay(
         Paint()..color = background,
       );
     }
+    final (:top, :height) = exactPlaceOf(lineNumber);
     label.paint(
       canvas,
       Offset(
@@ -265,9 +266,9 @@ class LineNumbersOverlay(
             ? left
             // One that is too wide goes on to the right.
             : left + math.max(0, lineNumbersWidth - label.width),
-        box.top,
+        top,
       ),
-      lineHeight: box.height,
+      lineHeight: height,
     );
   }
 }
