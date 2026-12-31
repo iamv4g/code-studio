@@ -1789,6 +1789,7 @@ With 1000 cursors, and to type or delete, nothing changed: there the work for ea
 | 100000 lines, wrong: reindentlines | 903860167.0 | 609896000.0 | 380423000.0 | 0.67 | 0.42 |
 | 100000 lines, wrong: reindentselectedlines | 28990.4 | 11616.0 | 20440.9 | 0.40 | 0.71 |
 | 100000 lines, wrong: reindentselectedlines, 1000 cursors | 34412333.0 | 17627000.0 | 23674500.0 | 0.51 | 0.69 |
+| 100 lines, wrong: indent what is pasted | 445745.8 | 312416.7 | 406590.2 | 0.70 | 0.91 |
 | 100000 lines, wrong: indent what is pasted | 147800000.0 | 122000000.0 | 125900000.0 | 0.83 | 0.85 |
 
 - **Convert Indentation to Tabs and a paste that indents what is pasted** were behind in a large text until 2026-12-31, see "Many places changed by one command". The rows of these two are from that day, the others from before.
