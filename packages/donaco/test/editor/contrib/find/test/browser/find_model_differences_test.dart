@@ -57,6 +57,15 @@ void main() {
       if (it.options.description == part) it.range,
   ];
 
+  test('marks nothing any more when it ends while it replaces', () {
+    final (editor, _, model) = create('a a', 'a', replaceString: 'aa');
+    expect(marked(editor), hasLength(2));
+    editor.onDidChangeContent.listen((_) => model.dispose());
+    model.replaceAll();
+    expect(editor.text.getValue(), 'aa aa');
+    expect(marked(editor), isEmpty);
+  });
+
   test('goes to a match and shows it', () {
     final (editor, state, model) = create('a\n' * 100, 'a');
     final revealed = RevealedRanges(editor);
