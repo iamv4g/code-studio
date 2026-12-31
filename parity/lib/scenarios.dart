@@ -7,6 +7,7 @@ import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
 import 'scenarios/block_decorations.dart';
 import 'scenarios/bracket_commands.dart';
+import 'scenarios/bracket_frames.dart';
 import 'scenarios/bracket_parser.dart';
 import 'scenarios/bracket_tree.dart';
 import 'scenarios/cancellation.dart';
@@ -41,6 +42,7 @@ import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indent_guides.dart';
 import 'scenarios/indentation.dart';
+import 'scenarios/indentation_commands.dart';
 import 'scenarios/interval_tree.dart';
 import 'scenarios/language_features.dart';
 import 'scenarios/language_registry.dart';
@@ -150,6 +152,7 @@ const scenarios = <Scenario>[
   CursorTypingScenario(),
   CursorWordsScenario(),
   IndentationScenario(),
+  IndentationCommandsScenario(),
   CursorsScenario(),
   DebounceScenario(),
   DiffAlgorithmsScenario(),
@@ -178,6 +181,7 @@ const scenarios = <Scenario>[
   LinesLayoutScenario(),
   LinesOperationsScenario(),
   BracketCommandsScenario(),
+  BracketFramesScenario(),
   CaretCommandsScenario(),
   SmartSelectScenario(),
   CommentsScenario(),

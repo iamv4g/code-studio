@@ -104,6 +104,17 @@ enum RenderValidationDecorations {
 /// when the text ends with a line break.
 enum RenderFinalNewline { off, on, dimmed }
 
+/// Which brackets have a frame.
+enum MatchBrackets {
+  never,
+
+  /// Those of the pair of which one is at the cursor.
+  near,
+
+  /// Also those of the pair around the cursor.
+  always,
+}
+
 /// Where the line of the cursor is highlighted.
 enum RenderLineHighlight {
   none,
@@ -1061,6 +1072,13 @@ enum EditorOption<T> {
   autoIndent<EditorAutoIndentStrategy>(
     _EnumOption(.full, EditorAutoIndentStrategy.values),
   ),
+
+  /// Whether a text that is pasted gets the indentation of its new place. It needs
+  /// [autoIndent] to be [EditorAutoIndentStrategy.full].
+  autoIndentOnPaste<bool>(_BoolOption(false)),
+
+  /// Whether [autoIndentOnPaste] counts in a string too.
+  autoIndentOnPasteWithinString<bool>(_BoolOption(true)),
   autoSurround<EditorAutoSurroundStrategy>(
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
@@ -1071,6 +1089,7 @@ enum EditorOption<T> {
       fromSettings: EditorSmartSelectOptions._fromSettings,
     ),
   ),
+  matchBrackets<MatchBrackets>(_EnumOption(.always, MatchBrackets.values)),
   comments<EditorCommentsOptions>(
     _ObjectOption(
       EditorCommentsOptions(),
@@ -1985,10 +2004,13 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoClosingEditStrategy? autoClosingOvertype,
     EditorAutoClosingStrategy? autoClosingQuotes,
     EditorAutoIndentStrategy? autoIndent,
+    bool? autoIndentOnPaste,
+    bool? autoIndentOnPasteWithinString,
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
     EditorCommentsOptions? comments,
     EditorSmartSelectOptions? smartSelect,
+    MatchBrackets? matchBrackets,
     bool? folding,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
@@ -2087,10 +2109,13 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoClosingOvertype: ?autoClosingOvertype,
          .autoClosingQuotes: ?autoClosingQuotes,
          .autoIndent: ?autoIndent,
+         .autoIndentOnPaste: ?autoIndentOnPaste,
+         .autoIndentOnPasteWithinString: ?autoIndentOnPasteWithinString,
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
          .comments: ?comments,
          .smartSelect: ?smartSelect,
+         .matchBrackets: ?matchBrackets,
          .folding: ?folding,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,

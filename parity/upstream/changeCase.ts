@@ -10,13 +10,15 @@ export function replaceEachUnderscore(): void {
 
 const actions = [UpperCaseAction, LowerCaseAction, TitleCaseAction, SnakeCaseAction, CamelCaseAction, PascalCaseAction, KebabCaseAction].map(action => new action() as any);
 
-export function changeCase(input: number | string): unknown {
+/** Takes a text, the number of a block of characters, or a list of characters. */
+export function changeCase(input: number | string | number[]): unknown {
 	replaceEachUnderscore();
 	let text = '';
 	if (typeof input === 'string') {
 		text = input;
 	} else {
-		for (let i = input * kBlockLength; i < (input + 1) * kBlockLength; i++) {
+		const block = typeof input === 'number' ? Array.from({ length: kBlockLength }, (_, i) => input * kBlockLength + i) : input;
+		for (const i of block) {
 			if (i < 0xd800 || i > 0xdfff) {
 				text += `a${String.fromCodePoint(i)}Bb ${String.fromCodePoint(i)}c-aΣ${String.fromCodePoint(i)}a ${String.fromCodePoint(i)}Σ `;
 			}

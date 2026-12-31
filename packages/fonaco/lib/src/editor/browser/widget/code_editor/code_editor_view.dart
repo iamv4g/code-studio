@@ -17,6 +17,7 @@ import '../../view_parts/glyph_margin/glyph_margin_widget_layer.dart';
 import '../../view_parts/overlay_widgets/overlay_widget_layer.dart';
 import '../../view_parts/view_lines/line_text.dart';
 import '../../view_parts/view_zones/zone_widgets.dart';
+import 'contributed_styles.dart';
 
 /// Shows an [editor], and gives it the keyboard and the mouse.
 ///
@@ -35,6 +36,8 @@ class const CodeEditorView({
   final PartStyle? Function(String className)? styleOfDecoration,
 
   /// The look of the boxes of decorations, by their class, asked at the same times.
+  /// Those of the editor's own parts have a look without it, see
+  /// [contributedBoxStyle].
   final DecorationStyle? Function(String className)? boxStyleOfDecoration,
 
   /// What is shown in a zone of [CodeEditor.zones], or null for nothing.
@@ -222,7 +225,11 @@ class _CodeEditorViewState extends State<CodeEditorView> {
           styleOfDecoration: (className) =>
               widget.styleOfDecoration?.call(className),
           boxStyleOfDecoration: (className) =>
-              widget.boxStyleOfDecoration?.call(className),
+              widget.boxStyleOfDecoration?.call(className) ??
+              contributedBoxStyle(
+                className,
+                _editor.services.themes.colorTheme,
+              ),
         );
 
   /// The widgets have the view until they are built again.

@@ -95,6 +95,8 @@ extension type const Length._(int _value) {
 
   bool isLessThanOrEqualTo(Length other) => _value <= other._value;
 
+  bool isGreaterThan(Length other) => _value > other._value;
+
   bool isGreaterThanOrEqualTo(Length other) => _value >= other._value;
 
   int compareTo(Length other) => _value - other._value;

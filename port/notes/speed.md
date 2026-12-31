@@ -39,6 +39,7 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 
 - **Edited lines, ahead of time:** a line that was edited in one place has 2 or 3 pieces. To find and join it takes 1.6 times as long as upstream in a large file and 2.8 times in one of 100 lines, and 1.4 to 1.6 times with reading its characters in the small one. This is the copy above. On the web such a line takes 1.3 times as long in the small file and less than upstream in the large one. A line that nobody edited is read faster than upstream.
 - **To fire an event, ahead of time:** 3 to 5 ns more for each listener. The call of a closure is not inlined, and the value is checked against the type of the listener, because emitters of different types may share a queue.
+- **A move of the cursor while a key is held, ahead of time:** 3 to 4 µs and not 1.1, because the pause before the frames around brackets starts anew and the VM takes long for a timer, see above. It is 30 times in a second, and a move that comes alone starts none.
 - **Stores and maps of disposables:** the port has a list with a hash table, and a map with a linked list, where upstream has the `Set` and the `Map` of V8. A store with 2 elements is as fast as upstream on the web. One with 100 takes 1.5 to 1.6 times as long on the VM, and a map with 2, which has to allocate an entry for each key, 1.8 times on the VM and 2.6 times on the web. The collections of Dart cannot change while something iterates over them.
 - **To compress a character into the change before it:** 2.5 to 2.9 times as long as upstream on the VM and 1.7 times on the web, that is 40 to 120 ns more. The VM copies each part, and `+` is a call into the runtime. Typing, an input method and deleting backwards do not take this way any more, see [model.md](model.md); what is left are edits in other places of one undo element.
 - **To push an element onto the undo stack:** 23 to 29 ns more on the VM, 14 to 19 ns on the web, once for each step of the undo stack. An element is an object with two lists.
@@ -1703,6 +1704,21 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 
 With one cursor the commands that only move it or select take 0.6 to 1.7 µs longer than upstream on the web, and to select a line 0.07 µs longer on the VM. With 1000 cursors, where the work for each cursor counts, they are faster or level. A profile of the web build shows where: to select a line takes 2.19 µs there and 1.22 upstream, and three quarters of the difference are the events of a cursor that has moved. To send them takes 0.48 µs and 0.10, to compare the cursors with those before 0.34 and 0.12, and to show the cursor 0.23 and 0.06. Every key that moves a cursor pays that, not only these commands. To move by a part of a word has another 0.24 µs in the search for the end of a word, which asks for the class of each character. To move selected text takes 1.06 and 1.13 times as long on the web; the port also takes whole characters and touching selections into account.
 
+### Frames around brackets
+
+`bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| no frames, in the same pair | 843.7 | 551.6 | 958.5 | 0.65 | 1.14 |
+| no frames, to another pair | 844.4 | 553.7 | 962.2 | 0.66 | 1.14 |
+| a held key, in the same pair | 1132.4 | 4132.5 | 1350.7 | 3.65 | 1.19 |
+| a held key, to another pair | 1127.3 | 4460.4 | 1360.2 | 3.96 | 1.21 |
+| frames, in the same pair | 18460.6 | 2831.1 | 8510.5 | 0.15 | 0.46 |
+| frames, to another pair | 18633.1 | 3495.1 | 9852.5 | 0.19 | 0.53 |
+
+With the two searches one after the other, each with an object for every pair around the cursor, a move with frames took 10.1 µs ahead of time and 25.1 on the web.
+
 ### Expanding the selection
 
 `smart_select`: a text that is one pair of brackets as a whole, with the cursor in its middle. A row sets the cursor and expands the selection once or ten times, in nanoseconds. The medians of five runs on 2026-12-31 on an M1 Pro that was in use, load 7 to 10.
@@ -1715,6 +1731,42 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 | 100000 lines: 10 times | 127990500.0 | 17563.3 | 25445.1 | 0.00 | 0.00 |
 
 Upstream goes from bracket to bracket through the text and stops after about 60 ms in one direction. The port asks the tree of all pairs, which the text keeps for its colors too. The tree was there already in each row; a text of which nobody has asked for brackets yet builds it with the first step. After the first step both keep the ranges.
+
+Since then the events of a moved cursor cost less: no copy of the list of listeners for each batch, no list for the one cursor to show, and plain loops where a general comparison of lists or an iterator was used. Before and after in turn, medians of three runs on the same machine, load 5, in µs:
+
+| 1 cursor | Web before | Web after | AOT before | AOT after |
+|---|---:|---:|---:|---:|
+| expandLineSelection | 2.44 | 1.96 | 1.45 | 1.27 |
+| cursorWordPartLeft | 3.41 | 2.88 | 1.87 | 1.73 |
+| cursorWordPartRight | 3.83 | 3.24 | 2.11 | 1.97 |
+| moveCarretLeftAction | 21.9 | 19.7 | 11.0 | 11.0 |
+| deleteWordPartLeft | 18.0 | 16.5 | 8.5 | 8.3 |
+
+With 1000 cursors, and to type or delete, nothing changed: there the work for each cursor or the text is what counts. What is left of the difference on the web is spread over many small functions.
+
+### Indentation
+
+`indentation_commands`. A row is one command with its step to undo, which is taken back, in nanoseconds. "Right" is a text in which every line has the indentation that it should have, and "wrong" one in which none but the first has it.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, right: reindentlines | 817428.0 | 458371.0 | 119522.8 | 0.56 | 0.15 |
+| 100 lines, right: reindentselectedlines | 12790.3 | 4958.6 | 2757.0 | 0.39 | 0.22 |
+| 100 lines, right: indentationToTabs | 496414.3 | 283217.0 | 394848.5 | 0.57 | 0.80 |
+| 100 lines, right: indentationToSpaces | 689592.3 | 24215.7 | 30438.0 | 0.04 | 0.04 |
+| 100 lines, wrong: reindentlines | 992336.0 | 681644.4 | 512642.9 | 0.69 | 0.52 |
+| 100 lines, wrong: reindentselectedlines | 72538.9 | 11872.4 | 19469.1 | 0.16 | 0.27 |
+| 100000 lines, right: reindentlines | 899733583.0 | 478980000.0 | 123291000.0 | 0.53 | 0.14 |
+| 100000 lines, right: reindentselectedlines | 13041.2 | 5179.9 | 3094.7 | 0.40 | 0.24 |
+| 100000 lines, right: reindentselectedlines, 1000 cursors | 13172708.3 | 5102666.7 | 2517916.7 | 0.39 | 0.19 |
+| 100000 lines, right: indentationToTabs | 149939417.0 | 156336000.0 | 198110000.0 | 1.04 | 1.32 |
+| 100000 lines, right: indentationToSpaces | 152799708.0 | 6968600.0 | 12798000.0 | 0.05 | 0.08 |
+| 100000 lines, wrong: reindentlines | 903860167.0 | 609896000.0 | 380423000.0 | 0.67 | 0.42 |
+| 100000 lines, wrong: reindentselectedlines | 28990.4 | 11616.0 | 20440.9 | 0.40 | 0.71 |
+| 100000 lines, wrong: reindentselectedlines, 1000 cursors | 34412333.0 | 17627000.0 | 23674500.0 | 0.51 | 0.69 |
+
+- **Convert Indentation to Tabs is behind in a large text:** 156 ms against 150 on the VM and 198 on the web, for 80000 edits. Finding the edits takes 12 ms of 114 on the VM and 18 of 254 on the web of another machine, after each indentation is converted only once. About two thirds of the whole is the model, which makes one operation out of each edit, as with the commands for comments. A user does this once for a file. With 100 lines the port is ahead.
+- **The indentation of a text that is right** needs an answer of four regular expressions for each line, which is what most of the time goes into. They are slower on the VM than in V8, see "Which of many expressions matches first". So each line is looked at once, and a rule is only asked when its answer counts. The first version, which asked as upstream does, was at 1.35 for the selected lines of a text that is right, and now is at 0.40.
 
 ### Providers for a text
 

@@ -375,9 +375,12 @@ void main() {
     // They are not part of the configuration: those who need them ask the
     // options.
     const without = <EditorOption<Object?>>{
+      .autoIndentOnPaste,
+      .autoIndentOnPasteWithinString,
       .columnSelection,
       .comments,
       .copyWithSyntaxHighlighting,
+      .matchBrackets,
       .smartSelect,
       .tabFocusMode,
       // Only the mouse reads these.

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../../base/common/lifecycle.dart';
+import '../../platform/quickinput/common/quick_input.dart';
 import '../common/core/edit_operation.dart';
 import '../common/core/selection.dart';
 import '../common/editor_common.dart';
@@ -36,6 +37,9 @@ abstract interface class ICommandEditor {
   /// The value of the setting [name] of the application for this text, or null if
   /// there is none. It can be any value of JSON.
   Object? getSetting(String name);
+
+  /// The lists of the application to pick from, if it has them.
+  IQuickInputService? get quickInput;
 
   /// Who tells of the text of each language what the editor does not know itself.
   LanguageFeatures get languageFeatures;
@@ -116,6 +120,10 @@ abstract class const EditorCommand<T>(
   /// The name, as in VS Code.
   final String id,
 ) {
+  /// For calls that pass arguments of the type [T]. On `this` itself the VM can
+  /// run the method of another command, see `port/notes/vm.md`.
+  EditorCommand<T> get _self => this;
+
   /// Whether it can run while [editor] is there. [canRun] says whether it is.
   @protected
   bool isEnabled(ICommandEditor editor) => true;
@@ -143,7 +151,7 @@ abstract class const EditorCommand<T>(
     if (!canRun(editor)) {
       return (status: .disabled, completion: null);
     }
-    final result = run(editor, arguments, source) as Object?;
+    final result = _self.run(editor, arguments, source) as Object?;
     return (status: .ran, completion: result is Future<void> ? result : null);
   }
 
@@ -152,7 +160,7 @@ abstract class const EditorCommand<T>(
     Object? json,
     String source = kKeyboardSource,
   ]) => switch (parseArguments(json)) {
-    (:final arguments) => execute(editor, arguments, source),
+    (:final arguments) => _self.execute(editor, arguments, source),
     null when canRun(editor) => (status: .invalidArguments, completion: null),
     null => (status: .disabled, completion: null),
   };

@@ -10,7 +10,8 @@ import 'cursors.dart' show describeSelection;
 
 /// Covers `codeEditorWidget.ts` without its view: two editors, which can show the
 /// same text, get other texts, options, selections, edits and what a user types,
-/// and come to their end. Two listeners each hear all of their events, others
+/// and come to their end. `cursorUndo.ts` and `anchorSelect.ts` keep something for each
+/// of them. Two listeners each hear all of their events, others
 /// hear the texts, and one of them does something itself.
 class CodeEditorScenario extends Scenario {
   const CodeEditorScenario();
@@ -20,6 +21,7 @@ class CodeEditorScenario extends Scenario {
 
   @override
   Object? generate(Rng rng) {
+    if (rng.below(6) == 0) return _generatePlaces(rng);
     // Both editors show a long text, of which the view of the second one was drawn.
     final isDrawn = rng.below(6) == 0;
     // The place of a long text is kept, in the middle of which the cursor is.
@@ -120,6 +122,54 @@ class CodeEditorScenario extends Scenario {
     };
   }
 
+  /// One editor whose cursors move and go back a lot, with few other changes.
+  static Object? _generatePlaces(Rng rng) => {
+    'texts': [
+      for (var i = 0; i < 3; i++)
+        [
+          for (var lines = 1 + rng.below(9); lines > 0; lines--)
+            const ['', 'ab', 'ab cd ef gh'][rng.below(3)],
+        ].join('\n'),
+    ],
+    'settings': const <String, Object?>{},
+    'reactions': const <String, Object?>{},
+    'steps': [
+      ['text', 0],
+      ['width', 700],
+      for (var i = 15 + rng.below(40); i > 0; i--)
+        switch (rng.below(24)) {
+          < 8 => [
+            'select',
+            [for (var i = 1 + rng.below(3); i > 0; i--) _selection(rng)],
+          ],
+          < 18 => _place(rng),
+          18 => ['scroll', rng.below(100), rng.below(600)],
+          19 => [
+            'edit',
+            _range(rng),
+            const ['', 'e', 'e\nf'][rng.below(3)],
+            null,
+          ],
+          20 => ['type', 'a'],
+          21 => ['undo'],
+          22 => ['text', rng.below(2)],
+          _ => [
+            'move',
+            const {'select': true},
+          ],
+        },
+    ],
+  };
+
+  static List<Object?> _place(Rng rng) => [
+    'place',
+    [
+      ...CursorUndoCommands.all,
+      CursorUndoCommands.cursorUndo,
+      ...SelectionAnchorCommands.all,
+    ][rng.below(7)].id,
+  ];
+
   static const _events = [
     ...['willText', 'text', 'content', 'content', 'language', 'textOptions'],
     ...['decorations', 'options', 'cursor', 'cursor', 'scroll', 'contentSize'],
@@ -168,7 +218,7 @@ class CodeEditorScenario extends Scenario {
 
   static List<Object?> _step(Rng rng) => _maybeOther(rng, _stepOfOne(rng));
 
-  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(39)) {
+  static List<Object?> _stepOfOne(Rng rng) => switch (rng.below(41)) {
     0 || 1 || 2 => ['text', rng.below(5) == 0 ? null : rng.below(3)],
     3 || 4 => ['options', _settings(rng)],
     5 => ['dispose'],
@@ -223,6 +273,7 @@ class CodeEditorScenario extends Scenario {
         _ => _stepOfOne(rng),
       },
     ]),
+    >= 39 => _place(rng),
     _ => [
       'move',
       {'select': rng.below(2) == 0},
@@ -365,7 +416,10 @@ class _Run(final Map<String, Object?> input) {
                   text.attachedEditorCount,
                   [
                     for (final decoration in text.getAllDecorations())
-                      if (decoration.options.description == 'test')
+                      if (const [
+                        'test',
+                        'selection-anchor',
+                      ].contains(decoration.options.description))
                         '${decoration.range}',
                   ],
                 ],
@@ -514,8 +568,21 @@ class _Editor(final _Run _run, final int _number) {
         text.setLanguage(id);
       case ['tabSize', final int size]:
         text.updateOptions(tabSize: size);
+      case ['width', final int width]:
+        _editor.viewModel.viewLayout.maxLineWidth = width.toDouble();
       case ['scroll', final int top, final int left]:
         _editor.scrollTo(top: top.toDouble(), left: left.toDouble());
+      case ['place', final String id]:
+        final command = _run._services.commands[id]!;
+        return [
+          command.executeJson(_editor).status == CommandStatus.ran,
+          switch (_editor
+              .getContribution(SelectionAnchor.contribution)
+              ?.position) {
+            final position? => '$position',
+            null => null,
+          },
+        ];
       case ['reveal', final range]:
         _editor.reveal(_range(range), scrollType: .immediate);
       case ['focus', final bool hasFocus]:

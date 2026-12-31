@@ -2,13 +2,14 @@ import '../../../../base/common/errors.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../../nls.dart';
+import '../../../../platform/quickinput/common/quick_input.dart';
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/edit_operation.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/cursor/cursor_type_edit_operations.dart'
-    show ReplacedText;
+    show PasteOperation, ReplacedText;
 import '../../../common/cursor_events.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
@@ -752,6 +753,9 @@ class CodeEditor(
   );
 
   @override
+  IQuickInputService? get quickInput => services.quickInput;
+
+  @override
   LanguageFeatures get languageFeatures => services.languageFeatures;
 
   @override
@@ -854,7 +858,13 @@ class CodeEditor(
       return;
     }
     final shown = _shown;
-    final start = selection.startPosition;
+    var start = selection.startPosition;
+    // A line goes above that of the cursor, which stays beside what it is at.
+    final isLine =
+        pasteOnNewLine &&
+        selections.length == 1 &&
+        selection.isEmpty &&
+        PasteOperation.isWholeLine(text);
     shown.viewModel.paste(
       text,
       pasteOnNewLine: pasteOnNewLine,
@@ -865,11 +875,13 @@ class CodeEditor(
     if (!identical(shown, _shown)) {
       return; // Who heard of the change has shown another text.
     }
+    var end = selection.startPosition;
+    if (isLine && end.lineNumber > start.lineNumber) {
+      start = Position(start.lineNumber, 1);
+      end = Position(end.lineNumber, 1);
+    }
     _onDidPaste.fire(
-      PasteEvent(
-        range: .fromPositions(start, selection.startPosition),
-        languageId: mode,
-      ),
+      PasteEvent(range: .fromPositions(start, end), languageId: mode),
     );
   }
 
