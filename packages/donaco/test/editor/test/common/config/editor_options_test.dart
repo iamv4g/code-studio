@@ -54,6 +54,8 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     EditorAutoIndentStrategy.brackets,
     'brackets',
   ),
+  .autoIndentOnPaste: (false, true, true),
+  .autoIndentOnPasteWithinString: (true, false, false),
   .autoSurround: (
     EditorAutoSurroundStrategy.languageDefined,
     EditorAutoSurroundStrategy.quotes,
@@ -400,6 +402,8 @@ final _allSet = EditorOptions(
   autoClosingOvertype: .never,
   autoClosingQuotes: .always,
   autoIndent: .brackets,
+  autoIndentOnPaste: true,
+  autoIndentOnPasteWithinString: false,
   autoSurround: .quotes,
   columnSelection: true,
   folding: false,

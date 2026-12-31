@@ -869,6 +869,10 @@ class const PasteOperation(
     );
   }
 
+  /// Whether [text] is a single line with its end, or empty. Only this can be pasted as a
+  /// line.
+  static bool isWholeLine(String text) => text.indexOf('\n') == text.length - 1;
+
   ICommand _paste(Selection selection, String text) => _overtypes
       ? ReplaceOvertypeCommand(selection, text)
       : ReplaceCommand(selection, text);
@@ -902,10 +906,7 @@ class const PasteOperation(
     String text, {
     required bool pasteOnNewLine,
   }) {
-    // Only a single line with its end is pasted as a line.
-    if (text.indexOf('\n') != text.length - 1) {
-      pasteOnNewLine = false;
-    }
+    if (!isWholeLine(text)) pasteOnNewLine = false;
     return [
       for (final selection in selections)
         // One selection is enough for all cursors that come after it.

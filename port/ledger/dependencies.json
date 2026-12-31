@@ -9237,6 +9237,22 @@
  "src/vs/platform/notification/common/notificationMessage.ts": [
   "src/vs/base/common/linkedText.ts"
  ],
+ "src/vs/platform/quickinput/common/quickInput.ts": [
+  "src/vs/base/common/cancellation.ts",
+  "src/vs/base/common/event.ts",
+  "src/vs/base/common/filters.ts",
+  "src/vs/base/common/fuzzyScorer.ts",
+  "src/vs/base/common/htmlContent.ts",
+  "src/vs/base/common/keybindings.ts",
+  "src/vs/base/common/lifecycle.ts",
+  "src/vs/base/common/network.ts",
+  "src/vs/base/common/observable.ts",
+  "src/vs/base/common/severity.ts",
+  "src/vs/base/common/themables.ts",
+  "src/vs/base/common/uri.ts",
+  "src/vs/platform/instantiation/common/instantiation.ts",
+  "src/vs/platform/quickinput/common/quickAccess.ts"
+ ],
  "src/vs/platform/theme/common/colorRegistry.ts": [
   "src/vs/platform/theme/common/colorUtils.ts",
   "src/vs/platform/theme/common/colors/baseColors.ts",

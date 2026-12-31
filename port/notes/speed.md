@@ -1744,6 +1744,30 @@ Since then the events of a moved cursor cost less: no copy of the list of listen
 
 With 1000 cursors, and to type or delete, nothing changed: there the work for each cursor or the text is what counts. What is left of the difference on the web is spread over many small functions.
 
+### Indentation
+
+`indentation_commands`. A row is one command with its step to undo, which is taken back, in nanoseconds. "Right" is a text in which every line has the indentation that it should have, and "wrong" one in which none but the first has it.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines, right: reindentlines | 817428.0 | 458371.0 | 119522.8 | 0.56 | 0.15 |
+| 100 lines, right: reindentselectedlines | 12790.3 | 4958.6 | 2757.0 | 0.39 | 0.22 |
+| 100 lines, right: indentationToTabs | 496414.3 | 283217.0 | 394848.5 | 0.57 | 0.80 |
+| 100 lines, right: indentationToSpaces | 689592.3 | 24215.7 | 30438.0 | 0.04 | 0.04 |
+| 100 lines, wrong: reindentlines | 992336.0 | 681644.4 | 512642.9 | 0.69 | 0.52 |
+| 100 lines, wrong: reindentselectedlines | 72538.9 | 11872.4 | 19469.1 | 0.16 | 0.27 |
+| 100000 lines, right: reindentlines | 899733583.0 | 478980000.0 | 123291000.0 | 0.53 | 0.14 |
+| 100000 lines, right: reindentselectedlines | 13041.2 | 5179.9 | 3094.7 | 0.40 | 0.24 |
+| 100000 lines, right: reindentselectedlines, 1000 cursors | 13172708.3 | 5102666.7 | 2517916.7 | 0.39 | 0.19 |
+| 100000 lines, right: indentationToTabs | 149939417.0 | 156336000.0 | 198110000.0 | 1.04 | 1.32 |
+| 100000 lines, right: indentationToSpaces | 152799708.0 | 6968600.0 | 12798000.0 | 0.05 | 0.08 |
+| 100000 lines, wrong: reindentlines | 903860167.0 | 609896000.0 | 380423000.0 | 0.67 | 0.42 |
+| 100000 lines, wrong: reindentselectedlines | 28990.4 | 11616.0 | 20440.9 | 0.40 | 0.71 |
+| 100000 lines, wrong: reindentselectedlines, 1000 cursors | 34412333.0 | 17627000.0 | 23674500.0 | 0.51 | 0.69 |
+
+- **Convert Indentation to Tabs is behind in a large text:** 156 ms against 150 on the VM and 198 on the web, for 80000 edits. Finding the edits takes 12 ms of 114 on the VM and 18 of 254 on the web of another machine, after each indentation is converted only once. About two thirds of the whole is the model, which makes one operation out of each edit, as with the commands for comments. A user does this once for a file. With 100 lines the port is ahead.
+- **The indentation of a text that is right** needs an answer of four regular expressions for each line, which is what most of the time goes into. They are slower on the VM than in V8, see "Which of many expressions matches first". So each line is looked at once, and a rule is only asked when its answer counts. The first version, which asked as upstream does, was at 1.35 for the selected lines of a text that is right, and now is at 0.40.
+
 ### Providers for a text
 
 `language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.

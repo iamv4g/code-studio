@@ -301,7 +301,13 @@ export function codeEditor(input: Input): unknown {
 		// The rule of the port: what another text changes in the options is told after that text.
 		const held: unknown[][] = [];
 		let isAttaching = false;
-		const { _attachModel, _postDetachModelCleanup, _onDidChangeConfiguration } = editor as any;
+		// Where the cursor was when a whole line was pasted.
+		let lineAt: Position | undefined;
+		const { _attachModel, _postDetachModelCleanup, _onDidChangeConfiguration, _onDidPaste } = editor as any;
+		// A line that is pasted above that of the cursor does not begin at the column of the cursor. It is
+		// said when the event begins, because a listener can paste too before the next one hears of it.
+		const tellPaste = _onDidPaste.fire;
+		_onDidPaste.fire = (e: { range: Range }) => tellPaste.call(_onDidPaste, lineAt?.equals(e.range.getStartPosition()) && e.range.endLineNumber > lineAt.lineNumber ? { ...e, range: new Range(e.range.startLineNumber, 1, e.range.endLineNumber, 1) } : e);
 		const tellOptions = _onDidChangeConfiguration.fire;
 		_onDidChangeConfiguration.fire = (e: unknown) => isAttaching ? held.at(-1)!.push(e) : tellOptions.call(_onDidChangeConfiguration, e);
 		editor['_attachModel'] = model => {
@@ -374,9 +380,18 @@ export function codeEditor(input: Input): unknown {
 				case 'type':
 					editor.trigger('keyboard', 'type', { text: args[0] });
 					return;
-				case 'paste':
-					editor.trigger('keyboard', 'paste', { text: args[0], pasteOnNewLine: args[1], multicursorText: null, mode: null });
+				case 'paste': {
+					// A listener can paste in the middle of a paste.
+					const outer = lineAt;
+					const isLine = args[1] && editor.getSelections()?.length === 1 && editor.getSelection()!.isEmpty() && /^[^\n]*\n$/.test(args[0]);
+					lineAt = isLine ? editor.getPosition()! : undefined;
+					try {
+						editor.trigger('keyboard', 'paste', { text: args[0], pasteOnNewLine: args[1], multicursorText: null, mode: null });
+					} finally {
+						lineAt = outer;
+					}
 					return;
+				}
 				case 'cut':
 					editor.trigger('keyboard', 'cut', undefined);
 					return;

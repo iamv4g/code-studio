@@ -34,4 +34,19 @@ void main() {
     expect(_write(swapped), contains('kContractions'));
     expect(() => _write('$swapped$three'), throwsStateError);
   });
+
+  test('writes where the characters of Unicode begin and end', () {
+    final written = writeAssignedCharacters(
+      keys: _single,
+      characters:
+          '$_characters'
+          '0065;LATIN SMALL LETTER E;Ll;0;L;;;;;N;;;;;\n'
+          '0070;<Large Block, First>;Lo;0;L;;;;;N;;;;;\n'
+          '00B0;<Large Block, Last>;Lo;0;L;;;;;N;;;;;\n',
+    );
+    expect(written, contains('Unicode 16.0.0.'));
+    // The steps from one end to the next: 97, 3, 1, 1, 10 and 65. From 60 on a
+    // number takes two characters.
+    expect(written, contains(r"r'n)+))2i('"));
+  });
 }

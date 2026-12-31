@@ -1072,6 +1072,13 @@ enum EditorOption<T> {
   autoIndent<EditorAutoIndentStrategy>(
     _EnumOption(.full, EditorAutoIndentStrategy.values),
   ),
+
+  /// Whether a text that is pasted gets the indentation of its new place. It needs
+  /// [autoIndent] to be [EditorAutoIndentStrategy.full].
+  autoIndentOnPaste<bool>(_BoolOption(false)),
+
+  /// Whether [autoIndentOnPaste] counts in a string too.
+  autoIndentOnPasteWithinString<bool>(_BoolOption(true)),
   autoSurround<EditorAutoSurroundStrategy>(
     _EnumOption(.languageDefined, EditorAutoSurroundStrategy.values),
   ),
@@ -1997,6 +2004,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorAutoClosingEditStrategy? autoClosingOvertype,
     EditorAutoClosingStrategy? autoClosingQuotes,
     EditorAutoIndentStrategy? autoIndent,
+    bool? autoIndentOnPaste,
+    bool? autoIndentOnPasteWithinString,
     EditorAutoSurroundStrategy? autoSurround,
     bool? columnSelection,
     EditorCommentsOptions? comments,
@@ -2100,6 +2109,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .autoClosingOvertype: ?autoClosingOvertype,
          .autoClosingQuotes: ?autoClosingQuotes,
          .autoIndent: ?autoIndent,
+         .autoIndentOnPaste: ?autoIndentOnPaste,
+         .autoIndentOnPasteWithinString: ?autoIndentOnPasteWithinString,
          .autoSurround: ?autoSurround,
          .columnSelection: ?columnSelection,
          .comments: ?comments,
