@@ -280,6 +280,47 @@ void main() {
     );
   });
 
+  test('the cursor stays beside what it is at', () {
+    // Behind the indentation, which grows or shrinks
+    expectPaste(
+      create('f {\nx();\n}'),
+      start,
+      '    g {\n  ',
+      'f {\n    g {\n        x();\n}',
+      at: const Selection(3, 9, 3, 9),
+    );
+    expectPaste(
+      create('f {\nx();\n}'),
+      start,
+      '    g {\n            ',
+      'f {\n    g {\n        x();\n}',
+      at: const Selection(3, 9, 3, 9),
+    );
+    // In the middle of it, where it keeps its column, and behind text
+    expectPaste(
+      create('f {\n  x();\n}'),
+      start,
+      '    g {\n  ',
+      'f {\n    g {\n        x();\n}',
+      at: const Selection(3, 3, 3, 3),
+    );
+    expectPaste(
+      create('f {\nx();\n}'),
+      start,
+      '    g {\n  a',
+      'f {\n    g {\n        ax();\n}',
+      at: const Selection(3, 10, 3, 10),
+    );
+    // Before it
+    expectPaste(
+      create('f {\n  x();\n}'),
+      start,
+      '    g {\n',
+      'f {\n    g {\n  x();\n}',
+      at: const Selection(3, 1, 3, 1),
+    );
+  });
+
   test('only white space stays as it is', () {
     expectPaste(create('f {\n\n}'), start, '  ', 'f {\n  \n}');
     expectPaste(create('f {\n\n}'), start, ' \n  \n', 'f {\n \n  \n\n}');

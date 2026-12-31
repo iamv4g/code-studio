@@ -239,13 +239,12 @@ class AutoIndentOnPasteCommand(
     }
     _selectionId = builder.trackSelection(
       _selection,
+      // At the end of the old indentation the cursor goes with the text anyway.
       trackPreviousOnEmpty: switch (_edits) {
-        [(:final range, text: _)] when _selection.isEmpty =>
-          range.startPosition == _selection.endPosition
-              ? true
-              : range.endPosition == _selection.startPosition
-              ? false
-              : null,
+        [(:final range, text: _)]
+            when _selection.isEmpty &&
+                range.startPosition == _selection.endPosition =>
+          true,
         _ => null,
       },
     );
