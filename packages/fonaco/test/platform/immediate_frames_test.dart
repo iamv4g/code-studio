@@ -39,8 +39,8 @@ void main() {
   late bool hasMoreKeys;
   late ImmediateFrameDrawer drawer;
 
-  setUpAll(
-    () => time.zone.run(() async {
+  setUpAll(() async {
+    time.zone.run(() {
       binding = TestEngineBinding(engine);
       runApp(
         ValueListenableBuilder(
@@ -53,9 +53,9 @@ void main() {
         ),
       );
       binding.addPersistentFrameCallback((_) => engine.render(built));
-      await time.pass(_kMs * 100);
-    }),
-  );
+    });
+    await time.pass(_kMs * 100);
+  });
 
   ImmediateFrameDrawer create() => time.zone.run(
     () => ImmediateFrameDrawer(

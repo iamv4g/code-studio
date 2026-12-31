@@ -34,10 +34,25 @@ class TestTime {
       if (event.at > now) {
         now = event.at;
       }
-      await zone.run(event.callback);
+      await _run(event.callback);
       await microtasks();
     }
     now = end;
+  }
+
+  /// An error of [callback] would not leave [zone], and no test would fail.
+  Future<void> _run(FutureOr<void> Function() callback) async {
+    (Object, StackTrace)? error;
+    await zone.run(() async {
+      try {
+        await callback();
+      } catch (e, stack) {
+        error = (e, stack);
+      }
+    });
+    if (error case (final e, final stack)) {
+      Error.throwWithStackTrace(e, stack);
+    }
   }
 
   /// Lets all of them run, also those that others start.

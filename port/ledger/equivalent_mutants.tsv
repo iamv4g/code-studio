@@ -747,6 +747,7 @@ packages/fonaco/lib/src/platform/immediate_frames.dart	_typedAt: 0 => 1 #1	Read 
 packages/fonaco/lib/src/platform/immediate_frames.dart	_beganAt: 0 => 1 #1	Read only for a picture that has a place. Only a begin of the engine gives one, and sets this before.
 packages/fonaco/lib/src/platform/immediate_frames.dart	_pictureAt: 0 => 1 #1	Only whether 25 ms have passed since. The clock is that of the computer, and far beyond that when an application starts.
 packages/fonaco/lib/src/platform/immediate_frames.dart	_onBegin: time > _time => time >= _time #1	Of two equal times it does not matter which one is kept.
+packages/fonaco/lib/src/platform/immediate_frames.dart	_onPicture: _pictureAt - last >= _kQuiet.inMicroseconds => _pictureAt - last > _kQuiet.inMicroseconds #1	A microsecond earlier or later.
 packages/fonaco/lib/src/platform/immediate_frames.dart	_askWhenQuiet: 0 => 1 #1	A microsecond earlier or later.
 packages/fonaco/lib/src/platform/immediate_frames.dart	_needsPlace: _now() - _typedAt < _kPause.inMicroseconds => _now() - _typedAt <= _kPause.inMicroseconds #1	A microsecond earlier or later, after 10 seconds.
 packages/fonaco/lib/src/platform/immediate_frames.dart	_checkReport: 0 => 1 #1	A microsecond earlier or later.

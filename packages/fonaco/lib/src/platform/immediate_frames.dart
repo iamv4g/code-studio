@@ -272,7 +272,6 @@ class ImmediateFrameDrawer({
     if (!_isEmpty) {
       _drawOfFramework();
     }
-    _isEmpty = false;
   }
 
   /// Called for each picture, whoever draws it.
