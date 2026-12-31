@@ -97,6 +97,7 @@ void main() {
       expect(decorations.matchBeforePosition(position), before);
       expect(decorations.matchAfterPosition(position), after);
     }
+    expect(decorations.getDecorationRangeAt(0), first);
     expect(decorations.getDecorationRangeAt(2), third);
     expect(decorations.getDecorationRangeAt(3), isNull);
     expect(decorations.getDecorationRangeAt(-1), isNull);
