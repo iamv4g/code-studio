@@ -124,7 +124,8 @@ export 'src/editor/common/view_layout/lines_layout.dart' show WhitespaceId;
 export 'src/editor/common/view_model/view_model_impl.dart' show ViewState;
 export 'src/editor/common/view_model_event_dispatcher.dart'
     show ContentSizeChangedEvent, CursorStateChangedEvent, ScrollChangedEvent;
-export 'src/editor/contrib/bracket_matching/browser/bracket_matching.dart';
+export 'src/editor/contrib/bracket_matching/browser/bracket_matching.dart'
+    show BracketCommands;
 export 'src/editor/contrib/caret_operations/browser/caret_operations.dart'
     show CaretCommands;
 export 'src/editor/contrib/clipboard/browser/clipboard.dart'

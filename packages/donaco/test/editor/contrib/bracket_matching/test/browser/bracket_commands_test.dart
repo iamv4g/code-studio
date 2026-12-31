@@ -53,7 +53,21 @@ void main() {
       });
     });
 
-    test('shows the first cursor', () {
+    test('shows the first cursor, also in a wrapped line', () {
+      final wraps = EditorOptions(wordWrap: .wordWrapColumn, wordWrapColumn: 4);
+      withBrackets('aaaa(bb)', options: wraps, (editor) {
+        editor.position = const Position(1, 5);
+        jump.execute(editor, null);
+        expect(editor.position, const Position(1, 8));
+        expect(editor.viewModel.revealedRanges, const [
+          (
+            Range(2, 4, 2, 4),
+            kProgramSource,
+            verticalType: VerticalRevealType.simple,
+            horizontally: true,
+          ),
+        ]);
+      });
       withBrackets('(a) (b)', (editor) {
         editor.selections = [at(5), at(1)];
         jump.execute(editor, null);
@@ -65,6 +79,10 @@ void main() {
             horizontally: true,
           ),
         ]);
+        expect(editor.viewModel.lastChange, (
+          kProgramSource,
+          CursorChangeReason.notSet,
+        ));
       });
     });
   });
@@ -92,6 +110,14 @@ void main() {
         select.execute(editor, true);
         expect(editor.selections, [const Selection(1, 1, 1, 4), at(6)]);
         expect(editor.viewModel.revealedRanges, hasLength(1));
+      });
+    });
+
+    test('starts from the start of a selection', () {
+      withBrackets('(a) (b)', (editor) {
+        editor.selection = const Selection(1, 2, 1, 6);
+        select.execute(editor, true);
+        expect(editor.selection, const Selection(1, 1, 1, 4));
       });
     });
 
@@ -138,6 +164,7 @@ void main() {
       withBrackets('(a)(b)(c)', (editor) {
         editor.selections = [at(2), at(5)];
         remove.execute(editor, null);
+        expect(editor.executed, ['editor.action.removeBrackets']);
         expect(editor.value, 'ab(c)');
         expect(editor.selections, [at(1), at(2)]);
       });
@@ -156,6 +183,23 @@ void main() {
         editor.model.undo();
         expect(editor.value, '((aa) b) (c)');
       });
+    });
+
+    test('can remove brackets that share a letter', () {
+      // Only a text without a tree has them.
+      withTestCodeEditor(
+        'if ifi fi${' ' * 5000000}',
+        languageId: 'test',
+        configuration: const LanguageConfiguration(
+          brackets: [(open: 'if', close: 'fi')],
+        ),
+        (editor) {
+          editor.selections = [at(4), at(7), at(1)];
+          remove.execute(editor, null);
+          final left = editor.model.getValueInRange(const Range(1, 1, 1, 10));
+          expect(left.trim(), isEmpty);
+        },
+      );
     });
 
     test('takes the end of a selection', () {

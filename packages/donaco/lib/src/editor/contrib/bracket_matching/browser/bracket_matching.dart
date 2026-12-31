@@ -58,17 +58,30 @@ void _jump(ICommandEditor editor, String id) {
 /// Removes the pair of brackets at each cursor or around it, and keeps what is inside.
 void _remove(ICommandEditor editor, String id) {
   final ICursorViewModel(:model, :selections) = editor.viewModel;
-  final pairs = {
-    for (final selection in selections) ?_pairAt(model, selection.position),
-  };
-  if (pairs.isEmpty) return;
+  final brackets = [
+    for (final selection in selections)
+      if (_pairAt(model, selection.position) case (
+        final open,
+        final close,
+      )) ...[
+        open,
+        close,
+      ],
+  ]..sort(Range.compareRangesUsingStarts);
+  if (brackets.isEmpty) return;
+  // Two cursors can have the same bracket, or two words that share a letter.
+  final removed = <Range>[];
+  for (final bracket in brackets) {
+    if (removed.lastOrNull case final last? when last.isIntersecting(bracket)) {
+      removed.last = last.plusRange(bracket);
+    } else {
+      removed.add(bracket);
+    }
+  }
   editor
     ..pushUndoStop()
     ..executeEdits(id, [
-      for (final (open, close) in pairs) ...[
-        .new(range: open, text: ''),
-        .new(range: close, text: ''),
-      ],
+      for (final range in removed) .new(range: range, text: ''),
     ])
     ..pushUndoStop();
 }

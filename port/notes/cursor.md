@@ -184,8 +184,9 @@
 
 - **What VS Code gets wrong and the port does not.** It was tried in VS Code 1.151.1, each with a similar case beside it that is right there:
   - **To remove brackets with several cursors:** VS Code removes one pair after the other and does not move the later cursors. In `(a)(b)(c)` with cursors at `a` and `b`, it makes `a(b)c`: the second pair stays and the third one goes. Here it is `ab(c)`. In `(a)(b)` VS Code is right. All pairs are one step to undo here.
-  - **To select to a bracket with a cursor that has none:** VS Code drops that cursor. Here it stays, as in VS Code when it goes to a bracket.
+  - **To select to a bracket with a cursor that has none:** VS Code drops that cursor. Here it stays, as in VS Code when it goes to a bracket. It is also the one that is shown, if it is the first.
 - **Two cursors in the same pair remove that pair.** VS Code asks for each cursor again and so removes the pair around it too: `x((aa + bb))` becomes `xaa + bb`. Here it is `x(aa + bb)`, as with one cursor there.
-- **In a text too long for a tree of brackets** the model gives the closing bracket first, as upstream. The commands put the two in order, so that going from between `()` does not stay where it is, and from inside of a pair goes to its end there too.
+- **To remove brackets is off in an editor that is read-only,** as every command here that changes the text. In VS Code it takes its key and does nothing.
+- **In a text too long for a tree of brackets** the model does not always give the opening bracket first, as upstream: at a bracket that one comes first, and around the cursor the closing one. The commands put the two in order, so that going from between `()` does not stay where it is, and from inside of a pair goes to its end there too.
 - **The two commands without arguments are one class with a function,** and not a class each, because of a fault of the JIT, see [style.md](style.md), "Limits".
 - **The scenario `bracketCommands` asks upstream's own actions** for each cursor alone and does what they answer at once.
