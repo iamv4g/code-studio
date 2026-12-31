@@ -157,22 +157,24 @@ bool hasMoreKeys({
 /// Only looks at the input, and takes nothing out. The messages that other programs send
 /// stay where they are, as they would be handled here, in the middle of something else.
 bool _looksForKey() =>
-    _peekMessage(_message, nullptr, _kKeyDown, _kSystemKeyUp, _kLookAtInput) !=
-    0;
+    _peekMessage(_message, nullptr, kKeyDown, kSystemKeyUp, _kLookAtInput) != 0;
 
-/// `WM_KEYDOWN` to `WM_SYSKEYUP` are all messages of keys.
-const _kKeyDown = 0x0100;
-const _kSystemKeyUp = 0x0105;
+/// `WM_KEYDOWN`. From here to [kSystemKeyUp] all messages are of keys.
+@visibleForTesting
+const kKeyDown = 0x0100;
+
+/// `WM_SYSKEYUP`
+@visibleForTesting
+const kSystemKeyUp = 0x0105;
 
 /// `PM_NOREMOVE | PM_QS_INPUT`.
 const _kLookAtInput = kInput << 16;
 
 /// Room for one `MSG`, which nobody reads.
-final Pointer<Void> _message = DynamicLibrary.open('kernel32.dll')
-    .lookupFunction<
-      Pointer<Void> Function(Uint32, Size),
-      Pointer<Void> Function(int, int)
-    >('LocalAlloc')(0, 64);
+final Pointer<Void> _message = DynamicLibrary.open('ole32.dll')
+    .lookupFunction<Pointer<Void> Function(Size), Pointer<Void> Function(int)>(
+      'CoTaskMemAlloc',
+    )(64);
 
 /// Not a leaf, so that nothing breaks if a message is handled within it after all.
 final _peekMessage = DynamicLibrary.open('user32.dll')

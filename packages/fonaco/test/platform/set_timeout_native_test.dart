@@ -17,6 +17,13 @@ void main() {
     );
   });
 
+  test('the messages of keys are those of Windows', () {
+    // From "Keyboard Input Notifications" in Microsoft's documentation. No test can put
+    // a key of the user into its queue, which would notice a wrong one.
+    expect(kKeyDown, 0x0100, reason: 'WM_KEYDOWN');
+    expect(kSystemKeyUp, 0x0105, reason: 'WM_SYSKEYUP');
+  });
+
   test('only a key counts as one more key', () {
     expect(kPlatformHasMoreKeys, Platform.isWindows ? isNotNull : isNull);
     bool more(int waits, {required bool isThere}) =>
@@ -208,8 +215,7 @@ void main() {
           Int32 Function(Uint32, Uint32, IntPtr, IntPtr),
           int Function(int, int, int, int)
         >('PostThreadMessageW');
-    const keyDown = 0x0100;
-    expect(post(threadId, keyDown, 0x41, 0), isNot(0));
+    expect(post(threadId, kKeyDown, 0x41, 0), isNot(0));
     expect(hasMoreKeys(whatWaits: () => _kKey), isFalse);
     // Nobody can send a key to a test. A timer of Windows waits in the same way.
     final id = setTimer(0, 0, 10, 0);
