@@ -19,6 +19,7 @@ import '../../common/model/text_model.dart';
 import '../../common/services/language_features.dart';
 import '../../common/services/language_service.dart';
 import '../../contrib/anchor_select/browser/anchor_select.dart';
+import '../../contrib/bracket_matching/browser/bracket_frames.dart';
 import '../../contrib/bracket_matching/browser/bracket_matching.dart';
 import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
@@ -151,6 +152,7 @@ class EditorServices({
 
   /// Those of VS Code that are ported.
   static const defaultContributions = <EditorContribution<IDisposable>>[
+    BracketFrames.contribution,
     CursorUndo.contribution,
     SelectionAnchor.contribution,
     AutoIndentOnPaste.contribution,
