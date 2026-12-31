@@ -54,6 +54,8 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     EditorAutoIndentStrategy.brackets,
     'brackets',
   ),
+  .autoIndentOnPaste: (false, true, true),
+  .autoIndentOnPasteWithinString: (true, false, false),
   .autoSurround: (
     EditorAutoSurroundStrategy.languageDefined,
     EditorAutoSurroundStrategy.quotes,
@@ -193,6 +195,7 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     RenderFinalNewline.off,
     'off',
   ),
+  .matchBrackets: (MatchBrackets.always, MatchBrackets.near, 'near'),
   .renderLineHighlight: (
     RenderLineHighlight.line,
     RenderLineHighlight.gutter,
@@ -399,6 +402,8 @@ final _allSet = EditorOptions(
   autoClosingOvertype: .never,
   autoClosingQuotes: .always,
   autoIndent: .brackets,
+  autoIndentOnPaste: true,
+  autoIndentOnPasteWithinString: false,
   autoSurround: .quotes,
   columnSelection: true,
   folding: false,
@@ -459,6 +464,7 @@ final _allSet = EditorOptions(
   experimentalWhitespaceRendering: .off,
   renderControlCharacters: false,
   renderFinalNewline: .off,
+  matchBrackets: .near,
   renderLineHighlight: .gutter,
   renderLineHighlightOnlyWhenFocus: true,
   renderWhitespace: .trailing,

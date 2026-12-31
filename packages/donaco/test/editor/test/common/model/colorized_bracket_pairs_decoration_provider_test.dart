@@ -403,6 +403,39 @@ void main() {
       ]);
     });
 
+    test('in a frame are before those of the levels', () {
+      final theme = DefaultColorTheme(colorRegistry, .dark, {
+        'editorBracketMatch.foreground': '#ff0000',
+      });
+      final blue = ClassStyle(color: EditorColor.fromHex('#0000ff'));
+      String? color() => themingRegistry
+          .createStyles(theme)['bracket-match-inline bracket-highlighting-0']
+          ?.color
+          ?.formatHexA();
+      String? colorWith(ThemingParticipant participant) {
+        final registration = themingRegistry.register(participant);
+        try {
+          return color();
+        } finally {
+          registration.dispose();
+        }
+      }
+
+      expect(color(), '#ff0000ff');
+      expect(
+        colorWith((_, addStyle) => addStyle('bracket-highlighting-0', blue)),
+        '#ff0000ff',
+      );
+      // As with `!important` in CSS that comes later.
+      expect(
+        colorWith(
+          (_, addStyle) => addStyle('bracket-match-inline', blue, priority: 1),
+        ),
+        '#0000ffff',
+      );
+      expect(color(), '#ff0000ff');
+    });
+
     test('are none in a theme without a visible one', () {
       final transparent = {
         for (var number = 1; number <= 6; number++)

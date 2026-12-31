@@ -429,6 +429,40 @@ void main() {
       expect(columns(6), [1, 2, 3, 5]);
     });
 
+    test('finds the pair at a place or around it together', () {
+      const text = '({(())()})()\n[ (a] ( )\n) (( b';
+      final model = create(text);
+      final withoutTree = BracketPairsTextModelPart(
+        create(text),
+        languages,
+        maxLengthForTree: 0,
+      );
+      addTearDown(withoutTree.dispose);
+      for (final part in [model.bracketPairs, withoutTree]) {
+        var count = 0;
+        for (var line = 1; line <= 3; line++) {
+          for (var i = 1; i <= model.getLineMaxColumn(line); i++) {
+            final position = Position(line, i);
+            final match = part.matchBracket(position);
+            final pair = match ?? part.findEnclosingBrackets(position);
+            expect(
+              part.matchOrFindEnclosingBrackets(position),
+              pair == null ? null : (pair: pair, isAtPosition: match != null),
+              reason: '$position',
+            );
+            if (pair != null) count++;
+          }
+        }
+        expect(count, greaterThan(15));
+      }
+      // Nothing is outside of the text, also not beside its last bracket.
+      final closed = create('(a)').bracketPairs;
+      for (final position in const [Position(1, 50), Position(9, 1)]) {
+        expect(closed.matchBracket(position), isNull, reason: '$position');
+      }
+      expect(closed.matchBracket(const Position(1, 4)), isNotNull);
+    });
+
     test('counts the equal brackets around a pair', () {
       final model = create('({(())()})()');
       expect(
@@ -636,6 +670,27 @@ void main() {
       expect(next.range, round.$1);
       expect(next.bracketInfo.bracketText, '(');
       expect(brackets.findNextBracket(const Position(2, 16)), isNull);
+    });
+
+    test('says whether it has a tree, also before it hears of a change', () {
+      final model = create('{}');
+      final brackets = createLimited(model, 3);
+      final heard = <bool>[];
+      store
+        ..add(
+          model.onDidChangeContent.listen((_) => heard.add(brackets.hasTree)),
+        )
+        ..add(model.onDidChangeContent.listen(brackets.handleDidChangeContent));
+      expect(brackets.hasTree, isFalse, reason: 'nobody has asked');
+      brackets.matchBracket(const Position(1, 1));
+      expect(brackets.hasTree, isTrue);
+      for (final hasTree in [true, false]) {
+        model.applyEdits(const [
+          SingleEditOperation(range: Range(1, 1, 1, 1), text: ' '),
+        ]);
+        expect(brackets.hasTree, hasTree);
+      }
+      expect(heard, [true, false]);
     });
 
     test('loses its tree when it grows, and gets it back', () {

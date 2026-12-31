@@ -78,6 +78,9 @@ class TestCommandEditor(
       clipboard_utils.useClipboard(action, _clipboard, viewModel, _commands);
 
   @override
+  IQuickInputService? get quickInput => null;
+
+  @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
   ) => null;

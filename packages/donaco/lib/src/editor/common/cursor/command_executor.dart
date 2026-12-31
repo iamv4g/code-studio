@@ -133,9 +133,34 @@ List<Selection>? _execute(
       ];
 }
 
+/// Whether each of [operations] starts where the one before it ends, or behind
+/// that.
+bool _followEachOther(Iterable<SingleEditOperation> operations) {
+  Range? previous;
+  for (final SingleEditOperation(:range) in operations) {
+    if (previous != null && !previous.endsUpTo(range)) {
+      return false;
+    }
+    previous = range;
+  }
+  return true;
+}
+
+extension on Range {
+  /// Whether this range ends before [other] starts, or in the same place.
+  bool endsUpTo(Range other) => endLineNumber == other.startLineNumber
+      ? endColumn <= other.startColumn
+      : endLineNumber < other.startLineNumber;
+}
+
 /// The cursors whose operations overlap those of a cursor before them.
 Set<int> _findLosers(List<SingleEditOperation> operations) {
-  if (operations.length == 1) return const {};
+  if (operations.length == 1) return const {}; // A typed letter with one cursor
+  // Nearly all come in the order of the text, or in the opposite one. Then none
+  // is lost, also if they touch.
+  if (_followEachOther(operations) || _followEachOther(operations.reversed)) {
+    return const {};
+  }
 
   // Sort operations with last one first
   final sorted = [...operations];

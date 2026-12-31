@@ -226,7 +226,10 @@ class _CodeEditorViewState extends State<CodeEditorView> {
               widget.styleOfDecoration?.call(className),
           boxStyleOfDecoration: (className) =>
               widget.boxStyleOfDecoration?.call(className) ??
-              contributedBoxStyle(className),
+              contributedBoxStyle(
+                className,
+                _editor.services.themes.colorTheme,
+              ),
         );
 
   /// The widgets have the view until they are built again.

@@ -59,7 +59,10 @@ class const _Line(final String _text, final List<LineInjectedText>? _injected)
   String getLineContent(int lineNumber) => _text;
 
   @override
-  List<LineInjectedText>? getLineInjectedText(int lineNumber) => _injected;
+  Map<int, List<LineInjectedText>> getInjectedTexts(List<int> lineNumbers) => {
+    if (_injected case final texts? when texts.isNotEmpty)
+      for (final lineNumber in lineNumbers) lineNumber: texts,
+  };
 }
 
 /// Wraps [text] after the column [breakAfter], with a tab size of 4.

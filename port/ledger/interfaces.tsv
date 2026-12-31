@@ -653,6 +653,32 @@ src/vs/platform/notification/common/notification.ts	IPromptChoiceWithMenu	omitte
 src/vs/platform/notification/common/notification.ts	IPromptOptions	omitted		Only for members of INotificationService that are not ported yet.
 src/vs/platform/notification/common/notification.ts	IStatusHandle	omitted		Only for members of INotificationService that are not ported yet.
 src/vs/platform/notification/common/notification.ts	IStatusMessageOptions	omitted		Only for members of INotificationService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IInputBox	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IInputOptions	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IKeyMods	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IPickOptions	omitted		The options of pick are named parameters: the placeholder and the active entry. The others have no caller here.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickInput	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickInputButton	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickInputButtonWithToggle	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickInputHideEvent	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickInputService	contract	IQuickInputService	It has methods, and the application implements it.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickItem	value	QuickPickItem	An entry has a value, a label and a description. Its other fields have no caller here.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickItemHighlights	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickNavigateConfiguration	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPick	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickDidAcceptEvent	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickItem	value	QuickPickItem	An entry has a value, a label and a description. Its other fields have no caller here.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickItemButtonContext	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickItemButtonEvent	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickItemHighlights	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickSeparator	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickSeparatorButtonEvent	omitted		For options or fields of the entries of pick that have no caller here, or for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickPickWillAcceptEvent	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickTree	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickTreeCheckboxEvent	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickTreeItem	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickTreeItemButtonEvent	omitted		Only for members of IQuickInputService that are not ported yet.
+src/vs/platform/quickinput/common/quickInput.ts	IQuickWidget	omitted		Only for members of IQuickInputService that are not ported yet.
 src/vs/platform/theme/common/colorUtils.ts	ColorContribution	value	ColorContribution	The id and the defaults. The description and the two fields for the JSON schema are left out, see port/notes/platform.md.
 src/vs/platform/theme/common/colorUtils.ts	ColorDefaults	omitted		The defaults are the four parameters dark, light, hcDark and hcLight of ColorContribution, or one value for its constructor all.
 src/vs/platform/theme/common/colorUtils.ts	IColorRegistry	omitted		Upstream has one class for it, ColorRegistry, and finds it through the registry of the platform. In Dart callers use the class.

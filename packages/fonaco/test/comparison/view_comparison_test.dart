@@ -214,7 +214,7 @@ Future<_Json> _answer(
     input['text']! as String,
     width: (input['width']! as num).toDouble(),
     height: (input['height']! as num).toDouble(),
-    options: EditorOptions.fromJson(input['options']! as _Json),
+    options: _optionsOf(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
     defaultEol: operatingSystem == .windows ? .crlf : .lf,
     boxStyleOfDecoration: (className) => looks[className],
@@ -237,7 +237,7 @@ Future<_Json> _answer(
         sharedModel: model,
         width: width.toDouble(),
         height: height.toDouble(),
-        options: EditorOptions.fromJson(options),
+        options: _optionsOf(options),
         readWidths: _readWidths(fullWidth),
       ),
     _ => null,
@@ -605,6 +605,17 @@ List<Selection> _selections(List<Object?> places) => [
     ])
       Selection(startLine, startColumn, line, column),
 ];
+
+/// Those of an editor at its beginning, without frames around brackets.
+///
+/// `parity/view/page.ts` does not load upstream's `contrib/bracketMatching`, so
+/// that VS Code has no frames there, and the port must have none either. With them
+/// off this compares what it did before the port had them. Do not switch off
+/// more this way: it takes that out of the only comparison with a real browser.
+/// The scenario `bracketFrames` compares which brackets have a frame.
+EditorOptions _optionsOf(_Json options) =>
+    EditorOptions.fromJson(options)
+        .updatedWith(EditorOptions(matchBrackets: .never));
 
 /// Adds a text the next time that the editor tells of what [reply] names, or scrolls
 /// one of them.

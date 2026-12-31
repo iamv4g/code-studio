@@ -183,6 +183,12 @@ const _kExpected = {
     '#0f4a85ff',
   ],
   'editorBracketMatch.foreground': [null, null, null, null],
+  'editorOverviewRuler.bracketMatchForeground': [
+    '#a0a0a0ff',
+    '#a0a0a0ff',
+    '#a0a0a0ff',
+    '#a0a0a0ff',
+  ],
   'editorOverviewRuler.border': [
     '#7f7f7f4d',
     '#7f7f7f4d',

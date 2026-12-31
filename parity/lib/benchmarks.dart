@@ -16,12 +16,17 @@ Future<void> bundle(String source, String target, {String only = ''}) =>
       '--format=esm',
       // It finds its wasm beside itself.
       '--external:@vscode/diff',
+      '--alias:sinon=./parity/upstream/sinonStandIn.ts',
       '--log-level=warning',
       '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
           '"useDefineForClassFields":false}}',
       '--define:only=${jsonEncode(only)}',
       '--outfile=$target',
     ]);
+
+/// The argument that gives [only] to `parity/benchmark/measure.dart`. It is
+/// encoded, because `dart compile` cuts a value at each comma.
+String defineOnly(String only) => '-Donly=${Uri.encodeComponent(only)}';
 
 /// Compiles the Dart program at [source] to JavaScript, with -O4 as a release
 /// build of Flutter does it, and writes `NAME.cjs`, which starts it in Node.
@@ -34,7 +39,7 @@ Future<void> compileForNode(
     'compile',
     'js',
     '-O4',
-    '-Donly=$only',
+    defineOnly(only),
     '-o',
     '$target.js',
     source,

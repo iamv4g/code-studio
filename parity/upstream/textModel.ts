@@ -713,6 +713,7 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 interface TypingInput {
 	text: string;
 	crlf: boolean;
+	isLong: boolean;
 	operations: [number, number, number, string, boolean][];
 }
 
@@ -728,7 +729,7 @@ export function typing(input: TypingInput): unknown {
 	}
 }
 
-function type({ text, crlf, operations }: TypingInput, log: unknown[]): void {
+function type({ text, crlf, isLong, operations }: TypingInput, log: unknown[]): void {
 	const undoRedoService = new UndoRedoService({} as any, { warn: () => log.push('warn'), error: () => log.push('error') } as any);
 	const languageService = {
 		languageIdCodec: { encodeLanguageId: (id: string) => Math.max(0, languages.indexOf(id)), decodeLanguageId: (id: number) => languages[id] },
@@ -796,7 +797,10 @@ function type({ text, crlf, operations }: TypingInput, log: unknown[]): void {
 			case 25: case 26: model.undo(); break;
 			case 27: model.redo(); break;
 			case 28: return elements().join('; ');
-			case 29: return elements().at(-1)?.heapSize(model.uri) ?? null;
+			case 29: {
+				const size = elements().at(-1)?.heapSize(model.uri) ?? null;
+				return isLong ? null : size;
+			}
 			case 30: return [
 				String(model.validatePosition(model.getPositionAt(cursor))),
 				model.getLineContent(model.getPositionAt(cursor).lineNumber),

@@ -615,6 +615,62 @@ void main() {
     expect(_contents(_createLines(model)), ['a01b', 'cd']);
   });
 
+  test('the injected text is asked for once for lines after one another', () {
+    final model = _AskedModel('a\nb\nc\nd\ne\nf\ng\nh');
+    addTearDown(model.dispose);
+    final lines = _createLines(model);
+    void add(int line, int owner) => model.deltaDecorations(const [], [
+      ModelDeltaDecoration(
+        range: Range(line, 1, line, 1),
+        options: ModelDecorationOptions(
+          description: 'test',
+          showIfCollapsed: true,
+          after: const InjectedTextOptions(content: 'xy'),
+        ),
+      ),
+    ], ownerId: owner);
+
+    List<int> wrapped(List<int> lineNumbers) {
+      model.asked.clear();
+      model.read.clear();
+      final computer = lines.createLineBreaksComputer();
+      for (final line in lineNumbers) {
+        computer.addRequest(line, null);
+      }
+      final result = computer.finalize();
+      expect(result, hasLength(lineNumbers.length));
+      return [
+        for (final (i, data) in result.indexed)
+          if (data != null) lineNumbers[i],
+      ];
+    }
+
+    expect(wrapped([]), isEmpty);
+    expect(model.asked, isEmpty);
+    expect(wrapped([3]), isEmpty);
+    expect(model.asked, [(3, 3)]);
+    expect(wrapped([8, 7, 5, 4, 5, 6, 1]), isEmpty);
+    expect(model.asked, [(7, 8), (4, 6), (1, 1)]);
+    expect(wrapped([1, 3, 4, 6]), isEmpty);
+    expect(model.asked, [(1, 1), (3, 4), (6, 6)]);
+    // Nothing is wrapped and nothing is added.
+    expect(model.read, isEmpty);
+
+    add(2, 0);
+    add(5, 1);
+    add(6, 2);
+    add(7, 0);
+    expect(wrapped([8, 7, 6, 5, 3, 1]), [7, 5]);
+    expect(model.asked, [(5, 8), (3, 3), (1, 1)]);
+    expect(model.read, [7, 5]);
+    // Twice, and apart
+    expect(wrapped([5, 1, 5, 2]), [5, 5, 2]);
+    lines.setWrappingSettings(_wrapAt(2));
+    expect(wrapped([4, 5, 6, 7]), [5, 7]);
+    expect(model.asked, [(4, 7)]);
+    expect(model.read, [4, 5, 6, 7]);
+  });
+
   test('an injected text is drawn in its part of a wrapped line', () {
     final model = _createModel('first\nabcdefgh');
     model.deltaDecorations(const [], [
@@ -766,4 +822,40 @@ void main() {
       expect(lines.acceptVersionId(2), isFalse);
     });
   });
+}
+
+/// Writes down which lines are asked for their injected text, and which are read.
+class _AskedModel(String text) extends TextModel {
+  final asked = <(int, int)>[];
+  final read = <int>[];
+
+  this
+    : super(
+        source: createTextBufferFactory(text),
+        languageId: kPlaintextLanguageId,
+        creationOptions: kDefaultTextModelCreationOptions,
+        undoRedoService: createTestUndoRedoService(),
+        languageService: TestLanguageService(null),
+        languageConfigurationService: TestLanguageConfigurationService(),
+      );
+
+  @override
+  List<LineInjectedText> getLinesInjectedText(
+    int startLineNumber,
+    int endLineNumber, {
+    int ownerId = 0,
+  }) {
+    asked.add((startLineNumber, endLineNumber));
+    return super.getLinesInjectedText(
+      startLineNumber,
+      endLineNumber,
+      ownerId: ownerId,
+    );
+  }
+
+  @override
+  String getLineContent(int lineNumber) {
+    read.add(lineNumber);
+    return super.getLineContent(lineNumber);
+  }
 }

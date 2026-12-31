@@ -882,6 +882,127 @@ void main() {
     // The others give every decoration.
     expect(names(model.getAllDecorations()), ['false', 'true']);
   });
+
+  test('injected text inside a line ending is in no line', () {
+    final model = create('ab\r\ncd\r\nef');
+    for (final range in const [
+      Range(1, 1, 1, 3),
+      Range(1, 3, 1, 3),
+      Range(1, 3, 2, 1),
+      Range(3, 1, 3, 1),
+    ]) {
+      model.deltaDecorations(const [], [
+        at(
+          range,
+          ModelDecorationOptions(
+            description: '$range',
+            showIfCollapsed: true,
+            stickiness: .alwaysGrowsWhenTypingAtEdges,
+            before: .new(content: 'b $range'),
+            after: .new(content: 'a $range'),
+          ),
+        ),
+      ]);
+    }
+    List<Object?> shown(List<LineInjectedText> texts) => [
+      for (final text in texts)
+        (text.lineNumber, text.column, text.options.content),
+    ];
+    void compare() {
+      for (var from = 1; from <= model.lineCount; from++) {
+        for (var to = from; to <= model.lineCount; to++) {
+          expect(shown(model.getLinesInjectedText(from, to)), [
+            for (var line = from; line <= to; line++)
+              ...shown(model.getLineInjectedText(line)),
+          ]);
+        }
+      }
+    }
+
+    compare();
+    // The ends that were behind `ab` stay there, behind `\r`.
+    model.applyEdits([
+      const SingleEditOperation(range: Range(1, 1, 1, 3), text: 'x\n'),
+    ]);
+    compare();
+    expect(shown(model.getLineInjectedText(1)), isNotEmpty);
+    // They also stay when the line ending has only one character.
+    model.setEol(.lf);
+    compare();
+
+    final other = create('abcd\r\nef');
+    other.deltaDecorations(const [], [
+      at(
+        const Range(1, 2, 1, 5),
+        ModelDecorationOptions(
+          description: 'test',
+          before: const .new(content: 'b'),
+        ),
+      ),
+    ]);
+    other
+      ..applyEdits([
+        const SingleEditOperation(range: Range(1, 1, 1, 4), text: '\n'),
+      ])
+      ..setEol(.lf);
+    expect(other.getLinesInjectedText(1, 2), isEmpty);
+    expect(other.getLinesInjectedText(1, 3), isEmpty);
+  });
+
+  test('the injected text of several lines is that of each of them', () {
+    final model = create('one\ntwo\n\nfour\nfive');
+    expect(model.getLinesInjectedText(1, 5), isEmpty);
+    expect(() => model.getLinesInjectedText(0, 1), throwsA(anything));
+    expect(() => model.getLinesInjectedText(5, 6), throwsA(anything));
+    for (final (owner, range) in const [
+      (0, Range(1, 1, 5, 2)),
+      (1, Range(2, 4, 3, 1)),
+      (2, Range(2, 2, 2, 2)),
+      (1, Range(2, 2, 2, 2)),
+      (0, Range(4, 1, 4, 3)),
+    ]) {
+      model.deltaDecorations(const [], [
+        at(
+          range,
+          ModelDecorationOptions(
+            description: 'of $owner',
+            showIfCollapsed: true,
+            before: .new(content: 'b$owner'),
+            after: .new(content: 'a$owner'),
+          ),
+        ),
+      ], ownerId: owner);
+    }
+    List<Object?> shown(Iterable<LineInjectedText> texts) => [
+      for (final text in texts)
+        (text.ownerId, text.lineNumber, text.column, text.options.content),
+    ];
+    for (final owner in [0, 1, 2, 3]) {
+      for (var from = 1; from <= 5; from++) {
+        for (var to = from; to <= 5; to++) {
+          expect(
+            shown(model.getLinesInjectedText(from, to, ownerId: owner)),
+            shown([
+              for (var line = from; line <= to; line++)
+                ...model.getLineInjectedText(line, ownerId: owner),
+            ]),
+          );
+        }
+      }
+    }
+    expect(
+      shown(model.getLinesInjectedText(1, 5)),
+      shown(model.getLinesInjectedText(1, 5, ownerId: 0)),
+    );
+    expect(shown(model.getLinesInjectedText(2, 4, ownerId: 1)), [
+      (1, 2, 2, 'b1'),
+      (1, 2, 2, 'a1'),
+      (1, 2, 4, 'b1'),
+      (1, 3, 1, 'a1'),
+      (0, 4, 1, 'b0'),
+      (0, 4, 3, 'a0'),
+    ]);
+  });
 }
 
 SingleEditOperation _insert(int lineNumber, int column, String text) =>

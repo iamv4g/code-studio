@@ -670,6 +670,14 @@ abstract interface class ITextModel
   /// Get the line injected text for a certain line.
   List<LineInjectedText> getLineInjectedText(int lineNumber, {int ownerId});
 
+  /// The injected text of the lines from [startLineNumber] to [endLineNumber],
+  /// in the order of the text. Takes less time than asking for each line.
+  List<LineInjectedText> getLinesInjectedText(
+    int startLineNumber,
+    int endLineNumber, {
+    int ownerId,
+  });
+
   /// Get the text length for a certain line.
   @override
   int getLineLength(int lineNumber);

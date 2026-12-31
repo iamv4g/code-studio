@@ -1177,6 +1177,64 @@ void main() {
     expect(boxes, {'box'});
   });
 
+  Future<TestPicture> pictureOf(
+    WidgetTester tester,
+    CodeEditorView view,
+  ) async {
+    final key = GlobalKey();
+    await show(tester, [RepaintBoundary(key: key, child: view)]);
+    final boundary =
+        key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    return (await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData();
+      image.dispose();
+      return TestPicture(400, 240, bytes!);
+    }))!;
+  }
+
+  testWidgets('shows a frame around the brackets at the cursor', (
+    tester,
+  ) async {
+    const red = Color(0xffff0000);
+    const green = Color(0xff00ff00);
+    const blue = Color(0xff0000ff);
+    final before = themes.colorTheme;
+    addTearDown(() => themes.setTheme(before));
+    void setTheme(String border) => themes.setTheme(
+      TestColorTheme({
+        'editorBracketMatch.border': border,
+        'editorBracketMatch.background': '#0000ff',
+      }),
+    );
+    setTheme('#ff0000');
+    final editor = create('( )\n')..position = const Position(1, 1);
+    final view = CodeEditorView(editor: editor, autofocus: true);
+    Future<List<Color>> columnsOf(int y) async {
+      final picture = await pictureOf(tester, view);
+      final left = editor.getOption(.layoutInfo).contentLeft;
+      return [
+        for (final x in const [0, 1, 10, 11, 12, 23, 24, 35, 36])
+          picture.colorAt(left + x, y),
+      ];
+    }
+
+    await show(tester, [view]);
+    await tester.pump(const Duration(milliseconds: 50));
+    // One pixel inside of each bracket, and nothing behind what is between them.
+    final [first, second, tenth, eleventh, space, lastOfSpace, ...third] =
+        await columnsOf(2);
+    expect([first, second, tenth, eleventh], [red, blue, blue, red]);
+    expect({space, lastOfSpace, third.last}, hasLength(1));
+    expect(third.take(2), [red, red]);
+    expect((await columnsOf(0)).take(4), everyElement(red));
+
+    setTheme('#00ff00');
+    await tester.pump();
+    expect((await columnsOf(2)).take(4), [green, blue, blue, green]);
+    // At rest no timer runs, or the test would end with an error.
+  });
+
   testWidgets('shows the anchor of a selection, unless the application does', (
     tester,
   ) async {
@@ -1187,16 +1245,7 @@ void main() {
 
     /// Where [color] is in the middle of the first two lines.
     Future<List<(int, int)>> placesOf(CodeEditorView view, Color color) async {
-      final key = GlobalKey();
-      await show(tester, [RepaintBoundary(key: key, child: view)]);
-      final boundary =
-          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-      final picture = (await tester.runAsync(() async {
-        final image = await boundary.toImage();
-        final bytes = await image.toByteData();
-        image.dispose();
-        return TestPicture(400, 240, bytes!);
-      }))!;
+      final picture = await pictureOf(tester, view);
       return [
         for (final y in const [12, 36])
           for (var x = 0; x < 400; x++)

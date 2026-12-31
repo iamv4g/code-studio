@@ -77,6 +77,16 @@ class CollationScenario extends Scenario {
     return texts;
   }
 
+  @override
+  Object? leaveOut(Object? input, Set<int> characters) => characters.isEmpty
+      ? input
+      : [
+          for (final text in input! as List<Object?>)
+            String.fromCharCodes(
+              (text! as String).runes.map((x) => lastBefore(characters, x)),
+            ),
+        ];
+
   static String _character(Rng rng) {
     final (first, last) = _ranges[rng.below(_ranges.length)];
     return String.fromCharCode(first + rng.below(last - first + 1));

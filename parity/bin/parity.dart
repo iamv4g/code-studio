@@ -17,6 +17,9 @@
 /// take up to 8 GB; with `--keep` they stay, for `tools/mutate.dart`. When some
 /// differ they stay as well.
 ///
+/// When Node has another version of Unicode than the tables of the port, the inputs
+/// have others for the characters on which the two do not agree, and it says so.
+///
 /// With `--upstream-only` it stores the inputs and the upstream results for
 /// `tools/mutate.dart` and compares nothing.
 library;
@@ -30,6 +33,7 @@ import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/esbuild.dart';
 import 'package:code_studio_parity/scenario.dart';
 import 'package:code_studio_parity/scenarios.dart';
+import 'package:code_studio_parity/unicode_versions.dart';
 
 /// The most inputs per scenario that are in the files at once.
 const _roundSize = 20000;
@@ -68,6 +72,7 @@ Future<void> main(List<String> arguments) async {
     exit(64);
   }
 
+  final leftOut = await findOtherCharacters();
   final build = Directory('parity/build')..createSync(recursive: true);
   await Future.wait([
     _run(esbuild, [
@@ -104,7 +109,10 @@ Future<void> main(List<String> arguments) async {
   ];
 
   Future<void> runUpstream(int count, {bool withWeb = false}) async {
-    writeBatches(casesPath, generateBatches(sequences, count, part: part));
+    writeBatches(
+      casesPath,
+      generateBatches(sequences, count, part: part, leftOut: leftOut),
+    );
     await Future.wait([
       _run('node', ['${build.path}/upstream.mjs', casesPath, expectedPath]),
       if (withWeb)

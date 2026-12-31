@@ -222,6 +222,10 @@ class const _Lines(
   String getLineContent(int lineNumber) => _lines[lineNumber - 1].text;
 
   @override
-  List<LineInjectedText>? getLineInjectedText(int lineNumber) =>
-      _lines[lineNumber - 1].injected;
+  Map<int, List<LineInjectedText>> getInjectedTexts(List<int> lineNumbers) => {
+    for (final lineNumber in lineNumbers)
+      if (_lines[lineNumber - 1].injected case final texts
+          when texts.isNotEmpty)
+        lineNumber: texts,
+  };
 }
