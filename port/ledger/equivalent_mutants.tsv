@@ -963,8 +963,8 @@ packages/donaco/lib/src/editor/common/model/line_expression_search.dart	of: line
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	of: hasEdges && model.mightContainUnusualLineTerminators => hasEdges || model.mightContainUnusualLineTerminators #1	The matches are the same. It only decides whether all lines are searched at once or one after the other.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	minLineCount: 500 => 501 #1	The matches are the same. It only decides whether all lines are searched at once or one after the other.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start => end + start #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start <= partLength => end - start < partLength #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_maxPartLength: 16 => 17 #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_maxPartLength: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: start + partLength => start - partLength #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start <= _partLength => end - start < _partLength #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLength: 16 => 17 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLength: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: start + _partLength => start - _partLength #1	The matches are the same. It only decides how many lines are searched at once.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.

@@ -91,6 +91,29 @@ void main() {
     }
   });
 
+  test('a scope behind two halves of characters begins where it is said', () {
+    // validateRange takes the place behind any first half for the middle of a character.
+    // It moves the start by one half for the search, and would do so again for the text.
+    final model = createTextModel('a\ud83d\ud83d\nb');
+    addTearDown(model.dispose);
+    const scope = Range(1, 4, 2, 2);
+    final moved = model.validateRange(scope);
+    expect(moved, const Range(1, 3, 2, 2));
+    expect(model.validateRange(moved), const Range(1, 2, 2, 2));
+    final found = model.findMatches(
+      '.',
+      searchScope: [scope],
+      isRegex: true,
+      matchCase: true,
+      wordSeparators: null,
+      captureMatches: false,
+    );
+    expect(
+      [for (final FindMatch(:range) in found) range],
+      const [Range(1, 3, 1, 4), Range(2, 1, 2, 2)],
+    );
+  });
+
   test('leaves what cannot match a line break as it is', () {
     expect(withoutLineBreaks('[ a]b'), '[ a]b');
     // These are no expressions.
@@ -154,13 +177,12 @@ void main() {
           } on FormatException {
             continue;
           }
-          final range = model.validateRange(
-            Range(
-              1,
-              1 + random.nextInt(model.getLineMaxColumn(1)),
-              lineCount,
-              1 + random.nextInt(model.getLineMaxColumn(lineCount)),
-            ),
+          // It can begin and end in the middle of a character.
+          final range = Range(
+            1,
+            1 + random.nextInt(model.getLineMaxColumn(1)),
+            lineCount,
+            1 + random.nextInt(model.getLineMaxColumn(lineCount)),
           );
           final wordSeparators = separators == null
               ? null
@@ -202,15 +224,18 @@ void main() {
           ].take(limit);
           expect(
             [
-              for (final FindMatch(:range, :matches) in model.findMatches(
-                pattern,
-                searchScope: [range],
-                isRegex: true,
-                matchCase: matchCase,
-                wordSeparators: separators,
-                captureMatches: captureMatches,
-                limitResultCount: limit,
-              ))
+              for (final FindMatch(:range, :matches)
+                  in TextModelSearch(model).findMatches(
+                    SearchParams(
+                      pattern,
+                      isRegex: true,
+                      matchCase: matchCase,
+                      wordSeparators: separators,
+                    ),
+                    range,
+                    captureMatches: captureMatches,
+                    limitResultCount: limit,
+                  ))
                 '$range $matches',
             ],
             [for (final (range, matches) in expected) '$range $matches'],

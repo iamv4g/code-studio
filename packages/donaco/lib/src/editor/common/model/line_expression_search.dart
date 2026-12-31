@@ -50,7 +50,9 @@ class LineExpressionSearch._(final ITextModel _model, final RegExp _regex) {
   /// The first [limit] matches in [range], only whole words if there are
   /// [wordSeparators].
   ///
-  /// Null if one is empty. What comes after it depends on where the line ends.
+  /// Null if one is empty. What comes after it depends on where the line ends. Null also
+  /// if [range] begins or ends in the middle of a character. The text would come with all
+  /// of it, and the places would not be right.
   List<FindMatch>? find(
     Range range,
     WordCharacterClassifier? wordSeparators, {
@@ -70,6 +72,7 @@ class LineExpressionSearch._(final ITextModel _model, final RegExp _regex) {
           ? range.endPosition
           : Position(lineNumber, _model.getLineMaxColumn(lineNumber));
       final text = _model.getValueInRange(.fromPositions(from, to));
+      if (text.length != _model.getOffsetAt(to) - start) return null;
       for (final match in _regex.allMatches(text)) {
         final Match(start: matchStart, end: matchEnd) = match;
         final length = matchEnd - matchStart;
