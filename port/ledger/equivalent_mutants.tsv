@@ -968,3 +968,4 @@ packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLen
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLength: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: start + _partLength => start - _partLength #1	The matches are the same. It only decides how many lines are searched at once.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_icons.dart	paint: 3 => 4 #1	The upright line of the arrow up begins one unit lower, with a round end that the point of the arrow covers. Drawn at the usual size, 2 pixels at its edge differ, by 31 of 255 at most.
