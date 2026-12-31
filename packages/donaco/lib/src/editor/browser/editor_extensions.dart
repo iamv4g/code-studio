@@ -43,7 +43,10 @@ abstract interface class ICommandEditor {
   /// has answered, and has its error.
   Future<void> useClipboard(ClipboardAction action);
 
-  /// What [contribution] keeps for this editor. Null if the application left it out.
+  /// What [contribution] keeps for this editor.
+  ///
+  /// Null if the application left it out, if it failed when it was made, and before
+  /// it is made and after the end of the editor.
   T? getContribution<T extends IDisposable>(EditorContribution<T> contribution);
 }
 
@@ -59,10 +62,16 @@ abstract interface class ICommandEditor {
 /// ```
 ///
 /// [create] is called once for each editor when it is made, with its first text
-/// already there, and before [EditorServices.onDidAddEditor]. The text and with it
-/// the view model can change later, see [CodeEditor.onDidChangeText]. What it returns
-/// is disposed of at the beginning of the end of the editor, when the text is still
-/// there. An option that is off should cost nothing but to listen to
+/// already there, and before [EditorServices.onDidAddEditor]. It finds the parts that
+/// come before it in the list. The text and with it the view model can change later,
+/// see [CodeEditor.onDidChangeText].
+///
+/// What [create] returns is disposed of at the beginning of the end of the editor. The
+/// text can still be read then, but [CodeEditor.hasOpenText] is false and the
+/// decorations that only this editor shows go away without it. An error of one part is
+/// reported and leaves the others alone.
+///
+/// An option that is off should cost nothing but to listen to
 /// [CodeEditor.onDidChangeOptions].
 class const EditorContribution<T extends IDisposable>(
   final T Function(CodeEditor editor) create,

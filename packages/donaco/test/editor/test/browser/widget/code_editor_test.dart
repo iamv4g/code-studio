@@ -58,6 +58,8 @@ class _Notes(final CodeEditor editor) implements IDisposable {
   @override
   void dispose() {
     calls.add('${editor.text.lineCount} lines');
+    // The widgets go after it, and others have heard of the end.
+    expect(editor.services.editors, isNot(contains(editor)));
     onDispose();
   }
 }
@@ -70,6 +72,30 @@ class _Later(CodeEditor editor) implements IDisposable {
 
   @override
   void dispose() => notes.calls.add('later');
+}
+
+/// Fails when it is made or at the end.
+class _Fails(CodeEditor editor) implements IDisposable {
+  static const whenMade = EditorContribution<_Fails>(_make);
+  static const atTheEnd = EditorContribution(_Fails.new);
+
+  static _Fails _make(CodeEditor editor) => throw 'made';
+
+  @override
+  void dispose() => throw 'end';
+}
+
+/// Disposes of the editor at once.
+class _Ends(CodeEditor editor) implements IDisposable {
+  static const contribution = EditorContribution(_Ends.new);
+  static int disposed = 0;
+
+  this {
+    editor.dispose();
+  }
+
+  @override
+  void dispose() => disposed++;
 }
 
 /// Runs [_act] when the editor asks how many texts were copied.
@@ -805,8 +831,54 @@ void main() {
         expect(notes.calls, ['2 lines', 'later']);
       });
 
-      test('an application has those that are ported', () {
-        expect(services.contributions, EditorServices.defaultContributions);
+      test('the one that fails does not harm the editor and the others', () {
+        final reported = expectReportedErrors();
+        final services = createServices(const [
+          _Fails.whenMade,
+          _Fails.atTheEnd,
+          _Notes.contribution,
+        ]);
+        final text = createText('one\ntwo');
+        final editor = CodeEditor(services, text: text);
+        expect(reported, ['made']);
+        expect(services.editors, [editor]);
+        expect(editor.getContribution(_Fails.whenMade), isNull);
+        final notes = editor.getContribution(_Notes.contribution)!;
+        var isGone = false;
+        editor.onDidDispose.listen((_) => isGone = true);
+        editor.dispose();
+        expect(reported, ['made', 'end']);
+        expect(notes.calls, ['2 lines']);
+        expect(isGone, isTrue);
+      });
+
+      test('one that is there twice is made once', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Later.contribution,
+          _Notes.contribution,
+        ]);
+        final editor = CodeEditor(services, text: createText('one'));
+        final notes = editor.getContribution(_Notes.contribution)!;
+        expect(editor.getContribution(_Later.contribution)!.notes, notes);
+        editor.dispose();
+        expect(notes.calls, ['1 lines', 'later']);
+      });
+
+      test('one can dispose of the editor when it is made', () {
+        final services = createServices(const [
+          _Notes.contribution,
+          _Ends.contribution,
+          _Fails.whenMade,
+        ]);
+        final added = <CodeEditor>[];
+        services.onDidAddEditor.listen(added.add);
+        _Ends.disposed = 0;
+        final editor = CodeEditor(services, text: createText('one'));
+        expect(editor.isDisposed, isTrue);
+        expect(_Ends.disposed, 1);
+        expect(added, isEmpty);
+        expect(services.editors, isEmpty);
       });
     });
 

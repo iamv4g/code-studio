@@ -64,7 +64,8 @@ class EditorServices({
   /// brackets.
   final IConfigurationService configuration = const _NoConfiguration(),
 
-  /// The parts that each editor gets when it is made, in this order.
+  /// The parts that each editor gets when it is made, in this order. One that is there
+  /// twice counts once.
   final List<EditorContribution<IDisposable>> contributions =
       defaultContributions,
 }) extends Disposable {

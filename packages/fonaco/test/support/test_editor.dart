@@ -140,7 +140,7 @@ class TestEditor(
   @override
   T? getContribution<T extends IDisposable>(
     EditorContribution<T> contribution,
-  ) => null;
+  ) => editor.getContribution(contribution);
 
   ViewLayout get layout => viewModel.viewLayout;
 
