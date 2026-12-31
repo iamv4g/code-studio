@@ -2,6 +2,7 @@
 library;
 
 import 'scenario.dart';
+import 'scenarios/add_cursors.dart';
 import 'scenarios/annotations.dart';
 import 'scenarios/arrays.dart';
 import 'scenarios/arrays_find.dart';
@@ -186,6 +187,7 @@ const scenarios = <Scenario>[
   BracketCommandsScenario(),
   BracketFramesScenario(),
   CaretCommandsScenario(),
+  AddCursorsScenario(),
   SmartSelectScenario(),
   CommentsScenario(),
   LineRangeMappingScenario(),

@@ -108,6 +108,7 @@ abstract interface class ICursorViewModel implements ICursorSimpleModel {
     required bool horizontally,
     bool minimally,
   });
+  void revealPrimaryCursor(String source, {required bool horizontally});
   void revealTopMostCursor(String source);
   void revealBottomMostCursor(String source);
 

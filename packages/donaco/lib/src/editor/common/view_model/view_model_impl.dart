@@ -1499,6 +1499,7 @@ class ViewModel({
     ),
   );
 
+  @override
   void revealPrimaryCursor(
     String source, {
     required bool horizontally,
