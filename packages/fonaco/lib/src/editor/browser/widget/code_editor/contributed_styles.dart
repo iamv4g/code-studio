@@ -10,24 +10,65 @@ import '../../view_parts/decorations/decoration_style.dart';
 DecorationStyle? contributedBoxStyle(String className, IColorTheme theme) =>
     switch (className) {
       'bracket-match' => _frame(
-        background: theme.getColor(kEditorBracketMatchBackground)?.toUi(),
-        border: theme.getColor(kEditorBracketMatchBorder)?.toUi(),
+        theme,
+        background: kEditorBracketMatchBackground,
+        border: kEditorBracketMatchBorder,
       ),
       // Its range is empty.
       'selection-anchor' => const DecorationStyle(
         background: Color(0xff007acc),
         width: 2,
       ),
+      'findMatch' => _frame(
+        theme,
+        background: kEditorFindMatchHighlight,
+        border: kEditorFindMatchHighlightBorder,
+        styleInHighContrast: .dotted,
+      ),
+      'currentFindMatch' => _frame(
+        theme,
+        background: kEditorFindMatch,
+        border: kEditorFindMatchBorder,
+        borderWidth: 2,
+      ),
+      'findScope' => _frame(
+        theme,
+        background: kEditorFindRangeHighlight,
+        border: kEditorFindRangeHighlightBorder,
+        styleInHighContrast: .dashed,
+        hasLinesOutside: true,
+      ),
+      'rangeHighlight' => _frame(
+        theme,
+        background: kEditorRangeHighlight,
+        border: kEditorRangeHighlightBorder,
+        styleInHighContrast: .dotted,
+      ),
       _ => null,
     };
 
-DecorationStyle _frame({Color? background, Color? border}) {
-  final line = border == null ? null : DecorationLine(border);
+DecorationStyle _frame(
+  IColorTheme theme, {
+  required ThemeColor background,
+  required ThemeColor border,
+  double borderWidth = 1,
+  DecorationLineStyle styleInHighContrast = .solid,
+  bool hasLinesOutside = false,
+}) {
+  final line = switch (theme.getColor(border)) {
+    final color? => DecorationLine(
+      color.toUi(),
+      width: borderWidth,
+      style: theme.type.isHighContrast ? styleInHighContrast : .solid,
+    ),
+    null => null,
+  };
   return DecorationStyle(
-    background: background,
+    background: theme.getColor(background)?.toUi(),
     left: line,
     top: line,
     right: line,
     bottom: line,
+    hasLinesOutside: hasLinesOutside,
   );
 }

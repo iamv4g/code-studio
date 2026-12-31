@@ -1322,6 +1322,18 @@ void main() {
     );
   });
 
+  testWidgets('hears another editor ask for the focus', (tester) async {
+    final (a, b) = (create('first'), create('second'));
+    await show(tester, [CodeEditorView(editor: a)]);
+    await show(tester, [CodeEditorView(editor: b)]);
+    a.focus();
+    await tester.pump();
+    expect(b.hasTextFocus, isFalse);
+    b.focus();
+    await tester.pump();
+    expect(b.hasTextFocus, isTrue);
+  });
+
   testWidgets('paints the same as before when the widget is built again', (
     tester,
   ) async {

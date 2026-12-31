@@ -46,6 +46,10 @@ class FindReplaceState() extends Disposable {
   );
   Event<FindReplaceStateChangedEvent> get onDidChange => _onDidChange.event;
 
+  /// Fires each time the cursor goes to a match, also to the one where it was.
+  late final _onDidGoToMatch = registerDisposable(Emitter<Range>());
+  Event<Range> get onDidGoToMatch => _onDidGoToMatch.event;
+
   String get searchString => _searchString;
   String _searchString = '';
 
@@ -118,6 +122,7 @@ class FindReplaceState() extends Disposable {
     _matchesCount = matchesCount;
     _currentMatch = currentMatch ?? _currentMatch;
     _tell(parts, moveCursor: false, updateHistory: false);
+    if (currentMatch != null) _onDidGoToMatch.fire(currentMatch);
   }
 
   /// Changes what is given, and tells of it.

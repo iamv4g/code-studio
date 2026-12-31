@@ -950,3 +950,9 @@ packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: to
 packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: 0 => 1 #2	Place 0 stays 0.
 packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	add: tooMany < 0 => tooMany <= 0 #1	With none too many both leave out 0.
 packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	add: 0 => 1 #1	With none too many both leave out 0.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_updateLater: true => false #1	Then each change plans a build of its own. The first builds the box as it is, and the others change nothing.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_findRoom: chosen > _usualWidth => chosen >= _usualWidth #1	With exactly the usual width both ways give it, with the count and the buttons, for which there is room then.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_findRoom: maxWidth > _usualWidth => maxWidth >= _usualWidth #1	With exactly the usual width both ways give it, with the count and the buttons, for which there is room then.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	_onMeasured: covered > 0 => covered >= 0 #1	With 0 it scrolls to where the text is.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	build: false => true #1	Nothing asks this node for the focus, and Tab goes its own way.
+packages/fonaco/lib/src/editor/contrib/find/browser/find_box_view.dart	build: true => false #3	It cannot take the focus, so that a walk leaves it out anyway.

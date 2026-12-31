@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../platform/colors.dart';
 import '../../../../platform/system_screen_reader.dart';
+import '../../../contrib/find/browser/find_box_view.dart';
 import '../../controller/edit_context/editor_input.dart';
 import '../../editor_viewport.dart';
 import '../../view.dart';
@@ -49,8 +50,18 @@ class const CodeEditorView({
   /// What is shown of a widget of [CodeEditor.contentWidgets].
   final ContentWidgetBuilder? contentWidgetBuilder,
 
-  /// What is shown of a widget of [CodeEditor.overlayWidgets].
+  /// What is shown of a widget of [CodeEditor.overlayWidgets], but for the find box.
   final OverlayWidgetBuilder? overlayWidgetBuilder,
+
+  /// What is shown of the find box, or null for nothing. Without this one it is a
+  /// [FindBoxView].
+  final Widget? Function(BuildContext context, FindBox box)? findBoxBuilder,
+
+  /// What is shown for a moment when the user changes how the editor searches while the
+  /// find box is closed, or null for nothing. Without this one it is a
+  /// [FindOptionsHintView].
+  final Widget? Function(BuildContext context, FindOptionsHint hint)?
+  findOptionsHintBuilder,
 
   /// What is shown of a widget of [CodeEditor.glyphMarginWidgets].
   final GlyphMarginWidgetBuilder? glyphMarginWidgetBuilder,
@@ -210,6 +221,19 @@ class _CodeEditorViewState extends State<CodeEditorView> {
     }
   }
 
+  Widget? _buildOverlay(BuildContext context, OverlayWidget overlay) =>
+      switch (overlay.content) {
+        final FindBox box => switch (widget.findBoxBuilder) {
+          final builder? => builder(context, box),
+          null => FindBoxView(box),
+        },
+        final FindOptionsHint hint => switch (widget.findOptionsHintBuilder) {
+          final builder? => builder(context, hint),
+          null => FindOptionsHintView(hint),
+        },
+        _ => widget.overlayWidgetBuilder?.call(context, overlay),
+      };
+
   EditorView? _createView() => !_editor.hasOpenText || !_showsEditor
       ? null
       : EditorView(
@@ -259,6 +283,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
       view: view,
       keyBindings: _editor.services.keyBindings,
       onKeyEvent: widget.onKeyEvent,
+      onDidAskForFocus: _editor.onDidAskForFocus,
       onPendingKeys: widget.onPendingKeys,
       focusNode: widget.focusNode,
       autofocus: widget.autofocus,
@@ -277,7 +302,7 @@ class _CodeEditorViewState extends State<CodeEditorView> {
                 zoneBuilder: widget.zoneBuilder,
                 zoneMarginBuilder: widget.zoneMarginBuilder,
                 contentWidgetBuilder: widget.contentWidgetBuilder,
-                overlayWidgetBuilder: widget.overlayWidgetBuilder,
+                overlayWidgetBuilder: _buildOverlay,
                 glyphMarginWidgetBuilder: widget.glyphMarginWidgetBuilder,
               ),
       ),
