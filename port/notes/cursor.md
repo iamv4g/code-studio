@@ -187,7 +187,7 @@
 - **Two cursors in the same pair remove that pair.** VS Code asks for each cursor again and so removes the pair around it too: `x((aa + bb))` becomes `xaa + bb`. Here it is `x(aa + bb)`, as with one cursor there.
 - **To remove brackets is off in an editor that is read-only,** as every command here that changes the text. In VS Code it takes its key and does nothing.
 - **In a text too long for a tree of brackets** the model does not always give the opening bracket first, as upstream: at a bracket that one comes first, and around the cursor the closing one. The commands put the two in order, so that going from between `()` does not stay where it is, and from inside of a pair goes to its end there too.
-- **The two commands without arguments are one class with a function,** and not a class each, because of a fault of the JIT, see [style.md](style.md), "Limits".
+- **The two commands without arguments are one class with a function,** and not a class each, because of a fault of the VM, see [vm.md](vm.md).
 - **The scenario `bracketCommands` asks upstream's own actions** for each cursor alone and does what they answer at once.
 
 ## Places (`contrib/cursorUndo`, `contrib/anchorSelect`)
