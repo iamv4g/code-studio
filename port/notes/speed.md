@@ -1661,6 +1661,28 @@ The case of 10000 selected lines is up to 1.06 times as slow ahead of time in AS
 | 100000 lines, 1000 cursors: blockComment | 11649916.7 | 7723250.0 | 10305333.3 | 0.66 | 0.88 |
 | 100000 lines, all selected: blockComment | 110737.4 | 11112.0 | 24425.9 | 0.10 | 0.22 |
 
+### Carets
+
+`caret_commands`, in 100,000 lines: the commands of `contrib/caretOperations`, `lineSelection`, `wordPartOperations` and `insertFinalNewLine`. A row sets the cursors, runs one command and takes its step to undo back, in nanoseconds for all cursors together. The medians of five runs on 2026-12-31 on an M1 Pro that was in use, load 7 to 10.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 1 cursor: moveCarretLeftAction | 20539.6 | 11363.1 | 21767.2 | 0.55 | 1.06 |
+| 1 cursor: transposeLetters | 69376.1 | 8834.4 | 18525.1 | 0.13 | 0.27 |
+| 1 cursor: expandLineSelection | 1389.0 | 1458.2 | 2635.6 | 1.05 | 1.90 |
+| 1 cursor: cursorWordPartLeft | 2065.0 | 1877.7 | 3585.0 | 0.91 | 1.74 |
+| 1 cursor: cursorWordPartRight | 2327.4 | 2128.6 | 3999.5 | 0.91 | 1.72 |
+| 1 cursor: deleteWordPartLeft | 50441.2 | 8501.4 | 17945.5 | 0.17 | 0.36 |
+| 1 cursor: insertFinalNewLine | 621879.6 | 8671.4 | 19471.8 | 0.01 | 0.03 |
+| 1000 cursors: moveCarretLeftAction | 11599750.0 | 8672250.0 | 13143666.7 | 0.75 | 1.13 |
+| 1000 cursors: transposeLetters | 13474555.3 | 7866000.0 | 11263666.7 | 0.58 | 0.84 |
+| 1000 cursors: expandLineSelection | 1415674.2 | 995548.4 | 1318782.6 | 0.70 | 0.93 |
+| 1000 cursors: cursorWordPartLeft | 2220979.2 | 1312087.0 | 1994400.0 | 0.59 | 0.90 |
+| 1000 cursors: cursorWordPartRight | 2375833.3 | 1439523.8 | 2372384.6 | 0.61 | 1.00 |
+| 1000 cursors: deleteWordPartLeft | 10671889.0 | 7283400.0 | 10533666.7 | 0.68 | 0.99 |
+
+With one cursor the commands that only move it or select take 0.6 to 1.7 µs longer than upstream on the web, and to select a line 0.07 µs longer on the VM. With 1000 cursors, where the work for each cursor counts, they are faster or level. A profile of the web build shows where: to select a line takes 2.19 µs there and 1.22 upstream, and three quarters of the difference are the events of a cursor that has moved. To send them takes 0.48 µs and 0.10, to compare the cursors with those before 0.34 and 0.12, and to show the cursor 0.23 and 0.06. Every key that moves a cursor pays that, not only these commands. To move by a part of a word has another 0.24 µs in the search for the end of a word, which asks for the class of each character. To move selected text takes 1.06 and 1.13 times as long on the web; the port also takes whole characters and touching selections into account.
+
 ### Providers for a text
 
 `language_features`, median of 3 runs. A row of patterns matches one path of 63 characters, or of 290 in 40 folders. "In turn" asks for two texts one after the other, as with two editors beside each other.
