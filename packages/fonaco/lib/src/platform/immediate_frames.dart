@@ -209,7 +209,6 @@ class ImmediateFrameDrawer({
       _trust = .onTrial;
     }
     _isDrawing = true;
-    _hasPlace = false;
     final now = _now();
     _time += Duration(microseconds: now - _beganAt);
     _expectReport(now);
@@ -278,7 +277,7 @@ class ImmediateFrameDrawer({
   }
 
   void _drawForTrial() {
-    if (_trust == .none && _isWanted) {
+    if (_trust == .none) {
       _drawSoon();
     }
   }
