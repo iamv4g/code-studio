@@ -13,6 +13,7 @@
 /// Usage: dart run tools/mutate.dart [--plan | --part=I/N] [--record=FILE]
 ///     [--caught=DIRECTORY [--round=NAME]] [--earlier=DIRECTORY]
 ///     [--changed=GIT_REF | --only=FILE | FILE...] [--called]
+///     [--hanging=FILE] [--proven=FILE]
 ///
 /// Without a file it tries every file of the packages. With `--part` it
 /// tries only one of N pieces of the list of faults, which take about the same
@@ -49,6 +50,10 @@
 /// without the option. A fault outside of a body is tried with all scenarios, and
 /// before them with the tests of the file when those take less time.
 ///
+/// With `--hanging` it writes a line into FILE for each fault with which a scenario
+/// hung, and with `--proven` it reads those of an earlier run: such a fault is first
+/// tried with this scenario alone and a short limit, see `tools/lib/hanging.dart`.
+///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
 library;
@@ -60,6 +65,7 @@ import 'dart:math';
 
 import 'package:code_studio_tools/caught.dart';
 import 'package:code_studio_tools/fault_times.dart';
+import 'package:code_studio_tools/hanging.dart';
 import 'package:code_studio_tools/imports.dart';
 import 'package:code_studio_tools/ledger.dart';
 import 'package:code_studio_tools/mutants.dart';
@@ -151,6 +157,11 @@ Future<void> main(List<String> allArguments) async {
     final reference? => _Change(reference),
     null => null,
   };
+  final hanging = switch (take('hanging')) {
+    final path? => File(path),
+    null => null,
+  };
+  final provenBefore = take('proven');
   for (final argument in arguments) {
     if (argument.startsWith('--')) {
       stderr.writeln('Unknown argument $argument');
@@ -244,6 +255,8 @@ Future<void> main(List<String> allArguments) async {
       ? null
       : File('${caught.path}/caught-${part.number}.tsv');
   caughtHere?.writeAsStringSync('');
+  hanging?.writeAsStringSync('');
+  var fromList = 0;
   var unexplained = 0;
   try {
     // Reading everything takes longer than most faults survive.
@@ -251,6 +264,13 @@ Future<void> main(List<String> allArguments) async {
       cases: await _writeFirst(all.cases, '${temp.path}/cases.jsonl'),
       results: await _writeFirst(all.results, '${temp.path}/results.jsonl'),
     );
+    final proven = provenBefore == null
+        ? const <HangingFault>[]
+        : HangingFault.parse(
+            File(provenBefore).readAsStringSync(),
+            files: {for (final unit in selected) unit.dart},
+            scenarios: _namesIn(quick.cases),
+          );
     // Half of the cores: the VM uses more than one for each run. As many runs as
     // cores took as long for each fault in CI, and twice as long for the first.
     final workers = [
@@ -287,13 +307,30 @@ Future<void> main(List<String> allArguments) async {
         onCaught: (fault) =>
             caughtHere?.writeAsStringSync('$fault\n', mode: .append),
         round: round,
+        proven: proven,
+        onHanging: (fault) {
+          if (fault.isFromList) fromList++;
+          hanging?.writeAsStringSync('$fault\n', mode: .append);
+        },
       );
       unexplained += open;
       write(unit, tried);
     }
+  } on _UnchangedFails catch (error) {
+    stderr.writeln(error.message);
+    // Nothing that this run says of a fault can be trusted.
+    if (hanging != null && hanging.existsSync()) hanging.deleteSync();
+    exitCode = 2;
+    return;
   } finally {
     temp.deleteSync(recursive: true);
     await lock.close();
+  }
+  if (provenBefore != null) {
+    stdout.writeln(
+      '$fromList faults hung with the short limit, as an earlier run has proven '
+      'with the long one.',
+    );
   }
   if (unexplained > allowed) {
     stderr.writeln('$unexplained unexplained survivors, $allowed allowed.');
@@ -387,6 +424,12 @@ Future<RandomAccessFile> _waitForTurn() async {
   return lock;
 }
 
+/// The names of the scenarios in the file at [path].
+Set<String> _namesIn(String path) => {
+  for (final line in File(path).readAsLinesSync())
+    if (line.startsWith('{"')) line.substring(2, line.indexOf('":')),
+};
+
 /// Copies the first batch of each scenario to [target].
 Future<String> _writeFirst(String source, String target) async {
   final scenarios = <String>{};
@@ -467,7 +510,10 @@ Duration _slowest(List<_Worker> workers, String step) =>
     [for (final worker in workers) worker.durations[step]!]
         .reduce((a, b) => a > b ? a : b);
 
-/// Ends the program if one of [outcomes] is a failure.
+/// Something fails without a fault.
+class const _UnchangedFails(final String message) implements Exception;
+
+/// Throws [_UnchangedFails] if one of [outcomes] is a failure.
 ///
 /// Without this, a broken setup would look like perfect tests.
 void _checkUnchanged(
@@ -480,11 +526,10 @@ void _checkUnchanged(
     // The step that failed is the last one.
     final MapEntry(key: step, value: time) =
         workers[index].durations.entries.last;
-    stderr.writeln(
+    throw _UnchangedFails(
       '$message (${outcome.name}) in the step "$step" after '
       '${time.inSeconds} s.',
     );
-    exit(2);
   }
 }
 
@@ -492,7 +537,8 @@ void _checkUnchanged(
 /// nothing noticed or explains.
 ///
 /// [allInputs] is from a run without a fault. It calls [onCaught] for each fault
-/// that something caught, at once.
+/// that something caught, and [onHanging] for each with which a scenario hung, at
+/// once. Those of [proven] with the same source are tried with a short limit first.
 Future<({int open, Iterable<Mutant> tried})> _mutate(
   Unit unit,
   List<Mutant> mutants,
@@ -501,10 +547,33 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
   _AllInputs allInputs, {
   required void Function(CaughtFault fault) onCaught,
   required String round,
+  required List<HangingFault> proven,
+  required void Function(HangingFault fault) onHanging,
 }) async {
   final source = File(unit.dart).readAsStringSync();
+  final hash = HangingFault.hashOf(source);
   if (mutants.isEmpty) return (open: 0, tried: const <Mutant>[]);
   stdout.writeln('${unit.dart}: begins.');
+  final ids = {for (final mutant in mutants) mutant.id};
+  final hungIn = {
+    for (final fault in proven)
+      if (fault.file == unit.dart &&
+          fault.source == hash &&
+          ids.contains(fault.id))
+        fault.id: fault.scenario,
+  };
+  final provenSteps = <String, Duration>{};
+  for (final scenario in hungIn.values.toSet()) {
+    final outcomes = await Future.wait([
+      for (final worker in workers) worker.tryScenario(scenario, limit: null),
+    ]);
+    _checkUnchanged(
+      '${unit.dart}: the unchanged file fails',
+      workers,
+      outcomes,
+    );
+    provenSteps[scenario] = _slowest(workers, _firstInputsOf(scenario));
+  }
   // At the same time, as in [_timeAllInputs].
   final unchanged = await Future.wait([
     for (final worker in workers)
@@ -555,13 +624,41 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
           final mutant = queue.removeLast();
           final reach = allInputs.reach;
           final called = reach?.scenariosFor(unit.dart, mutant.offset);
-          final outcome = outcomes[mutant] = await worker.attempt(
-            unit,
-            mutant.apply(source),
-            limits: limits,
-            scenarios: called ?? _scenariosOf(unit),
-            testsFirst: reach != null && called == null && areTestsQuick,
+          final faulty = mutant.apply(source);
+          final tried = await tryFault(
+            proven: hungIn[mutant.id],
+            hangsAgain: (scenario) async {
+              worker.restore(unit, faulty);
+              return await worker.tryScenario(
+                    scenario,
+                    limit: limit(provenSteps[scenario]!),
+                  ) ==
+                  .timeout;
+            },
+            ordinary: () async => (
+              outcome: await worker.attempt(
+                unit,
+                faulty,
+                limits: limits,
+                scenarios: called ?? _scenariosOf(unit),
+                testsFirst: reach != null && called == null && areTestsQuick,
+              ),
+              hungIn: worker.hungIn,
+            ),
+            hanging: _Outcome.timeout,
           );
+          final outcome = outcomes[mutant] = tried.outcome;
+          if (tried.hungIn case final scenario?) {
+            onHanging(
+              HangingFault(
+                file: unit.dart,
+                id: mutant.id,
+                source: hash,
+                scenario: scenario,
+                isFromList: tried.isFromList,
+              ),
+            );
+          }
           if (worker.caughtBy case final by?) {
             onCaught(
               CaughtFault(
@@ -631,6 +728,8 @@ Future<({int open, Iterable<Mutant> tried})> _mutate(
 const _firstInputs = 'first inputs of each scenario';
 const _allInputs = 'all stored inputs';
 
+String _firstInputsOf(String scenario) => 'first inputs of $scenario';
+
 const _flutterTests = 'tests with Flutter';
 
 /// The memory that one process of `flutter test` may take, in kilobytes, for the
@@ -689,6 +788,10 @@ class _Worker {
   /// did.
   String? caughtBy;
 
+  /// The scenario that the last [attempt] did not finish within the limit for the
+  /// first inputs, or null.
+  String? hungIn;
+
   void restore(Unit unit, String source) =>
       File('$root/${unit.dart}').writeAsStringSync(source);
 
@@ -699,7 +802,7 @@ class _Worker {
     required Set<String>? scenarios,
     required bool testsFirst,
   }) async {
-    caughtBy = null;
+    caughtBy = hungIn = null;
     return await tryFirstSteps(
           unit,
           source,
@@ -751,6 +854,13 @@ class _Worker {
     _limits = const {};
     durations.clear();
     return _replay(_allInputs, all, scenarios: scenarios);
+  }
+
+  /// Tries the first inputs of [scenario] with the files as they are now.
+  Future<_Outcome?> tryScenario(String scenario, {required Duration? limit}) {
+    final step = _firstInputsOf(scenario);
+    _limits = {step: ?limit};
+    return _replay(step, quick, scenarios: {scenario});
   }
 
   /// Tries the steps before all stored inputs, those of the core with
@@ -899,7 +1009,15 @@ class _Worker {
       ...arguments,
     ], workingDirectory: root);
     final output = process.stdout.transform(utf8.decoder).join();
-    final errors = process.stderr.drain<void>();
+    String? scenario;
+    final errors = process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .transform(const LineSplitter())
+        .forEach((line) {
+          if (line.startsWith(kScenarioBegins)) {
+            scenario = line.substring(kScenarioBegins.length);
+          }
+        });
     var timedOut = false;
     final code = await process.exitCode.timeout(
       _limits[step] ?? _baselineLimit,
@@ -915,6 +1033,7 @@ class _Worker {
     final isTest = onFailure == .tests;
     if (timedOut) {
       caughtBy = isTest ? Catchers.test(step) : Catchers.anyScenario;
+      if (step == _firstInputs) hungIn = scenario;
       return _Outcome.timeout;
     }
     // The VM's exit code for a compile error.

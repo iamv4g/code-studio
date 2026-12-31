@@ -15,6 +15,10 @@ import 'scenario.dart';
 /// before the tests.
 const batchSize = 1000;
 
+/// What stands before the name of a scenario when `bin/replay.dart` begins with a
+/// batch of it.
+const kScenarioBegins = 'begins: ';
+
 /// Generates [count] inputs for each scenario, from its own sequence, and returns
 /// those of [part].
 ///

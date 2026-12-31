@@ -6,6 +6,9 @@
 /// Usage: dart parity/bin/replay.dart CASES.jsonl RESULTS.jsonl
 ///     [--first=SCENARIO] [--only=SCENARIO,SCENARIO...]
 ///
+/// Before each batch it writes the name of the scenario to stderr, so that the tool
+/// knows in which one a fault hangs.
+///
 /// With `--first` it reads everything first and tries this scenario before the
 /// others. With `--only` it leaves out all other scenarios.
 library;
@@ -60,6 +63,9 @@ String _scenarioOf(List<String> batch) =>
 
 /// Ends the program at a difference.
 Future<void> _check(List<String> batch) async {
+  stderr.writeln('$kScenarioBegins${_scenarioOf(batch)}');
+  // At once: a loop would hold it back.
+  await stderr.flush();
   final cases = jsonDecode(batch.first) as Map<String, Object?>;
   final mismatches = compareTexts(cases, batch.last, jsonEncode(runAll(cases)));
   if (mismatches.isEmpty) return;
