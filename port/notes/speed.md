@@ -1748,8 +1748,11 @@ With 1000 cursors, and to type or delete, nothing changed: there the work for ea
 | 100000 lines, wrong: reindentlines | 903860167.0 | 609896000.0 | 380423000.0 | 0.67 | 0.42 |
 | 100000 lines, wrong: reindentselectedlines | 28990.4 | 11616.0 | 20440.9 | 0.40 | 0.71 |
 | 100000 lines, wrong: reindentselectedlines, 1000 cursors | 34412333.0 | 17627000.0 | 23674500.0 | 0.51 | 0.69 |
+| 100 lines, wrong: indent what is pasted | 445745.8 | 312416.7 | 406590.2 | 0.70 | 0.91 |
+| 100000 lines, wrong: indent what is pasted | 150522417.0 | 183783000.0 | 210016000.0 | 1.22 | 1.40 |
 
 - **Convert Indentation to Tabs is behind in a large text:** 156 ms against 150 on the VM and 198 on the web, for 80000 edits. Finding the edits takes 12 ms of 114 on the VM and 18 of 254 on the web of another machine, after each indentation is converted only once. About two thirds of the whole is the model, which makes one operation out of each edit, as with the commands for comments. A user does this once for a file. With 100 lines the port is ahead.
+- **The indentation of what is pasted is behind in a large text** for the same reason: 184 ms against 151 on the VM and 210 on the web, for 100000 lines pasted at once. Finding the edits takes about 20 of 145 ms on the VM of another machine. It counts only with `autoIndentOnPaste`, which is off without a setting. With 100 lines the port is ahead.
 - **The indentation of a text that is right** needs an answer of four regular expressions for each line, which is what most of the time goes into. They are slower on the VM than in V8, see "Which of many expressions matches first". So each line is looked at once, and a rule is only asked when its answer counts. The first version, which asked as upstream does, was at 1.35 for the selected lines of a text that is right, and now is at 0.40.
 
 ### Providers for a text
