@@ -123,6 +123,32 @@ void main() {
     expect(secondsFor(FaultTimes.parse(table), 'packages/z.dart'), 15);
   });
 
+  test('a file does not count as slow because its machine is', () {
+    String log(String file, int allInputs, int minutes) =>
+        '2026-12-31T01:00:00.0Z The step "all stored inputs" takes $allInputs s.\n'
+        '2026-12-31T01:00:00.0Z packages/$file.dart: begins.\n'
+        '2026-12-31T01:$minutes:00.0Z packages/$file.dart: 100 faults, 100 found '
+        'by parity, 0 by tests, 0 timed out, 0 did not compile, 0 survived '
+        '(0 unexplained).';
+    final table = FaultTimes.tableOf([
+      log('usual', 500, 50),
+      // Of a machine that takes 1.4 times as long, and of a fast one.
+      log('slow', 700, 56),
+      log('fast', 400, 32),
+      log('other', 500, 40),
+    ], source: 'From a test.');
+    expect(table.split('\n').skip(1), [
+      for (final (file, seconds) in [
+        ('fast', 24),
+        ('other', 24),
+        ('slow', 24),
+        ('usual', 30),
+      ])
+        'packages/$file.dart\t$seconds',
+      '',
+    ]);
+  });
+
   test('the table of the repository can be read', () {
     final lines = File('fault_times.tsv').readAsLinesSync();
     expect(lines.first, startsWith('# '));
