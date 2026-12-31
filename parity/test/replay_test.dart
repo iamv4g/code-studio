@@ -21,7 +21,8 @@ void main() {
       write('cases.jsonl', [_findInputWithLog(name)]),
       write('results.jsonl', [null]),
     ]);
-    expect(result.stderr, isEmpty);
+    // `tools/mutate.dart` reads there in which scenario a fault hangs.
+    expect(result.stderr, 'begins: $name\n');
     expect(result.stdout, name);
     expect(result.exitCode, 1);
   });

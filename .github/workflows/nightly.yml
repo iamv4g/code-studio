@@ -5,7 +5,9 @@ on:
   schedule:
     # 21:47 in Vietnam. GitHub started the first two runs 4.5 hours late, and
     # with such a delay it is still night there.
-    - cron: '47 14 * * *'
+    - cron: '47 14 * * 0-5'
+    # The night to Sunday, see the job `proven-faults`.
+    - cron: '47 14 * * 6'
   workflow_dispatch:
 
 permissions:
@@ -84,7 +86,44 @@ jobs:
         # Each part has a seed of its own.
         run: dart run parity/bin/view.dart "--seed=$((RUN + INDEX))" --cases=1000
 
+  # The faults that hung in the run before need not be waited for as long again, see
+  # port/README.md. Once a week they are, because the proof is for a file alone and
+  # not for what it calls. Without the list all is right too, only slower.
+  proven-faults:
+    name: faults that hung before
+    if: github.event.schedule != '47 14 * * 6'
+    # A run without the list is no red run.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Only here, where no code of the repository runs.
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          # Never from a run of a pull request, which anybody can open.
+          runs=$(gh api "repos/$REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=20" --jq '[.workflow_runs[] | select((.event == "schedule" or .event == "workflow_dispatch") and .head_repository.full_name == .repository.full_name) | .id] | .[:3][]')
+          for run in $runs; do
+            if gh run download "$run" --repo "$REPOSITORY" --name hanging-faults --dir proven; then
+              echo "The list is from the run $run."
+              break
+            fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proven-faults
+          path: proven/hanging.tsv
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
   faults:
+    needs: proven-faults
+    # Also without the list.
+    if: ${{ !cancelled() }}
     name: faults (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -123,7 +162,52 @@ jobs:
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
       - run: dart run parity/bin/parity.dart --upstream-only
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: proven-faults
+          path: proven
       - name: Faults are noticed
         env:
           PART: ${{ matrix.part }}
-        run: dart run tools/mutate.dart "--part=$PART" --called
+          INDEX: ${{ strategy.job-index }}
+        run: |
+          options=("--part=$PART" --called "--hanging=hanging-$INDEX.tsv")
+          if [[ -f proven/hanging.tsv ]]; then options+=(--proven=proven/hanging.tsv); fi
+          dart run tools/mutate.dart "${options[@]}"
+      # Also of a part that was stopped or found a survivor. One whose files fail
+      # without a fault removes its list.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hanging-part-${{ strategy.job-index }}
+          path: hanging-*.tsv
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
+  hanging-faults:
+    name: list of the faults that hang
+    needs: faults
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hanging-part-*
+          path: parts
+          merge-multiple: true
+      - run: |
+          mkdir -p parts
+          find parts -name 'hanging-*.tsv' -exec cat {} + > hanging.tsv
+          all=$(wc -l < hanging.tsv | tr -d ' ')
+          short=$(grep -c 'from the list$' hanging.tsv || true)
+          echo "$all faults hung, $short of them noticed through the list, by the proof of an earlier run." | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hanging-faults
+          path: hanging.tsv
+          overwrite: true
+          retention-days: 14
