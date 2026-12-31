@@ -1,3 +1,6 @@
+@TestOn('vm')
+library;
+
 import 'dart:math' as math;
 import 'dart:ui';
 
