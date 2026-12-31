@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../../base/common/errors.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
+import '../../../../nls.dart';
 import '../../../../platform/quickinput/common/quick_input.dart';
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/key_binding.dart';
@@ -13,9 +14,13 @@ import '../../../common/core/range.dart';
 import '../../../common/cursor/cursor_word_operations.dart';
 import '../../../common/model.dart';
 import '../../../common/model/text_model.dart';
+import 'field_history.dart';
+import 'find_box.dart';
 import 'find_model.dart';
 import 'find_services.dart';
 import 'find_state.dart';
+
+const _kNls = Nls('vs/editor/contrib/find/browser/findController');
 
 /// A longer selection is not searched for.
 const _kMaxSearchStringLength = 524288;
@@ -85,6 +90,42 @@ class FindController(final CodeEditor _editor) extends Disposable {
 
   IFindMemory get _memory => _editor.services.findMemory;
 
+  /// The box, as long as it is open.
+  FindBox? get box => _box;
+  FindBox? _box;
+
+  /// How wide the user has made the box, in pixels, also for the next time.
+  double? boxWidth;
+
+  FindOptionsHint? _optionsHint;
+
+  /// What was searched for in the box.
+  late final searches = _createHistory(
+    () => _editor.getOption(.find).history,
+    () => _memory.searches,
+    (texts) => _memory.searches = texts,
+  );
+
+  /// What took the place of a match.
+  late final replacements = _createHistory(
+    () => _editor.getOption(.find).replaceHistory,
+    () => _memory.replacements,
+    (texts) => _memory.replacements = texts,
+  );
+
+  /// One that no other editor may see is kept here.
+  static FieldHistory _createHistory(
+    FindHistory Function() readOption,
+    List<String> Function() read,
+    void Function(List<String> texts) write,
+  ) {
+    var own = const <String>[];
+    return FieldHistory(
+      read: () => readOption() == .never ? own : read(),
+      write: (texts) => readOption() == .never ? own = texts : write(texts),
+    );
+  }
+
   this {
     registerDisposable(state);
     _takeChoices();
@@ -101,6 +142,8 @@ class FindController(final CodeEditor _editor) extends Disposable {
   @override
   void dispose() {
     _disposeModel();
+    _closeBox();
+    hideOptionsHint();
     super.dispose();
   }
 
@@ -141,9 +184,43 @@ class FindController(final CodeEditor _editor) extends Disposable {
             : old.preserveCase,
       );
     }
-    if (event.has(.isRevealed) && !state.isRevealed) _disposeModel();
+    if (event.has(.isRevealed)) {
+      if (state.isRevealed) {
+        hideOptionsHint();
+        _box = FindBox(_editor, this);
+      } else {
+        _disposeModel();
+        _closeBox();
+      }
+    }
     if (event.has(.searchString)) tellFindClipboard();
   }
+
+  void _closeBox() {
+    _box?.dispose();
+    _box = null;
+  }
+
+  /// Shows how the editor searches, for one who may not see it.
+  void highlightFindOptions({bool ignoreWhenVisible = false}) {
+    if (_box case final box?) {
+      if (!ignoreWhenVisible) box.highlightOptions();
+    } else if (_optionsHint case final hint?) {
+      hint.stay();
+    } else {
+      _optionsHint = FindOptionsHint(_editor, this);
+    }
+  }
+
+  void hideOptionsHint() {
+    _optionsHint?.dispose();
+    _optionsHint = null;
+  }
+
+  /// The name of [button] and its key.
+  String labelOfButton(FindBoxButton button) =>
+      _labels[button] ??= button.labelIn(_editor.services.keyBindings);
+  final _labels = <FindBoxButton, String>{};
 
   /// The clipboard that all applications of the system share for what they search for,
   /// if this editor uses it.
@@ -156,20 +233,38 @@ class FindController(final CodeEditor _editor) extends Disposable {
 
   void tellFindClipboard() => _clipboard?.write(state.searchString).ignore();
 
+  /// Searches for what another application has put there meanwhile.
+  Future<void> readFindClipboard() async {
+    final text = await _clipboard?.read() ?? '';
+    if (text.isNotEmpty && state.isRevealed && _editor.hasOpenText) {
+      state.change(searchString: text, moveCursor: false);
+    }
+  }
+
   /// Closes the box and gives the keyboard back to the text.
   void close() {
     state.change(isRevealed: false, searchScope: const [], moveCursor: false);
     _editor.focus();
   }
 
-  void toggleMatchCase() =>
-      state.change(matchCase: !state.matchCase, moveCursor: false);
+  void toggleMatchCase() {
+    state.change(matchCase: !state.matchCase, moveCursor: false);
+    _showOptions();
+  }
 
-  void toggleWholeWord() =>
-      state.change(wholeWord: !state.wholeWord, moveCursor: false);
+  void toggleWholeWord() {
+    state.change(wholeWord: !state.wholeWord, moveCursor: false);
+    _showOptions();
+  }
 
-  void toggleRegex() =>
-      state.change(isRegex: !state.isRegex, moveCursor: false);
+  void toggleRegex() {
+    state.change(isRegex: !state.isRegex, moveCursor: false);
+    _showOptions();
+  }
+
+  void _showOptions() {
+    if (!state.isRevealed) highlightFindOptions();
+  }
 
   void togglePreserveCase() =>
       state.change(preserveCase: !state.preserveCase, moveCursor: false);
@@ -327,7 +422,10 @@ class FindController(final CodeEditor _editor) extends Disposable {
   bool replaceAll() {
     if (_model != null && _editor.text.isTooLargeForHeapOperation) {
       _editor.services.notifications.warn(
-        'The file is too large to perform a replace all operation.',
+        _kNls.localize(
+          'too.large.for.replaceall',
+          'The file is too large to perform a replace all operation.',
+        ),
       );
       return false;
     }
@@ -359,7 +457,12 @@ class FindController(final CodeEditor _editor) extends Disposable {
           state.matchesCount == 0 &&
           state.searchString.isNotEmpty) {
         // The box has said it before, but the user asks again.
-        _editor.announce("No results found for '${state.searchString}'");
+        _editor.announce(
+          _kNls.localize('ariaSearchNoResult', "{0} found for '{1}'", [
+            FindBox.noResults,
+            state.searchString,
+          ]),
+        );
       }
     }
 
@@ -457,7 +560,10 @@ class FindController(final CodeEditor _editor) extends Disposable {
   Future<void> _askForMatch(IQuickInputWithText quickInput) async {
     if (state.matchesCount == 0) {
       _editor.services.notifications.warn(
-        'No matches. Try searching for something else.',
+        _kNls.localize(
+          'findMatchAction.noResults',
+          'No matches. Try searching for something else.',
+        ),
       );
       return;
     }
@@ -468,15 +574,22 @@ class FindController(final CodeEditor _editor) extends Disposable {
         );
     final count = state.matchesCount;
     await quickInput.input(
-      placeholder:
-          'Type a number to go to a specific match (between 1 and $count)',
+      placeholder: _kNls.localize(
+        'findMatchAction.inputPlaceHolder',
+        'Type a number to go to a specific match (between 1 and {0})',
+        [count],
+      ),
       check: (value) {
         // Meanwhile the text can be gone.
         if (!_editor.hasOpenText) return null;
         final index = _indexOfMatch(value);
         if (index == null) {
           mark(const []);
-          return 'Please type a number between 1 and ${state.matchesCount}';
+          return _kNls.localize(
+            'findMatchAction.inputValidationMessage',
+            'Please type a number between 1 and {0}',
+            [state.matchesCount],
+          );
         }
         moveToMatch(index);
         if (state.currentMatch case final match?) {
