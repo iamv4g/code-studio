@@ -191,9 +191,18 @@ class ImmediateFrameDrawer({
         _binding.hasScheduledFrame == isTrial) {
       return;
     }
-    if (!isTrial && _hasMoreKeys()) {
-      _waitForKey();
-      return;
+    if (!isTrial) {
+      final beganAt = _beganAt;
+      if (_hasMoreKeys()) {
+        _waitForKey();
+        return;
+      }
+      // Windows can give the window a new size during that look, and the engine then
+      // draws frames in the middle of it. Nothing of the above holds any more, and the
+      // timer for [_draw] may have been passed over. What is new has its frame.
+      if (_beganAt != beganAt) {
+        return;
+      }
     }
     if (isTrial) {
       _trust = .onTrial;

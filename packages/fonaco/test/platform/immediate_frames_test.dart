@@ -37,6 +37,9 @@ void main() {
   /// Called while a frame is built.
   void Function()? onBuild;
   late bool hasMoreKeys;
+
+  /// Called while the drawer looks for more keys.
+  void Function()? onLook;
   late ImmediateFrameDrawer drawer;
 
   setUpAll(() async {
@@ -59,7 +62,10 @@ void main() {
 
   ImmediateFrameDrawer create() => time.zone.run(
     () => ImmediateFrameDrawer(
-      hasMoreKeys: () => hasMoreKeys,
+      hasMoreKeys: () {
+        onLook?.call();
+        return hasMoreKeys;
+      },
       now: () => time.now.inMicroseconds,
     ),
   );
@@ -77,6 +83,7 @@ void main() {
 
   tearDown(() async {
     onBuild = null;
+    onLook = null;
     drawer.isWanted = false;
     await time.pass(_kMs * 5000);
     expect(time.hasEvents, isFalse, reason: 'something runs at rest');
@@ -123,6 +130,32 @@ void main() {
     expect(contents(), ['other']);
     expect(immediate(), [false]);
   });
+
+  // Windows gives a window its new size in the middle of the look, and the engine draws
+  // it before the look is over.
+  for (final isSecondLetter in [false, true]) {
+    final what = isSecondLetter ? 'and a letter after it' : '';
+    test('a frame that comes during the look is the picture $what', () async {
+      await untilTurn();
+      onLook = () {
+        onLook = null;
+        engine
+          ..beginNow(time.now)
+          ..drawNow();
+        if (isSecondLetter) {
+          text.value = '${++letterCount}';
+        }
+      };
+      final letter = await type(_kMs * 400);
+      expect(contents(), [letter, if (isSecondLetter) text.value]);
+      expect(immediate(), everyElement(isFalse));
+      expect(engine.lost, isEmpty);
+      expect(drawer.isWorking, isTrue);
+      await untilTurn();
+      await type();
+      expect(immediate().last, isTrue);
+    });
+  }
 
   test('nothing new needs no picture', () async {
     drawer.ask();
