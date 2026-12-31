@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -14,12 +15,18 @@ import '../../../../support/text_canvas.dart';
 /// Chrome puts the characters of VS Code, in the font of the tests. Read from its
 /// pictures of 30 lines, on macOS. It rounds the place itself, a half down.
 final _kFromVsCode = <double, Map<(int size, int lineHeight), int>>{
+  // What a browser at 90% says
+  0.8999999761581421: {(12, 15): 10, (12, 16): 11, (14, 18): 12, (14, 19): 13},
   1: {(12, 16): 12, (13, 18): 13, (14, 19): 14, (14, 21): 15, (17, 26): 19},
   1.25: {(12, 16): 15, (13, 18): 17, (14, 19): 18, (14, 21): 19, (17, 26): 24},
   1.5: {(12, 16): 18, (13, 18): 20, (14, 19): 21, (14, 21): 23, (17, 26): 28},
   1.75: {(12, 16): 21, (13, 18): 23, (14, 19): 25, (14, 21): 27, (17, 26): 33},
   2: {(12, 16): 24, (13, 18): 27, (14, 19): 29, (14, 21): 31, (17, 26): 38},
 };
+
+/// With a little more, as a line in the middle of a pixel can be computed as one just
+/// above it.
+const _kHalf = 0.5 + 1 / 256;
 
 const _kSize = Size(200, 400);
 const _kLineCount = 40;
@@ -70,7 +77,7 @@ void main() {
         List<int> rowsAt(int scrollTop) => [
           for (var i = 0; i < _kLineCount; i++)
             if ((i + 1) * height - scrollTop <= _kSize.height)
-              if (((i * height - scrollTop) * ratio + below + 0.5).floor()
+              if (((i * height - scrollTop) * ratio + below + _kHalf).floor()
                   case final row when row > 0)
                 row,
         ];
@@ -176,6 +183,34 @@ void main() {
               ).take(expected.length),
               expected,
               reason: 'the character in the cursor',
+            );
+
+            // Every other line has one, so that the edges of the boxes are seen.
+            editor.editor.setSelections([
+              for (var i = 1; i <= _kLineCount; i += 2) Selection(i, 1, i, 1),
+            ]);
+            editor.view.render();
+            final boxes = await editor.drawLayer(
+              editor.view.cursorLayer,
+              scale: ratio,
+            );
+            bool isBox(int y) => y >= 0 && !boxes.isRowEmpty(y);
+            final edges = [
+              for (var y = 0; y < boxes.height; y++)
+                if (isBox(y) != isBox(y - 1)) y,
+            ];
+            final expectedEdges = [
+              for (var i = 0; i <= _kLineCount; i++)
+                if (i * height <= _kSize.height - height)
+                  math.max(
+                    0,
+                    ((i * height - scrollTop) * ratio + _kHalf).floor(),
+                  ),
+            ];
+            expect(
+              edges.take(expectedEdges.length),
+              expectedEdges,
+              reason: 'the boxes',
             );
           });
 

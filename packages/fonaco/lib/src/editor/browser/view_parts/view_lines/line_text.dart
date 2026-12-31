@@ -8,6 +8,7 @@ import 'package:donaco/view.dart';
 import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
 
 import '../../config/font_style.dart';
+import '../../view/view_part.dart' show kPixelNudge;
 import 'glyph_atlas.dart';
 import 'painted_baseline.dart';
 
@@ -112,14 +113,6 @@ class FontWidths() {
 
 typedef _FontStyle = ({bool isBold, bool isItalic});
 
-/// How many pixels each baseline is further down than it should be.
-///
-/// With 1.5 pixels for each point every other line of 19 points begins in the middle
-/// of a pixel. Chrome and the engine then take the lower row, but the engine computes
-/// with small errors, and these could decide for each line, or for a line and its
-/// number, in another way. This is more than they are, and too little to be seen.
-const _kNudge = 1 / 256;
-
 /// Makes lines ready to be drawn in one font and with one set of colors.
 ///
 /// This file alone knows how a line is drawn.
@@ -178,7 +171,7 @@ class LineTypesetter({
   /// sharp, and the one that Chrome takes: it rounds how far the font reaches up and
   /// down, each by itself, and gives the smaller half of what is left to the top.
   ///
-  /// [_kNudge] comes to it.
+  /// [kPixelNudge] comes to it.
   double baselineIn(double lineHeight) {
     final FontInfo(:pixelRatio) = font;
     final (:ascent, :descent) = _metrics;
@@ -186,7 +179,7 @@ class LineTypesetter({
     final down = (descent * pixelRatio).roundToDouble();
     // 21 points with 1.1 pixels for each are not exactly 23.1.
     final left = lineHeight * pixelRatio - up - down + 1e-6;
-    return (up + (left / 2).floorToDouble() + _kNudge) / pixelRatio;
+    return (up + (left / 2).floorToDouble() + kPixelNudge) / pixelRatio;
   }
 
   /// What draws plain text, or null if the font joins letters or has space between
