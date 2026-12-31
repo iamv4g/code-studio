@@ -157,7 +157,7 @@ bool hasMoreKeys({
 /// Only looks at the input, and takes nothing out. The messages that other programs send
 /// stay where they are, as they would be handled here, in the middle of something else.
 bool _looksForKey() =>
-    _peekMessage(_message, nullptr, kKeyDown, kSystemKeyUp, _kLookAtInput) != 0;
+    _peekMessage(_message, nullptr, kKeyDown, kSystemKeyUp, kLookAtInput) != 0;
 
 /// `WM_KEYDOWN`. From here to [kSystemKeyUp] all messages are of keys.
 @visibleForTesting
@@ -167,8 +167,9 @@ const kKeyDown = 0x0100;
 @visibleForTesting
 const kSystemKeyUp = 0x0105;
 
-/// `PM_NOREMOVE | PM_QS_INPUT`.
-const _kLookAtInput = kInput << 16;
+/// `PM_NOREMOVE | PM_QS_INPUT`
+@visibleForTesting
+const kLookAtInput = kInput << 16;
 
 /// Room for one `MSG`, which nobody reads.
 final Pointer<Void> _message = DynamicLibrary.open('ole32.dll')

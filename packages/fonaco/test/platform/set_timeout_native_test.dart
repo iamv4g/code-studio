@@ -18,10 +18,11 @@ void main() {
   });
 
   test('the messages of keys are those of Windows', () {
-    // From "Keyboard Input Notifications" in Microsoft's documentation. No test can put
-    // a key of the user into its queue, which would notice a wrong one.
+    // From "Keyboard Input Notifications" and "PeekMessageW" in Microsoft's documentation.
+    // No test can put a key of the user into its queue, which would notice a wrong one.
     expect(kKeyDown, 0x0100, reason: 'WM_KEYDOWN');
     expect(kSystemKeyUp, 0x0105, reason: 'WM_SYSKEYUP');
+    expect(kLookAtInput, 0x1c070000, reason: 'QS_INPUT << 16');
   });
 
   test('only a key counts as one more key', () {
