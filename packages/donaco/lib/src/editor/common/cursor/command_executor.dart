@@ -40,12 +40,6 @@ List<Selection>? executeCommands(
   List<ICommand?> commands, {
   TextModelEditSource? reason,
 }) {
-  if (commands.length < selectionsBefore.length) {
-    commands = [
-      ...commands,
-      ...List.filled(selectionsBefore.length - commands.length, null),
-    ];
-  }
   final tracked = _TrackedSelections(model);
   try {
     return _execute(model, selectionsBefore, commands, tracked, reason);
@@ -113,8 +107,8 @@ List<Selection>? _execute(
         return [
           for (var i = 0; i < selectionsBefore.length; i++)
             if (!losers.contains(i))
-              switch (editsOf[i]) {
-                null => switch (commands[i]) {
+              switch (editsOf.elementAtOrNull(i)) {
+                null => switch (commands.elementAtOrNull(i)) {
                   final SkipCommand command => command.computeCursorState(
                     model,
                     _CursorStateComputerData(const [], tracked),
