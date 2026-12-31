@@ -27,7 +27,7 @@ export 'src/editor/browser/controller/edit_context/whole_text_input.dart';
 export 'src/editor/browser/controller/mouse_handler.dart';
 export 'src/editor/browser/controller/mouse_target.dart';
 export 'src/editor/browser/controller/wheel_zoom.dart';
-export 'src/editor/browser/key_binding.dart' show findKeyBinding;
+export 'src/editor/browser/key_binding.dart' show PendingKeys, findKeyBinding;
 export 'src/editor/browser/view/view_controller.dart';
 export 'src/editor/browser/view/view_layer.dart';
 export 'src/editor/browser/view/view_user_input_events.dart';

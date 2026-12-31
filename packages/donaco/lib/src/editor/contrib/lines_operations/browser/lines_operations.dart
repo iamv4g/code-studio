@@ -440,6 +440,9 @@ abstract final class LinesCommands {
   ];
 
   static const keyBindings = [
+    KeyBinding(trimTrailingWhitespace, [
+      .new(.keyK, ctrlCmd: true, then: .new(.keyX, ctrlCmd: true)),
+    ], weight: KeyBindingWeight.editorContrib),
     KeyBinding(
       copyLinesUp,
       [.new(.upArrow, alt: true, shift: true)],
@@ -457,6 +460,12 @@ abstract final class LinesCommands {
     ], weight: KeyBindingWeight.editorContrib),
     KeyBinding(moveLinesDown, [
       .new(.downArrow, alt: true),
+    ], weight: KeyBindingWeight.editorContrib),
+    KeyBinding(indentLines, [
+      .new(.bracketRight, ctrlCmd: true),
+    ], weight: KeyBindingWeight.editorContrib),
+    KeyBinding(outdentLines, [
+      .new(.bracketLeft, ctrlCmd: true),
     ], weight: KeyBindingWeight.editorContrib),
     KeyBinding(insertLineBefore, [
       .new(.enter, ctrlCmd: true, shift: true),

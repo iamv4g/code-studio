@@ -91,6 +91,25 @@ const _kKeys = <(KeyPress, String, {KeyPress? mac, KeyPress? linux})>[
     mac: null,
     linux: null,
   ),
+  // The same place on all systems, with Cmd on a Mac.
+  (
+    KeyPress(.bracketRight, ctrlCmd: true),
+    'editor.action.indentLines',
+    mac: null,
+    linux: null,
+  ),
+  (
+    KeyPress(.bracketLeft, ctrlCmd: true),
+    'editor.action.outdentLines',
+    mac: null,
+    linux: null,
+  ),
+  (
+    KeyPress(.keyK, ctrlCmd: true, then: KeyPress(.keyX, ctrlCmd: true)),
+    'editor.action.trimTrailingWhitespace',
+    mac: null,
+    linux: null,
+  ),
 ];
 
 /// Those that have a key only on macOS.
@@ -715,6 +734,28 @@ void main() {
     });
   });
 
+  test('the first of two keys waits for the second one alone', () {
+    final previous = operatingSystem;
+    addTearDown(() => operatingSystem = previous);
+    const first = KeyPress(.keyK, ctrlCmd: true);
+    withTestCodeEditor('', (editor) {
+      KeyBinding? find(KeyPress keys) =>
+          findKeyBinding(LinesCommands.keyBindings, keys, editor);
+      for (final system in OperatingSystem.values) {
+        operatingSystem = system;
+        expect(find(first)?.command, LinesCommands.trimTrailingWhitespace);
+        expect(find(first)?.keysOn(system), isNot(contains(first)));
+        for (final second in const [
+          KeyPress(.keyX),
+          KeyPress(.keyC, ctrlCmd: true),
+          KeyPress(.keyX, ctrlCmd: true, shift: true),
+        ]) {
+          expect(find(first.followedBy(second)), isNull, reason: '$system');
+        }
+      }
+    });
+  });
+
   test('every key', () {
     final previous = operatingSystem;
     addTearDown(() => operatingSystem = previous);
@@ -741,6 +782,7 @@ void main() {
           );
           expect(binding?.command.id, id, reason: '$system');
           expect(binding?.weight, 100);
+          expect(binding?.keysOn(system), [own ?? key], reason: '$system');
           if (own != null) {
             expect(
               findKeyBinding(LinesCommands.keyBindings, key, editor),

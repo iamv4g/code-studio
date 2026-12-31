@@ -66,6 +66,7 @@ void main() {
   Widget input({
     List<KeyBinding> keyBindings = kTestKeyBindings,
     FocusOnKeyEventCallback? onKeyEvent,
+    ValueChanged<KeyPress?>? onPendingKeys,
     FocusNode? focusNode,
     bool autofocus = true,
     TestEditor? of,
@@ -85,6 +86,7 @@ void main() {
     view: null,
     keyBindings: keyBindings,
     onKeyEvent: onKeyEvent,
+    onPendingKeys: onPendingKeys,
     focusNode: focusNode,
     autofocus: autofocus,
     child: child,
@@ -680,6 +682,409 @@ void main() {
     );
     expect(await tester.sendKeyEvent(.f1), isTrue);
     expect(editor.viewModel.selections, const [Selection(1, 4, 1, 4)]);
+  });
+
+  group('a command of two keys', () {
+    const first = KeyPress(.keyK, ctrlCmd: true);
+    late List<KeyPress?> pending;
+    late List<String> ran;
+
+    KeyBinding binding(
+      String name,
+      List<KeyPress> keys, {
+      int weight = 0,
+      bool whileInWidget = false,
+    }) => KeyBinding(
+      _Command(() => ran.add(name)),
+      keys,
+      weight: weight,
+      whileInWidget: whileInWidget,
+    );
+
+    Widget inputWithLines({
+      List<KeyBinding> more = const [],
+      FocusOnKeyEventCallback? onKeyEvent,
+      FocusNode? focusNode,
+      IEditorClipboard? clipboard,
+      Widget child = const SizedBox(),
+    }) => input(
+      keyBindings: [
+        ...kTestKeyBindings,
+        ...LinesCommands.keyBindings,
+        binding('escape', const [.new(.escape)]),
+        ...more,
+      ],
+      onPendingKeys: pending.add,
+      onKeyEvent: onKeyEvent,
+      focusNode: focusNode,
+      clipboard: clipboard,
+      child: child,
+    );
+
+    setUp(() {
+      pending = [];
+      ran = [];
+      editor.model.setValue('one  \ntwo ');
+    });
+
+    testWidgets('waits for the second one', (tester) async {
+      await show(tester, inputWithLines());
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isTrue);
+      expect(pending, [first]);
+      expect(editor.model.getValue(), 'one  \ntwo ');
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      expect(pending, [first, null]);
+      expect(editor.model.getValue(), 'one\ntwo');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('does nothing with another one, which is not typed', (
+      tester,
+    ) async {
+      await show(tester, inputWithLines());
+      for (final (key, character) in <(LogicalKeyboardKey, String?)>[
+        (.keyA, 'a'),
+        (.numpadAdd, '+'),
+        (.f5, null),
+        (.arrowDown, null),
+        // It has a command of its own.
+        (.escape, null),
+      ]) {
+        pending.clear();
+        await pressKey(tester, 'KeyK', ['ctrlCmd']);
+        const place = PhysicalKeyboardKey.keyA;
+        Future<bool> down() => tester.sendKeyDownEvent(
+          key,
+          character: character,
+          physicalKey: place,
+        );
+        expect(await down(), isTrue);
+        expect(pending, [first, null]);
+        // Not while it is held down either.
+        expect(
+          await tester.sendKeyRepeatEvent(
+            key,
+            character: character,
+            physicalKey: place,
+          ),
+          isTrue,
+        );
+        await tester.sendKeyUpEvent(key, physicalKey: place);
+        expect(editor.viewModel.selections, const [Selection(1, 1, 1, 1)]);
+      }
+      expect(ran, isEmpty);
+      // Then it is as ever.
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+      expect(await pressKey(tester, 'Escape'), isTrue);
+      expect(ran, ['escape']);
+      expect(editor.model.getValue(), 'one  \ntwo ');
+    });
+
+    testWidgets('is there once while its keys are held down', (tester) async {
+      final clipboard = TestClipboard();
+      await show(tester, inputWithLines(clipboard: clipboard));
+      await tester.sendKeyDownEvent(.controlLeft);
+      await tester.sendKeyDownEvent(.keyK);
+      expect(await tester.sendKeyRepeatEvent(.keyK), isTrue);
+      await tester.sendKeyUpEvent(.keyK);
+      expect(pending, [first]);
+      await tester.sendKeyDownEvent(.keyX);
+      expect(editor.model.getValue(), 'one\ntwo');
+      // Ctrl+X alone would cut.
+      expect(await tester.sendKeyRepeatEvent(.keyX), isTrue);
+      await tester.sendKeyUpEvent(.keyX);
+      expect(editor.model.getValue(), 'one\ntwo');
+      await tester.sendKeyDownEvent(.keyX);
+      await tester.sendKeyUpEvent(.keyX);
+      await tester.sendKeyUpEvent(.controlLeft);
+      await tester.idle();
+      expect(editor.model.getValue(), 'two');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('waits while only modifiers are pressed', (tester) async {
+      await show(tester, inputWithLines());
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      for (final key in <LogicalKeyboardKey>[
+        .shiftLeft,
+        .altLeft,
+        .controlRight,
+        .metaRight,
+      ]) {
+        expect(await tester.sendKeyEvent(key), isFalse);
+      }
+      expect(pending, [first]);
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      expect(editor.model.getValue(), 'one\ntwo');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('waits for five seconds', (tester) async {
+      await show(tester, inputWithLines());
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      await tester.pump(const Duration(milliseconds: 4999));
+      expect(pending, [first]);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(pending, [first, null]);
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+      expect(editor.model.getValue(), 'one  \ntwo ');
+    });
+
+    testWidgets('waits no more without the focus', (tester) async {
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await show(tester, inputWithLines(focusNode: node));
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      node.unfocus();
+      await tester.pump();
+      expect(pending, [first, null]);
+      node.requestFocus();
+      await tester.pump();
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+    });
+
+    testWidgets('waits no more when the editor goes or is another one', (
+      tester,
+    ) async {
+      await show(tester, inputWithLines());
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      await show(tester, inputWithLines());
+      await tester.idle();
+      expect(pending, [first, null]);
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      // Who listens is gone too then, as a rule.
+      await show(tester, const SizedBox());
+      await tester.idle();
+      expect(pending, [first, null, first]);
+    });
+
+    testWidgets('can change the widget that hears of it', (tester) async {
+      KeyPress? keys;
+      await show(
+        tester,
+        StatefulBuilder(
+          builder: (_, setState) => input(
+            key: ValueKey(keys == null),
+            keyBindings: LinesCommands.keyBindings,
+            onPendingKeys: (value) => setState(() => keys = value),
+          ),
+        ),
+      );
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      expect(keys, first);
+      // It is another widget now, which waits for nothing.
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+    });
+
+    testWidgets('runs also when who hears of its keys fails', (tester) async {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      await show(
+        tester,
+        input(
+          keyBindings: LinesCommands.keyBindings,
+          onPendingKeys: (keys) => throw StateError('$keys'),
+        ),
+      );
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isTrue);
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      expect(errors, hasLength(2));
+      expect(editor.model.getValue(), 'one\ntwo');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('gets its second key before an input method', (tester) async {
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = .linux);
+      final system = TestSystem(tester);
+      await show(tester, inputWithLines());
+      await tester.idle();
+      await system.compose('ti');
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isTrue);
+      expect(await tester.sendKeyDownEvent(.keyA, character: 'a'), isTrue);
+      expect(pending, [first, null]);
+      expect(await tester.sendKeyRepeatEvent(.keyA, character: 'a'), isTrue);
+      await tester.sendKeyUpEvent(.keyA);
+      // The next ones are for the input method again, also when they are held.
+      expect(await tester.sendKeyDownEvent(.keyA, character: 'a'), isFalse);
+      expect(await tester.sendKeyRepeatEvent(.keyA, character: 'a'), isFalse);
+      await tester.sendKeyUpEvent(.keyA);
+      expect(editor.model.getValue(), 'tione  \ntwo ');
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isTrue);
+      expect(await pressKey(tester, 'KeyX', ['ctrlCmd']), isTrue);
+      expect(editor.model.getValue(), 'tione\ntwo');
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('lets the application hear its keys that are held', (
+      tester,
+    ) async {
+      final heard = <Type>[];
+      await show(
+        tester,
+        inputWithLines(
+          onKeyEvent: (_, event) {
+            if (event.logicalKey == .keyK) heard.add(event.runtimeType);
+            return .ignored;
+          },
+        ),
+      );
+      await tester.sendKeyDownEvent(.controlLeft);
+      await tester.sendKeyDownEvent(.keyK);
+      expect(await tester.sendKeyRepeatEvent(.keyK), isTrue);
+      await tester.sendKeyUpEvent(.keyK);
+      await tester.sendKeyUpEvent(.controlLeft);
+      expect(heard, [KeyDownEvent, KeyRepeatEvent, KeyUpEvent]);
+      expect(pending, [first]);
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('gets its second key before a field that composes', (
+      tester,
+    ) async {
+      operatingSystem = .macintosh;
+      addTearDown(() => operatingSystem = .linux);
+      final field = TextEditingController();
+      final inner = FocusNode();
+      addTearDown(field.dispose);
+      addTearDown(inner.dispose);
+      await show(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(),
+          child: inputWithLines(
+            more: [
+              binding('field', const [
+                KeyPress(.keyM, ctrlCmd: true, then: first),
+              ], whileInWidget: true),
+            ],
+            child: EditableText(
+              controller: field,
+              focusNode: inner,
+              style: const TextStyle(),
+              cursorColor: const Color(0xff000000),
+              backgroundCursorColor: const Color(0xff000000),
+            ),
+          ),
+        ),
+      );
+      inner.requestFocus();
+      await tester.pump();
+      field.value = const TextEditingValue(
+        text: 'ti',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      );
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+      expect(await pressKey(tester, 'KeyM', ['ctrlCmd']), isTrue);
+      expect(await tester.sendKeyDownEvent(.keyA, character: 'a'), isTrue);
+      expect(await tester.sendKeyRepeatEvent(.keyA, character: 'a'), isTrue);
+      await tester.sendKeyUpEvent(.keyA);
+      expect(pending, const [KeyPress(.keyM, ctrlCmd: true), null]);
+      expect(await tester.sendKeyEvent(.keyA, character: 'a'), isFalse);
+      expect(ran, isEmpty);
+    });
+
+    testWidgets('waits no more after a key for the application', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        inputWithLines(
+          onKeyEvent: (_, event) =>
+              event.logicalKey == .f5 || event.logicalKey == .shiftLeft
+              ? .handled
+              : .ignored,
+        ),
+      );
+      await pressKey(tester, 'KeyK', ['ctrlCmd']);
+      // A modifier alone does not count here either.
+      expect(await tester.sendKeyEvent(.shiftLeft), isTrue);
+      expect(pending, [first]);
+      expect(await tester.sendKeyEvent(.f5), isTrue);
+      expect(pending, [first, null]);
+    });
+
+    testWidgets('does not wait when it cannot run', (tester) async {
+      editor.configuration.updateOptions(EditorOptions(readOnly: true));
+      await show(tester, inputWithLines());
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isFalse);
+      expect(pending, isEmpty);
+    });
+
+    testWidgets('leaves its first key to one with a greater weight', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        inputWithLines(
+          more: [
+            binding('strong', const [first], weight: 1000),
+          ],
+        ),
+      );
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isTrue);
+      expect(ran, ['strong']);
+      expect(pending, isEmpty);
+    });
+
+    testWidgets('can be one of a widget inside', (tester) async {
+      final inner = FocusNode();
+      addTearDown(inner.dispose);
+      await show(
+        tester,
+        inputWithLines(
+          more: [
+            binding('widget', const [
+              .new(.keyM, ctrlCmd: true, then: .new(.keyM)),
+            ], whileInWidget: true),
+          ],
+          child: Focus(focusNode: inner, child: const SizedBox()),
+        ),
+      );
+      inner.requestFocus();
+      await tester.pump();
+      expect(await pressKey(tester, 'KeyK', ['ctrlCmd']), isFalse);
+      expect(await pressKey(tester, 'KeyM', ['ctrlCmd']), isTrue);
+      expect(await pressKey(tester, 'KeyM'), isTrue);
+      expect(ran, ['widget']);
+      expect(await pressKey(tester, 'KeyM', ['ctrlCmd']), isTrue);
+      expect(await pressKey(tester, 'KeyA'), isTrue);
+      expect(await pressKey(tester, 'KeyM'), isFalse);
+      expect(ran, ['widget']);
+    });
+  });
+
+  testWidgets('a digit counts before the sign on its key', (tester) async {
+    final ran = <String>[];
+    KeyBinding binding(String name, KeyPress key) =>
+        KeyBinding(_Command(() => ran.add(name)), [key], weight: 0);
+    final slash = binding('slash', const .new(.slash, ctrlCmd: true));
+    final digit = binding(
+      'digit',
+      const .new(.digit7, ctrlCmd: true, shift: true),
+    );
+    // As on a German keyboard.
+    Future<bool> press() async {
+      await tester.sendKeyDownEvent(.controlLeft);
+      await tester.sendKeyDownEvent(.shiftLeft);
+      final isHandled = await tester.sendKeyEvent(.digit7, character: '/');
+      await tester.sendKeyUpEvent(.shiftLeft);
+      await tester.sendKeyUpEvent(.controlLeft);
+      return isHandled;
+    }
+
+    await show(tester, input(keyBindings: [slash]));
+    expect(await press(), isTrue);
+    await show(tester, input(keyBindings: [slash, digit]));
+    expect(await press(), isTrue);
+    await show(tester, input());
+    expect(await press(), isFalse);
+    expect(ran, ['slash', 'digit']);
   });
 
   testWidgets('a screen reader on Windows keeps its keys', (tester) async {

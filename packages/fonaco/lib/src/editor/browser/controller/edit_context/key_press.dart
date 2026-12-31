@@ -1,4 +1,5 @@
 import 'package:donaco/donaco.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 final Map<LogicalKeyboardKey, KeyCode> _keys = {
@@ -31,6 +32,68 @@ final Map<LogicalKeyboardKey, KeyCode> _keys = {
   .f11: .f11,
   .f12: .f12,
 };
+
+/// By the character that a key types.
+const _kSigns = <int, KeyCode>{
+  0x5b: .bracketLeft,
+  0x5d: .bracketRight,
+  0x2f: .slash,
+  0x5c: .backslash,
+  0x3b: .semicolon,
+  0x27: .quote,
+  0x2c: .comma,
+  0x2e: .period,
+  0x2d: .minus,
+  0x3d: .equal,
+  0x60: .backquote,
+};
+
+/// What the same keys of an American keyboard type with Shift.
+const _kSignsWithShift = <int, KeyCode>{
+  0x7b: .bracketLeft,
+  0x7d: .bracketRight,
+  0x3f: .slash,
+  0x7c: .backslash,
+  0x3a: .semicolon,
+  0x22: .quote,
+  0x3c: .comma,
+  0x3e: .period,
+  0x5f: .minus,
+  0x2b: .equal,
+  0x7e: .backquote,
+};
+
+/// Where the signs are on an American keyboard.
+final Map<PhysicalKeyboardKey, KeyCode> _placesOfSigns = {
+  .bracketLeft: .bracketLeft,
+  .bracketRight: .bracketRight,
+  .slash: .slash,
+  .backslash: .backslash,
+  .semicolon: .semicolon,
+  .quote: .quote,
+  .comma: .comma,
+  .period: .period,
+  .minus: .minus,
+  .equal: .equal,
+  .backquote: .backquote,
+};
+
+final _modifiers = <LogicalKeyboardKey>{
+  .shiftLeft,
+  .shiftRight,
+  .controlLeft,
+  .controlRight,
+  .altLeft,
+  .altRight,
+  .altGraph,
+  .metaLeft,
+  .metaRight,
+  // The Windows key on Linux, and that beside the arrows of a Mac.
+  .superKey,
+  .fn,
+};
+
+bool isModifier(LogicalKeyboardKey key) => _modifiers.contains(key);
 
 /// What the keys of the number pad do while they type no numbers.
 final Map<LogicalKeyboardKey, KeyCode> _numpadKeys = {
@@ -119,14 +182,22 @@ sealed class const KeyMeaning();
 
 /// The key can have a command. If it has none and [typesText], the input method
 /// gets it.
-class const CommandKey(final KeyPress press, {required final bool typesText})
-    extends KeyMeaning;
+class const CommandKey(
+  final KeyPress press, {
+
+  /// What it is too, if [press] has no command: a key can type a digit and a sign.
+  final KeyPress? otherPress,
+  required final bool typesText,
+}) extends KeyMeaning;
 
 /// The key only types.
 class const TextKey() extends KeyMeaning;
 
 /// The key says nothing to an editor.
 class const OtherKey() extends KeyMeaning;
+
+/// The key only changes what others do.
+class const JustModifier() extends OtherKey;
 
 /// What [event] means while the keys of [keyboard] are held down.
 ///
@@ -139,11 +210,15 @@ KeyMeaning meaningOf(
   HardwareKeyboard keyboard, {
   required bool mayHaveControl,
   required bool isComposing,
+  @visibleForTesting bool isWeb = kIsWeb,
 }) {
   if (isComposing) {
     return const TextKey();
   }
   final KeyEvent(:logicalKey, :character) = event;
+  if (isModifier(logicalKey)) {
+    return const JustModifier();
+  }
   final isMac = operatingSystem == .macintosh;
   final HardwareKeyboard(:isShiftPressed, :isAltPressed, :isMetaPressed) =
       keyboard;
@@ -173,20 +248,76 @@ KeyMeaning meaningOf(
   if (typesText && named != null && named != .space) {
     return const TextKey();
   }
+  KeyPress pressOf(KeyCode key, {required bool shift}) => KeyPress(
+    key,
+    ctrlCmd: isMac ? isMetaPressed : isControlPressed,
+    shift: shift,
+    alt: isAltPressed,
+    winCtrl: isMac ? isControlPressed : isMetaPressed,
+  );
   final key = named ?? _letterOrDigit(event);
-  if (key == null) {
+  final sign = switch (named == null
+      ? _signOf(event, keyboard, isWeb: isWeb, isLetterOrDigit: key != null)
+      : null) {
+    (final sign, :final shift) => pressOf(sign, shift: shift),
+    null => null,
+  };
+  final press = key == null ? sign : pressOf(key, shift: isShiftPressed);
+  if (press == null) {
     return typesText ? const TextKey() : const OtherKey();
   }
   return CommandKey(
-    KeyPress(
-      key,
-      ctrlCmd: isMac ? isMetaPressed : isControlPressed,
-      shift: isShiftPressed,
-      alt: isAltPressed,
-      winCtrl: isMac ? isControlPressed : isMetaPressed,
-    ),
+    press,
+    otherPress: sign == press ? null : sign,
     typesText: typesText || key == .enter && !isHeld && !isAltPressed,
   );
+}
+
+/// The sign that a key is, and whether Shift belongs to it as a key of a command.
+(KeyCode, {bool shift})? _signOf(
+  KeyEvent event,
+  HardwareKeyboard keyboard, {
+  required bool isWeb,
+  required bool isLetterOrDigit,
+}) {
+  final KeyEvent(:logicalKey, :physicalKey, :character) = event;
+  final HardwareKeyboard(:isShiftPressed) = keyboard;
+  // Only this key of the number pad can have the name of a sign, on Linux. The names
+  // of the others say where they are.
+  if (physicalKey == .numpadDecimal) return null;
+  final id = logicalKey.keyId;
+  final named = _kSigns[id];
+  if (isWindows && !isWeb) {
+    // There the name of a key is that of its sign on an American keyboard, by the
+    // code that Windows has for it in this layout, and says nothing about Shift.
+    final sign = logicalKey == .quote ? KeyCode.quote : named;
+    return sign == null ? null : (sign, shift: isShiftPressed);
+  }
+  final atPlace = _placesOfSigns[physicalKey];
+  if (named != null) {
+    // A key without a Latin character is named by its place, also with Shift. Other
+    // names are what the key types with the Shift that is held.
+    return (named, shift: isShiftPressed && named == atPlace);
+  }
+  if (_kSignsWithShift[id] case final sign?) {
+    // The place of the quote has the name of the double one in a layout that is not
+    // Latin, also without Shift.
+    return (sign, shift: isShiftPressed || sign != atPlace);
+  }
+  // A digit is named so also if the key types a sign. On a Mac, Alt changes what is
+  // typed, which is no command.
+  if (id <= 0x10ffff &&
+      character != null &&
+      character.length == 1 &&
+      !(operatingSystem == .macintosh && keyboard.isAltPressed)) {
+    final unit = character.codeUnitAt(0);
+    if (_kSigns[unit] case final sign?) return (sign, shift: false);
+    if (_kSignsWithShift[unit] case final sign?) return (sign, shift: true);
+  }
+  // Another character of ASCII, such as the `$` of a French keyboard, is no sign.
+  return atPlace == null || isLetterOrDigit || id < 0x7f
+      ? null
+      : (atPlace, shift: isShiftPressed);
 }
 
 bool _isPrintable(String text) =>
