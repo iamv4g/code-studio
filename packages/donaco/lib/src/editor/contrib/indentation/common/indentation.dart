@@ -118,7 +118,7 @@ class _Reindenter._(
   String? _open;
 
   /// How many columns a comment moves that began in a line before and goes on.
-  int _shift = 0;
+  late int _shift;
 
   /// Indents the lines from [first] to [last], which are below those of all calls
   /// before.
