@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:donaco/donaco.dart' show FontInfo;
 
 import 'glyph_sheet.dart';
+import 'painted_baseline.dart';
 
 /// Which characters look the same beside each other as alone, in one face of a font.
 ///
@@ -192,10 +193,7 @@ class GlyphPairs({
             // Their first baselines are on one line, also if one is higher.
             ..translate(x.toDouble(), (y + _baselineOf(both, scale)).toDouble())
             ..scale(scale)
-            ..drawParagraph(
-              paragraph,
-              Offset(0, -paragraph.alphabeticBaseline.roundToDouble()),
-            )
+            ..drawParagraph(paragraph, Offset(0, -paragraph.paintedBaseline))
             ..restore();
           draw(both, x, y);
           draw(first, x, y + height);
@@ -237,7 +235,7 @@ class GlyphPairs({
 
   /// The row of the baseline of the first line
   static int _baselineOf(Paragraph paragraph, double scale) =>
-      (paragraph.alphabeticBaseline.roundToDouble() * scale).round();
+      (paragraph.paintedBaseline * scale).round();
 
   static bool _isVisible((int, int) pair) =>
       pair.$1 != 0x20 && pair.$1 != 0xA0 || pair.$2 != 0x20 && pair.$2 != 0xA0;

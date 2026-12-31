@@ -30,6 +30,7 @@ import 'package:fonaco/src/editor/browser/editor_viewport.dart';
 import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
+import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
 import 'package:fonaco/src/platform/colors.dart';
 
 import '../support/shown_ruler.dart';
@@ -1708,7 +1709,7 @@ List<Object?> _wrapsOf(TestEditor editor, SignCanvas canvas) {
         (
           left: round(offset.dx + paragraph.getBoxesForRange(0, 1).first.left),
           middle: round(
-            _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+            _middleOfLine(editor, offset.dy + paragraph.paintedBaseline),
           ),
         ),
   ];
@@ -1838,7 +1839,7 @@ List<Object?> _whitespaceOf(TestEditor editor, SignCanvas canvas) {
             text.replaceAll('\u{FFEB}', '\u{2192}'),
             Offset(
               offset.dx + paragraph.getBoxesForRange(0, 1).first.left,
-              _middleOfLine(editor, offset.dy + paragraph.alphabeticBaseline),
+              _middleOfLine(editor, offset.dy + paragraph.paintedBaseline),
             ),
             color,
           ),
@@ -1889,7 +1890,7 @@ Future<_Json> _marginOf(
   final startLineNumber = editor.layout.getLinesViewportData().startLineNumber;
   final numbers = <Object?>[];
   for (final (paragraph, offset) in canvas.paragraphs) {
-    final baseline = offset.dy + paragraph.alphabeticBaseline;
+    final baseline = offset.dy + paragraph.paintedBaseline;
     // The line in which it stands by its baseline
     final line = lineTops.lastIndexWhere((top) => top <= baseline);
     final lineHeight = editor.layout.getLineHeightForLineNumber(
@@ -2149,7 +2150,7 @@ class _TextPlaces() implements Canvas {
   @override
   void drawParagraph(Paragraph paragraph, Offset offset) {
     // The button behind a line that is too long is put where it is by its offset.
-    if ((offset.dy + paragraph.alphabeticBaseline).abs() < 1e-6) {
+    if ((offset.dy + paragraph.paintedBaseline).abs() < 1e-6) {
       // The engine puts half of the space between letters before the first.
       final start = paragraph
           .getBoxesForRange(0, 1 << 30)
