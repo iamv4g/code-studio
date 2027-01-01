@@ -47,3 +47,14 @@ Which lines of a text can be folded, and which are.
 - **`IEditorContributionWithState` is a part of an editor whose state is in `EditorViewState`.** Upstream asks each contribution for `saveViewState`.
 - **`FoldingController.setFoldingRangeProviderSelector` is not there.** With it VS Code has the setting `editor.defaultFoldingRangeProvider`. An application that wants one provider registers only that one.
 - **Hidden lines:** the scenario `folding` sets them in upstream even when the regions are the same, see `setHiddenAreas` in [view_model.md](view_model.md).
+
+## What is shown (`foldingDecorations.ts`, `folding.css`)
+
+- **The arrows are drawn,** not letters of a font: `fonaco` brings no font. Size, place and strength are those of Codicon, compared with what Chrome paints with the font and the styles of VS Code. Each is a `FoldingArrow` of a `DecorationStyle`, so an application can give its own look for the classes, such as `codicon-folding-expanded`.
+- **They come and go with the mouse over the margin** in half a second, as in VS Code, and at once if the system asks for less movement. A frame is asked for only while they fade, and not at all if none is in view or all are always there.
+- **A click counts only on the arrow.** What is beside it in its lane belongs to the text, as in VS Code.
+- **What stands for the folded lines is a `PartStyle.placeholder`,** the text `⋯` with room at each side. Any class of an `afterContentClassName` can have one.
+- **A finger folds with the arrow,** but does not unfold behind the line: there it places the cursor, as in VS Code.
+- **A screen reader is not told of the arrows,** as in VS Code, where the margin is hidden from it. It has the commands and their keys.
+- **The text beside the mouse is missing,** "Click to expand the range." `fonaco` has none for decorations yet. The decorations have it in `linesDecorationsTooltip`.
+- **Above the first line nothing unfolds** with `unfoldOnClickAfterEndOfLine`. Upstream takes the room there as that of the first line, and only the room below the last one as none.

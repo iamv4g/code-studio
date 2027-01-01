@@ -154,11 +154,13 @@ void main() {
     final (:opacity, :box) = await arrow(tester, 1);
     expect(opacity, greaterThan(0.9));
     expect((await arrow(tester, 2)).opacity, 0);
-    // Codicon's arrow is 10 of its 16 pixels wide, and the sign 1.4 times as large as the
-    // text. It points down, 2 pixels to the right of the middle.
-    expect(box!.width, closeTo(28 * 10 / 16, 2));
-    expect(box.height, closeTo(28 * 5.4 / 16, 2));
-    expect(box.center.dx, closeTo(arrowOf(1).dx, 1));
+    // As Chrome paints it with the font and the styles of VS Code, in a lane of 26 pixels
+    expect(layout().decorationsWidth, 26);
+    final lane = layout().decorationsLeft.toDouble();
+    expect(box!.left - lane, closeTo(6, 1));
+    expect(box.right - lane, closeTo(24, 1));
+    expect(box.top, closeTo(7, 1));
+    expect(box.bottom, closeTo(17, 1));
 
     await mouse.moveTo(Offset(layout().contentLeft + 5, 30));
     await tester.pump();
@@ -204,7 +206,11 @@ void main() {
     // It points to the right now, and is seen without the mouse.
     final (:opacity, :box) = await arrow(tester, 1);
     expect(opacity, greaterThan(0.9));
-    expect(box!.height, greaterThan(box.width * 1.5));
+    final lane = layout().decorationsLeft.toDouble();
+    expect(box!.left - lane, closeTo(11, 1));
+    expect(box.right - lane, closeTo(21, 1));
+    expect(box.top, closeTo(3, 1));
+    expect(box.bottom, closeTo(21, 1));
     await tester.tapAt(arrowOf(1), kind: .mouse);
     await settle(tester);
     expect(hidden(), isEmpty);
