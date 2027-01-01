@@ -18,6 +18,7 @@ typedef _Found = ({
   int versionId,
   SelectedTextSearch search,
   String? wordSeparators,
+  PlaceSearch finder,
   NearPlaces places,
 });
 
@@ -127,8 +128,7 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
       return;
     }
     final last = _found;
-    if (isMoreInView) _found = null;
-    final found = _find(search, hasMore: isMoreInView);
+    final found = _find(search, isMoreInView: isMoreInView);
     final matches = found.places.ranges;
     final isSelected = _findSelected(matches);
     final options = HighlightDecorations.forSelection(
@@ -180,34 +180,37 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
             : box.searchString.toLowerCase() == text.toLowerCase());
   }
 
-  _Found _find(SelectedTextSearch search, {required bool hasMore}) {
+  _Found _find(SelectedTextSearch search, {required bool isMoreInView}) {
     final text = _editor.text;
     final wordSeparators = search.wholeWord
         ? _editor.getOption(.wordSeparators)
         : null;
+    PlaceSearch? finder;
     if (_found case final last?
         when last.text == text &&
             last.versionId == text.versionId &&
             last.search == search &&
             last.wordSeparators == wordSeparators) {
-      return last;
+      if (!isMoreInView) return last;
+      finder = last.finder;
     }
+    finder ??= PlaceSearch(
+      text,
+      search.text,
+      matchCase: search.matchCase,
+      wordSeparators: wordSeparators,
+    );
     return (
       text: text,
       versionId: text.versionId,
       search: search,
       wordSeparators: wordSeparators,
-      places:
-          PlaceSearch(
-            text,
-            search.text,
-            matchCase: search.matchCase,
-            wordSeparators: wordSeparators,
-          ).findNear(
-            _editor.viewModel.partlyVisibleRanges,
-            _editor.position,
-            hasMore: hasMore,
-          ),
+      finder: finder,
+      places: finder.findNear(
+        _editor.viewModel.partlyVisibleRanges,
+        _editor.position,
+        hasMore: isMoreInView,
+      ),
     );
   }
 

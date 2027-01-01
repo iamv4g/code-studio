@@ -30,22 +30,38 @@ class const NearPlaces(
 
 /// Looks for the places with [_searchString] in [_text], from any of them outwards.
 ///
-/// Wherever it begins, it finds those that a search from the top of the text finds.
-class const PlaceSearch(
+/// Wherever it begins, it finds those that a search from the top of the text finds. It is
+/// for the text as it is now, and not for a later version.
+class PlaceSearch(
   final ITextModel _text,
   final String _searchString, {
   required final bool _matchCase,
   required final String? _wordSeparators,
 }) {
-  /// So many lines are searched first above and below, and then more each time.
-  static const _firstLineCount = 64;
+  /// So many characters are searched first above and below, and then more each time.
+  ///
+  /// A search also begins and ends with a line if that is not farther away.
+  static const _firstLength = 1 << 12;
 
-  /// With less than [_maxRarePlaces] in so many lines, there are most likely not too many
-  /// in the whole text.
-  static const _minLinesToCompare = 1000;
+  /// With less than [_maxRarePlaces] in so many characters, there are most likely not too
+  /// many in the whole text.
+  static const _minLengthToCompare = 1 << 15;
   static const _maxRarePlaces = 8;
 
+  /// Nobody sees so many characters at once. It is a line that goes on far outside.
+  static const _maxLengthInView = 1 << 16;
+
   bool get _spansLines => _searchString.contains('\n');
+
+  /// Whether a search has to begin at the top of the text, because where a place begins
+  /// depends on the one in the line before.
+  late final bool _needsWholeText = _spansLines && !_canStartAnywhere;
+
+  /// All places, if the whole text had to be searched.
+  late final List<Range> _all = _find(
+    _textStart,
+    _text.fullModelRange.endPosition,
+  );
 
   /// Finds all places, or if there are more than [kMaxPlaces], those that are nearest to
   /// [view], with about as many above it as below.
@@ -60,43 +76,52 @@ class const PlaceSearch(
     Position cursor, {
     bool hasMore = false,
   }) {
-    final lineCount = _text.lineCount;
     final start = view.first.startPosition;
     final end = view.last.endPosition;
-    // Where a match over several lines begins depends on the one before it.
-    var (from, to) = _spansLines
-        ? (1, lineCount)
-        : (start.lineNumber, end.lineNumber);
+    if (view.length == 1 && _lengthOf(start, end) > _maxLengthInView) {
+      final center = view.single.containsPosition(cursor) ? cursor : start;
+      final NearPlaces(:ranges, _known: known) = findNear(
+        [.fromPositions(center)],
+        cursor,
+        hasMore: hasMore,
+      );
+      // For this view there is nothing better.
+      return NearPlaces(
+        ranges,
+        known: known == null ? null : [...known, ...view],
+      );
+    }
+
+    final textEnd = _text.fullModelRange.endPosition;
+    var from = _needsWholeText ? _textStart : _startAt(start);
+    var to = _needsWholeText ? textEnd : _endAt(end);
     // Most of the text can be hidden.
     if (view.length > 1 &&
         _find(from, to, limit: kMaxPlaces + 1).length > kMaxPlaces) {
       return _findInside(view, cursor);
     }
 
-    var places = _find(from, to);
+    var places = _needsWholeText ? _all : _find(from, to);
     var canBeFew = !hasMore;
-    while (places.length <= kMaxPlaces && (from > 1 || to < lineCount)) {
-      final lines = to - from + 1;
-      if (canBeFew && lines > _minLinesToCompare) {
+    while (places.length <= kMaxPlaces &&
+        (from != _textStart || to != textEnd)) {
+      final length = _lengthOf(from, to);
+      if (canBeFew && length > _minLengthToCompare) {
         canBeFew = false;
         if (places.length < _maxRarePlaces) {
           // To search the whole text at once takes less time than part after part.
-          final all = _find(1, lineCount, limit: kMaxPlaces + 1);
+          final all = _find(_textStart, textEnd, limit: kMaxPlaces + 1);
           if (all.length <= kMaxPlaces) return NearPlaces(all);
         }
       }
-      // So many as are needed if the places go on as they are here.
+      // So much as is needed if the places go on as they are here.
       final missing = places.isEmpty
-          ? lines
-          : lines * kMaxPlaces ~/ places.length - lines;
-      final count = max(_firstLineCount, missing.clamp(lines ~/ 4, lines));
-      final top = max(1, from - count);
-      final bottom = min(lineCount, to + count);
-      places = [
-        if (top < from) ..._find(top, from - 1),
-        ...places,
-        if (to < bottom) ..._find(to + 1, bottom),
-      ];
+          ? length
+          : length * kMaxPlaces ~/ places.length - length;
+      final more = max(_firstLength, missing.clamp(length ~/ 4, length));
+      final top = _startAt(_text.modifyPosition(from, -more));
+      final bottom = _endAt(_text.modifyPosition(to, more));
+      places = [..._find(top, from), ...places, ..._find(to, bottom)];
       (from, to) = (top, bottom);
     }
     if (places.length <= kMaxPlaces) return NearPlaces(places);
@@ -120,10 +145,8 @@ class const PlaceSearch(
       places.sublist(first, behind),
       known: [
         .fromPositions(
-          first == 0 ? Position(from, 1) : places[first - 1].endPosition,
-          behind == places.length
-              ? Position(to, _text.getLineMaxColumn(to))
-              : places[behind].startPosition,
+          first == 0 ? from : places[first - 1].endPosition,
+          behind == places.length ? to : places[behind].startPosition,
         ),
       ],
     );
@@ -131,15 +154,19 @@ class const PlaceSearch(
 
   /// Only what is in the parts of [view].
   NearPlaces _findInside(List<Range> view, Position cursor) => _nearest(
-    _spansLines
-        ? [
-            for (final place in _find(1, _text.lineCount))
-              if (view.any(place.isIntersecting)) place,
-          ]
-        : [
-            for (final part in view)
-              ..._find(part.startLineNumber, part.endLineNumber),
-          ],
+    [
+      for (final place
+          in _needsWholeText
+              ? _all
+              : [
+                  for (final part in view)
+                    ..._find(
+                      _startAt(part.startPosition),
+                      _endAt(part.endPosition),
+                    ),
+                ])
+        if (view.any(place.isIntersecting)) place,
+    ],
     view,
     cursor,
   );
@@ -151,10 +178,13 @@ class const PlaceSearch(
     Position cursor,
   ) {
     if (places.length > kMaxPlaces) {
-      final first =
-          (places.takeWhile((it) => it.startPosition.isBefore(cursor)).length -
-                  kMaxPlaces ~/ 2)
-              .clamp(0, places.length - kMaxPlaces);
+      final before = places
+          .takeWhile((place) => place.startPosition.isBefore(cursor))
+          .length;
+      final first = (before - kMaxPlaces ~/ 2).clamp(
+        0,
+        places.length - kMaxPlaces,
+      );
       places = places.sublist(first, first + kMaxPlaces);
     }
     return NearPlaces(places, known: view);
@@ -163,27 +193,24 @@ class const PlaceSearch(
   /// The next place behind [position], from the last one on the first. Only for a text
   /// within one line.
   Range? findNext(Position position) {
-    final lineCount = _text.lineCount;
-    var count = _firstLineCount;
-    for (
-      var from = position.lineNumber;
-      from <= lineCount;
-      from += count ~/ 2
-    ) {
+    final textEnd = _text.fullModelRange.endPosition;
+    var from = _startAt(position);
+    for (var length = _firstLength; from != textEnd; length *= 2) {
+      final to = _endAt(_text.modifyPosition(from, length));
       final next = _find(
         from,
-        min(lineCount, from + count - 1),
-      ).firstWhereOrNull((it) => position.isBefore(it.startPosition));
+        to,
+      ).firstWhereOrNull((place) => position.isBefore(place.startPosition));
       if (next != null) return next;
-      count *= 2;
+      from = to;
     }
-    return _find(1, lineCount, limit: 1).firstOrNull;
+    return _find(_textStart, textEnd, limit: 1).firstOrNull;
   }
 
   /// The place before [position] or before that in which it is, from the first one on the
   /// last. Only for a text within one line.
   Range? findPrevious(Position position) =>
-      _findBackwards(position.lineNumber, (places) {
+      _findBackwards(position, (places) {
         final own = places.lastWhereOrNull(
           (place) => place.containsPosition(position),
         );
@@ -192,31 +219,86 @@ class const PlaceSearch(
           (place) => place.startPosition.isBefore(start),
         );
       }) ??
-      _findBackwards(_text.lineCount, (places) => places.lastOrNull);
+      _findBackwards(
+        _text.fullModelRange.endPosition,
+        (places) => places.lastOrNull,
+      );
 
-  Range? _findBackwards(int line, Range? Function(List<Range> places) pick) {
-    var count = _firstLineCount;
-    for (var to = line; to > 0; to -= count ~/ 2) {
-      final place = pick(_find(max(1, to - count + 1), to));
+  Range? _findBackwards(
+    Position position,
+    Range? Function(List<Range> places) pick,
+  ) {
+    // With a place that begins at the position
+    var to = _endAt(_text.modifyPosition(position, 1));
+    for (var length = _firstLength; to != _textStart; length *= 2) {
+      final from = _startAt(_text.modifyPosition(to, -length));
+      final place = pick(_find(from, to));
       if (place != null) return place;
-      count *= 2;
+      to = from;
     }
     return null;
   }
 
-  /// The places in whole lines.
-  List<Range> _find(int from, int to, {int limit = _noLimit}) => [
-    for (final FindMatch(:range) in _text.findMatches(
-      _searchString,
-      searchScope: [Range(from, 1, to, _text.getLineMaxColumn(to))],
-      isRegex: false,
-      matchCase: _matchCase,
-      wordSeparators: _wordSeparators,
-      captureMatches: false,
-      limitResultCount: limit,
-    ))
-      range,
-  ];
+  static const _textStart = Position(1, 1);
+
+  int _lengthOf(Position from, Position to) =>
+      _text.getOffsetAt(to) - _text.getOffsetAt(from);
+
+  /// Whether a search finds the same wherever it begins. It does not if two places could
+  /// overlap: `aa` is there once in `aaa`, and where depends on the start.
+  late final bool _canStartAnywhere = () {
+    if (_wordSeparators case final separators?
+        when !_spansLines &&
+            !separators.split('').any(_searchString.contains)) {
+      return true;
+    }
+    final text = _matchCase ? _searchString : _searchString.toLowerCase();
+    for (var i = 1; i < text.length; i++) {
+      if (text.startsWith(text.substring(i))) return false;
+    }
+    return true;
+  }();
+
+  Position _startAt(Position position) {
+    final Position(:lineNumber, :column) = position;
+    return _canStartAnywhere && column > _firstLength
+        ? position
+        : Position(lineNumber, 1);
+  }
+
+  Position _endAt(Position position) {
+    final Position(:lineNumber, :column) = position;
+    final end = _text.getLineMaxColumn(lineNumber);
+    return _canStartAnywhere && end - column > _firstLength
+        ? position
+        : Position(lineNumber, end);
+  }
+
+  /// The places that begin from [from] on and before [to].
+  List<Range> _find(Position from, Position to, {int limit = _noLimit}) {
+    if (!from.isBefore(to)) return const [];
+    return [
+      for (final FindMatch(:range) in _text.findMatches(
+        _searchString,
+        searchScope: [
+          // With the characters beside them, to see what is a whole word. The end of a
+          // line can have two.
+          .fromPositions(
+            _text.modifyPosition(from, -1),
+            _text.modifyPosition(to, 2 * _searchString.length),
+          ),
+        ],
+        isRegex: false,
+        matchCase: _matchCase,
+        wordSeparators: _wordSeparators,
+        captureMatches: false,
+        limitResultCount: limit,
+      ))
+        if (from.isBeforeOrEqual(range.startPosition) &&
+            range.startPosition.isBefore(to))
+          range,
+    ];
+  }
 
   static const _noLimit = 0x7fffffff;
 }

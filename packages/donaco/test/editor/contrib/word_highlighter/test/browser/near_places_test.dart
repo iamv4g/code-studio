@@ -12,8 +12,8 @@ import '../../../../test/common/test_text_model.dart';
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
 
-  ITextModel createText(Iterable<String> lines) {
-    final text = createTextModel(lines.join('\n'));
+  ITextModel createText(Iterable<String> lines, [String eol = '\n']) {
+    final text = createTextModel(lines.join(eol));
     addTearDown(text.dispose);
     return text;
   }
@@ -138,6 +138,32 @@ void main() {
       expect(places.ranges, hasLength(999));
     });
 
+    test(
+      'are those at the cursor in a line that is far longer than a view',
+      () {
+        final text = createText(['', List.filled(50000, 'foo').join(' '), '']);
+        const view = Range(1, 1, 3, 1);
+        final search = searchFor('foo', text);
+        final places = search.findNear(const [view], const Position(2, 100001));
+        expect(places.ranges.first.startColumn, 100001 - 499 * 4);
+        expect(places.ranges, hasLength(999));
+        expect(places.isEnoughFor(const [view]), isTrue);
+        expect(places.isComplete, isFalse);
+        // It is not in view.
+        expect(
+          search
+              .findNear(const [Range(2, 1, 3, 1)], const Position(1, 1))
+              .ranges
+              .first,
+          const Range(2, 1, 2, 4),
+        );
+        expect(
+          searchFor('bar', text).findNear(const [view], top).isComplete,
+          isTrue,
+        );
+      },
+    );
+
     test('do not count what is hidden between the lines in view', () {
       final text = createText([
         for (var i = 0; i < 20; i++) 'foo',
@@ -205,16 +231,27 @@ void main() {
         while (lines.length < count) {
           final width = random.nextInt(4);
           for (var i = random.nextInt(900); i >= 0; i--) {
+            final isLong = run.isOdd && random.nextInt(1500) == 0;
+            final words = isLong ? 20000 : random.nextInt(width + 1);
             lines.add(
               [
-                for (var j = random.nextInt(width + 1); j > 0; j--)
-                  const ['a', 'aa', 'Aa', 'b', ' ', 'a-a'][random.nextInt(6)],
-              ].join(' '),
+                for (var j = 0; j < words; j++)
+                  const ['a', 'aa', 'Aa', 'b', '😀', 'a-a'][random.nextInt(6)],
+              ].join(const [' ', '', '-'][random.nextInt(3)]),
             );
           }
         }
-        final text = createText(lines);
-        final searched = const ['a', 'aa', 'b', 'a-a'][random.nextInt(4)];
+        final text = createText(lines, run % 3 == 0 ? '\r\n' : '\n');
+        final searched = const [
+          'a',
+          'aa',
+          'b',
+          'a-a',
+          '😀',
+          'aab',
+          'a\na',
+          'b\na',
+        ][random.nextInt(8)];
         final matchCase = random.nextBool();
         final separators = random.nextBool() ? kUsualWordSeparators : null;
         final search = searchFor(
@@ -244,7 +281,14 @@ void main() {
 
         final from = 1 + random.nextInt(text.lineCount);
         final to = min(text.lineCount, from + random.nextInt(60));
-        final view = Range(from, 1, to, text.getLineMaxColumn(to));
+        // A long line can be wrapped, so that only a part of it is in view.
+        final column = 1 + random.nextInt(text.getLineMaxColumn(from));
+        final view = Range(
+          from,
+          text.getLineMaxColumn(from) > 1000 ? column : 1,
+          to,
+          min(text.getLineMaxColumn(to), from == to ? column + 2000 : 2000),
+        );
         for (final hasMore in const [false, true]) {
           final places = search.findNear([view], position(), hasMore: hasMore);
           expect(places.isComplete, all.length <= 999);
@@ -255,8 +299,10 @@ void main() {
             places.ranges,
             all.sublist(first, first + places.ranges.length),
           );
-          expect(places.ranges, containsAll(all.where(view.containsRange)));
           expect(places.isEnoughFor([view]), isTrue);
+          final inView = all.where(view.containsRange).toSet();
+          if (inView.length > 999) continue;
+          expect(places.ranges.toSet().containsAll(inView), isTrue);
           expect(
             places.isEnoughFor([
               places.ranges.first.plusRange(places.ranges.last),
@@ -272,7 +318,8 @@ void main() {
           }
         }
 
-        for (var i = 0; i < 10; i++) {
+        // The commands that go from place to place are for words.
+        for (var i = searched.contains('\n') ? 10 : 0; i < 10; i++) {
           final at = all.isNotEmpty && random.nextBool()
               ? all[random.nextInt(all.length)].startPosition
               : position();
