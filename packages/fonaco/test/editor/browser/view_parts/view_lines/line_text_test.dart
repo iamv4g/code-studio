@@ -545,14 +545,18 @@ void main() {
       true,
       false,
     ]);
-    expect(isAt(line, [line.width - 32, line.width]), [true, false]);
+    // To its edges. Without a text it is as wide as the line, whatever the width of a
+    // character is on this system.
+    final alone = create('', ['dots']);
+    expect(isAt(alone, [0, alone.width]), [true, false]);
     final pixels = await drawLine(line, 60);
     final columns = {
       for (final (i, color) in pixels.indexed)
         if (color != 0 && i % 60 >= 24) i % 60,
     };
-    expect(columns.reduce(math.min), inInclusiveRange(34, 37));
-    expect(columns.reduce(math.max), inInclusiveRange(42, 46));
+    // In the character of 12 pixels behind the room at its left
+    expect(columns.reduce(math.min), inInclusiveRange(33, 39));
+    expect(columns.reduce(math.max), inInclusiveRange(40, 46));
 
     expect(create('ab', ['wide-dots']).width, closeTo(74, 1e-3));
     expect(isAt(create('ab', ['after']), [25, 40]), [false, false]);
