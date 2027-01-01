@@ -22,3 +22,11 @@ A snippet is text from outside: from a user, an extension or a language server. 
 - **A transform of a mirrored placeholder keeps its flags.** Upstream's copy has only `i` and `g`, so that `m`, `s` and `u` are gone at the second place. With `y` each text is searched from its beginning; upstream goes on where the last one ended.
 - **`v` is taken for `u`,** because Dart has no `v`.
 - Case does not depend on the language of the system: `i` becomes `I` in Turkish too.
+
+## Variables (`snippetVariables.ts`)
+
+- **What the system and the application know is in `SnippetEnvironment`**: the time, the time zone, the folder that is open, how a user reads a path, random numbers. It stands for `ILabelService` and `IWorkspaceContextService`. An application extends it and hands it to `EditorServices`. Without that the variables of the folder have no text, paths are those of the system, and `CURRENT_TIMEZONE_NAME` is a short name such as `CET`, because Dart does not know `Europe/Paris`.
+- **All cursors get the same time, and the clipboard is cut into lines once.** Upstream makes each resolver anew for each cursor.
+- **The lines of a selection stand as deep as the line of the variable.** VS Code takes the white space of the last text before the variable, also in the middle of a line: after `\t// $1 $SELECTION` it puts one space before the second line, and not the tab. At the first line of a snippet it looks at how deep the text stands already, although the lines of the selection have that themselves.
+- **Random texts always have six signs.** Upstream takes the last six of a number, which can be fewer or `1e-7`.
+- A selection over which the user has typed comes from a function, until contrib/suggest has `OvertypingCapturer`.
