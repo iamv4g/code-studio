@@ -12,3 +12,4 @@ packages/donaco/test/upstream_version_test.dart		Tests a constant of donaco.dart
 packages/fonaco/example/test/example_test.dart		Tests the example, which is no part of the package.
 packages/fonaco/test/comparison/view_comparison_test.dart		Answers the inputs of parity/bin/view.dart, which compares the whole view.
 packages/fonaco/test/support/test_font_test.dart		Tests the font that the other tests use.
+packages/fonaco/test/support/test_system_test.dart		Tests how the other tests name the system that they run as.

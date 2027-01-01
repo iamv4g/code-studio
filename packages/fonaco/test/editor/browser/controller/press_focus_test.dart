@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/fonaco.dart';
 
 import '../../../support/plain_editor.dart';
+import '../../../support/test_system.dart';
 
 /// The systems of a desk. In a browser they are what it runs on.
-final _systems = TargetPlatformVariant.desktop();
+final _systems = SystemVariant.desktop();
 
 /// What a `TextField` of Flutter is made of: the part that ends the focus with a press
 /// outside of it, and a tap that gives it the focus. It is built
@@ -65,13 +66,6 @@ void main() {
     List<Widget> views, {
     TapRegionCallback? onTapOutside,
   }) async {
-    final before = operatingSystem;
-    operatingSystem = switch (defaultTargetPlatform) {
-      .macOS || .iOS => .macintosh,
-      .windows => .windows,
-      _ => .linux,
-    };
-    addTearDown(() => operatingSystem = before);
     addTearDown(() => tester.pumpWidget(const SizedBox()));
     await tester.pumpWidget(
       WidgetsApp(
@@ -275,7 +269,7 @@ void main() {
       expect(editor.hasTextFocus, isTrue, reason: '$kind');
       expect(log, ['field false'], reason: '$kind');
     }
-  }, variant: TargetPlatformVariant.all());
+  }, variant: SystemVariant.all());
 
   testWidgets('one click moves the focus between two editors and a field', (
     tester,

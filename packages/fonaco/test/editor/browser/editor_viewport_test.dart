@@ -21,6 +21,7 @@ import 'package:fonaco/src/editor/browser/view_parts/view_zones/zone_widgets.dar
 import '../../support/shown_editor.dart';
 import '../../support/test_editor.dart';
 import '../../support/test_font.dart';
+import '../../support/test_system.dart';
 
 void main() {
   setUpAll(loadTestFont);
@@ -525,7 +526,7 @@ void main() {
       await show(tester);
       final pointer = TestPointer(1, .mouse)..hover(tester.getCenter(viewport));
       for (final (i, system) in TargetPlatform.values.indexed) {
-        debugDefaultTargetPlatformOverride = system;
+        testSystem = system;
         // What the engine of Flutter tells of one.
         final notch = switch (system) {
           .macOS || .iOS => 40.0,
@@ -535,7 +536,7 @@ void main() {
           .android || .fuchsia => 100.0,
         };
         await tester.sendEventToBinding(pointer.scroll(Offset(0, 4 * notch)));
-        debugDefaultTargetPlatformOverride = null;
+        testSystem = null;
         expect(top(), 200 * (i + 1), reason: '$system');
       }
       await tester.pump(const Duration(seconds: 2));
@@ -661,7 +662,7 @@ void main() {
             : closeTo(138 + 50 / 53 * distance, 1),
       );
       await tester.pump(const Duration(seconds: 2));
-    }, variant: const TargetPlatformVariant({.macOS, .linux}));
+    }, variant: const SystemVariant({.macOS, .linux}));
 
     testWidgets(
       'goes on after the fingers where the system does, or the user wants it',
@@ -669,7 +670,7 @@ void main() {
         await show(tester);
         final center = tester.getCenter(viewport);
         Future<bool> goesOn(TargetPlatform system) async {
-          debugDefaultTargetPlatformOverride = system;
+          testSystem = system;
           final gesture = await tester.createGesture(kind: .trackpad);
           await gesture.panZoomStart(center);
           for (var i = 1; i <= 10; i++) {
@@ -682,7 +683,7 @@ void main() {
           await gesture.panZoomEnd(
             timeStamp: const Duration(milliseconds: 170),
           );
-          debugDefaultTargetPlatformOverride = null;
+          testSystem = null;
           return editor.view.wheel.isGoingOn;
         }
 
@@ -943,7 +944,6 @@ void main() {
         tester,
       ) async {
         await showInPage(tester);
-        addTearDown(() => operatingSystem = .linux);
         final center = tester.getCenter(viewport);
         final pointer = TestPointer(1, .mouse)..hover(center);
         final gesture = await tester.createGesture(kind: .trackpad);
@@ -957,10 +957,7 @@ void main() {
             LogicalKeyboardKey.controlLeft,
           ),
         ]) {
-          debugDefaultTargetPlatformOverride = system;
-          operatingSystem = system == TargetPlatform.macOS
-              ? .macintosh
-              : .linux;
+          testSystem = system;
           editorZoom.level = 0;
           await tester.sendKeyDownEvent(key);
           await tester.sendEventToBinding(pointer.scroll(Offset(0, -pixels)));
@@ -969,7 +966,7 @@ void main() {
           await gesture.panZoomUpdate(center, pan: Offset(0, 5 * fingers));
           await gesture.panZoomEnd();
           await tester.sendKeyUpEvent(key);
-          debugDefaultTargetPlatformOverride = null;
+          testSystem = null;
           editor.nextFrame();
           expect((wheel, editorZoom.level), (1, 2), reason: '$system');
         }
@@ -982,7 +979,7 @@ void main() {
         await showInPage(tester);
         final center = tester.getCenter(viewport);
         final gesture = await tester.createGesture(kind: .trackpad);
-        debugDefaultTargetPlatformOverride = .windows;
+        testSystem = .windows;
         await gesture.panZoomStart(center);
         for (final scale in [1.01, 1.5]) {
           // The corner of the window goes away from the fingers.
@@ -993,7 +990,7 @@ void main() {
           );
         }
         await gesture.panZoomEnd();
-        debugDefaultTargetPlatformOverride = null;
+        testSystem = null;
         editor.nextFrame();
         expect(fontSize(), closeTo(30, 1e-9));
         expect((top(), editor.layout.currentScrollLeft), (0, 0));
@@ -1018,7 +1015,7 @@ void main() {
         editor.nextFrame();
         expect(fontSize(), closeTo(30, 1e-9));
         await tester.pump(const Duration(seconds: 2));
-      }, variant: const TargetPlatformVariant({.linux, .windows}));
+      }, variant: const SystemVariant({.linux, .windows}));
 
       testWidgets('with the wheel, and ends the way of the text', (
         tester,
@@ -1317,7 +1314,7 @@ void main() {
           await move(tester, gesture, const [-0.4, -0.4, -130, -130]);
           expect(top(), greaterThan(100));
           expect(around.offset, 700);
-        }, variant: TargetPlatformVariant.desktop());
+        }, variant: SystemVariant.desktop());
       }
 
       testWidgets('keeps the page still while the fingers are slow', (
@@ -1330,7 +1327,7 @@ void main() {
         ]);
         expect(top(), greaterThan(80));
         expect(around.offset, 700);
-      }, variant: TargetPlatformVariant.desktop());
+      }, variant: SystemVariant.desktop());
 
       testWidgets(
         'leaves what is too slow for it to the page on Linux, and what '
@@ -1344,7 +1341,7 @@ void main() {
           expect(top(), 0);
           expect(around.offset, greaterThan(900));
         },
-        variant: TargetPlatformVariant.only(.linux),
+        variant: SystemVariant.only(.linux),
       );
 
       for (final takesAll in [true, false]) {
@@ -1357,7 +1354,7 @@ void main() {
             expect(top(), greaterThan(100));
             expect(around.offset, 700);
           },
-          variant: TargetPlatformVariant.only(.linux),
+          variant: SystemVariant.only(.linux),
         );
       }
 
@@ -1399,7 +1396,7 @@ void main() {
             }
             expect(moved, inInclusiveRange(15, 79));
           },
-          variant: TargetPlatformVariant.desktop(),
+          variant: SystemVariant.desktop(),
         );
       }
 
@@ -1409,7 +1406,7 @@ void main() {
         await move(tester, gesture, [10, ...List.filled(20, -10.6)]);
         expect(top(), 0);
         expect(around.offset, greaterThan(800));
-      }, variant: TargetPlatformVariant.desktop());
+      }, variant: SystemVariant.desktop());
     });
 
     testWidgets('counts two fingers on Windows as Chromium does', (
@@ -1427,8 +1424,8 @@ void main() {
       );
       final center = tester.getCenter(viewport);
       final gesture = await tester.createGesture(kind: .trackpad);
-      debugDefaultTargetPlatformOverride = .windows;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      testSystem = .windows;
+      addTearDown(() => testSystem = null);
       Future<(int, int)> move(
         Offset pixels,
         int count, {
@@ -1472,7 +1469,7 @@ void main() {
         await move(const Offset(0, -1.5), 1, then: const [Offset(0, -0.9)]),
         (0, 0),
       );
-      debugDefaultTargetPlatformOverride = null;
+      testSystem = null;
       await tester.pump(const Duration(seconds: 2));
     });
 
@@ -1495,7 +1492,7 @@ void main() {
       expect(top(), 55);
       await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 2));
-    }, variant: TargetPlatformVariant.all(excluding: const {.windows}));
+    }, variant: SystemVariant.all(excluding: const {.windows}));
 
     testWidgets('keeps the text under two fingers when it is shown larger', (
       tester,
@@ -1511,12 +1508,12 @@ void main() {
         (TargetPlatform.windows, 240.0),
       ]) {
         final before = top();
-        debugDefaultTargetPlatformOverride = system;
-        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        testSystem = system;
+        addTearDown(() => testSystem = null);
         await gesture.panZoomStart(center);
         await gesture.panZoomUpdate(center, pan: Offset(0, -pixels));
         await gesture.panZoomEnd(timeStamp: const Duration(seconds: 1));
-        debugDefaultTargetPlatformOverride = null;
+        testSystem = null;
         expect(top() - before, 50, reason: '$system');
       }
       await tester.pump(const Duration(seconds: 2));
