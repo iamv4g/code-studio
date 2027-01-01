@@ -5,6 +5,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fonaco/fonaco.dart';
 
+import '../support/test_system.dart';
+
 void main() {
   /// The questions that wait for an answer, and all that were asked.
   late List<Completer<bool>> questions;
@@ -43,13 +45,13 @@ void main() {
   }) => testWidgets(
     name,
     (tester) async {
-      debugDefaultTargetPlatformOverride = platform;
+      testSystem = platform;
       try {
         reader.addListener(listener);
         await body(tester);
       } finally {
         reader.removeListener(listener);
-        debugDefaultTargetPlatformOverride = null;
+        testSystem = null;
       }
     },
     semanticsEnabled: hasSemantics,
@@ -176,7 +178,7 @@ void main() {
   });
 
   testWidgets('without a listener it asks nothing', (tester) async {
-    debugDefaultTargetPlatformOverride = .linux;
+    testSystem = .linux;
     try {
       reader.refresh();
       expect(questions, isEmpty);
@@ -198,7 +200,7 @@ void main() {
       expect(questions, hasLength(3));
       reader.removeListener(listener);
     } finally {
-      debugDefaultTargetPlatformOverride = null;
+      testSystem = null;
     }
   });
 }
