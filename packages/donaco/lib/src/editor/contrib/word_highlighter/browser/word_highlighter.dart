@@ -244,7 +244,7 @@ class _Search(
   /// the others can be found.
   _Marks marksIn(CodeEditor editor) {
     final text = editor.text;
-    if (!isShown || !isFor(text)) return _noMarks;
+    if (!isShown || !isFor(text)) return _kNoMarks;
     final known = _marks[text.uri];
     if (known != null) return (decorations: known, places: null, search: null);
     if (!_textsWithWord.contains(text)) {
@@ -292,7 +292,7 @@ typedef _Marks = ({
   PlaceSearch? search,
 });
 
-const _Marks _noMarks = (decorations: [], places: null, search: null);
+const _Marks _kNoMarks = (decorations: [], places: null, search: null);
 
 /// The marks that all editors of an application show together: those for the one in which
 /// the user is.
@@ -641,8 +641,8 @@ class WordHighlighter(
 
   void _show() {
     final (:decorations, :places, :search) = _isOff || !_editor.hasOpenText
-        ? _noMarks
-        : _shared.search?.marksIn(_editor) ?? _noMarks;
+        ? _kNoMarks
+        : _shared.search?.marksIn(_editor) ?? _kNoMarks;
     _search = search;
     _watcher.watch(places);
     if (_shown.isEmpty && decorations.isEmpty) return;
