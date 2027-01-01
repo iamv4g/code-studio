@@ -153,6 +153,8 @@ export 'src/editor/contrib/line_selection/browser/line_selection.dart'
     show LineSelectionCommands;
 export 'src/editor/contrib/lines_operations/browser/lines_operations.dart'
     show LinesCommands, SortLinesEditorCommand;
+export 'src/editor/contrib/multicursor/browser/add_cursors.dart'
+    show AddCursorCommands;
 export 'src/editor/contrib/smart_select/browser/smart_select.dart'
     show SmartSelectCommands;
 export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'

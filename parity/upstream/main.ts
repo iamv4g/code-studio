@@ -3,6 +3,7 @@ import './linux.js';
 import { runBatches } from '../batches.mjs';
 import './emptyTokenLists.js';
 import './linesWithoutBrackets.js';
+import { addCursors } from './addCursors.js';
 import { annotations } from './annotations.js';
 import { arrays } from './arrays.js';
 import { arraysFind } from './arraysFind.js';
@@ -188,6 +189,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	bracketCommands,
 	bracketFrames,
 	caretCommands,
+	addCursors,
 	smartSelect,
 	comments,
 	lineRange,

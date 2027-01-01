@@ -418,6 +418,10 @@ class _View(
   }) => log.add(['all', source, horizontally, minimally]);
 
   @override
+  void revealPrimaryCursor(String source, {required bool horizontally}) =>
+      log.add(['primary', source, horizontally]);
+
+  @override
   void revealTopMostCursor(String source) => log.add(['top', source]);
 
   @override

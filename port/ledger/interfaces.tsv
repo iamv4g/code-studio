@@ -602,6 +602,8 @@ src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Rep
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.
+src/vs/editor/contrib/multicursor/browser/multicursor.ts	FocusCursorArgs	omitted		Only the source, which each command gets.
+src/vs/editor/contrib/multicursor/browser/multicursor.ts	InsertCursorArgs	omitted		logicalLine is the argument of the two commands, and each command gets the source.
 src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	SelectionRangesOptions	merged	EditorSmartSelectOptions	The same two options.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	omitted		The parameters of the constructor of `DeleteWordCommand` and of the classes below it.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	omitted		The parameters of the constructor of `MoveWordCommand` and of the classes below it.

@@ -33,6 +33,7 @@ import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
 import '../../contrib/line_selection/browser/line_selection.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
+import '../../contrib/multicursor/browser/add_cursors.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../../contrib/word_part_operations/browser/word_part_operations.dart';
@@ -143,6 +144,7 @@ class EditorServices({
     ...IndentationCommands.all,
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
+    ...AddCursorCommands.all,
     ...CursorUndoCommands.all,
     ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
@@ -161,6 +163,7 @@ class EditorServices({
     ...FindCommands.keyBindings,
     ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
+    ...AddCursorCommands.keyBindings,
     ...CursorUndoCommands.keyBindings,
     ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,

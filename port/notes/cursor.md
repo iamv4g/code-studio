@@ -171,6 +171,13 @@
 - **Kept as upstream:** of two cursors next to each other in one word only one transposes, because their edits overlap. At the start of a line the line break before it is one of the two characters, as in Emacs.
 - **The scenario `caretCommands` runs upstream's own actions** with several cursors, and corrects them for these cases. It moves selected text by edits on both sides, because which cursor counts as the last one, and with it the direction in which cursors that meet later become a selection, can differ between edits and commands.
 
+## Several cursors (`contrib/multicursor`)
+
+- **A limit takes no cursors away when one more is added below.** For each cursor upstream adds one below it, cuts the list at the limit, and only then joins those that stand at the same place. Where cursors stand below each other, all but one are there twice, so that near the limit some that could stay are lost: of 1000 cursors with a limit of 1000, 501 stay. In VS Code 1.151, with `multiCursorLimit` 4 and cursors in lines 3 to 5, one more below adds none; without a limit it does. Here a place counts once. Selections that only overlap are still joined after the cut, as upstream.
+- **The commands for the lines of a selection stop at the limit.** Upstream makes a cursor for each line of the text first.
+- **What a screen reader says of new cursors has the lines of the text,** as everything else that it says of places. Upstream names the lines of the view, so in a text with a wrapped line the numbers are too high. It compares each cursor with each one from before, which takes the square of their number; here one look at both lists is enough. After 100 places it stops.
+- **To go to the next cursor or the one before says nothing,** as upstream, where the comparison is with the new order and never finds a difference.
+
 ## Expanding the selection (`contrib/smartSelect`)
 
 - **The brackets around a place come from the tree of all pairs,** through `getPairsAround`, the innermost first. Upstream looks for them bracket by bracket, forwards to the end of the text, for which it stops after about 60 ms, and then backwards. So in a text of 100,000 lines its first step takes 128 ms, and a pair that ends too far away is not found. Here it takes 9 µs. Only a text too long for a tree (5 million characters) is searched line by line, for up to 30 ms for all cursors together.

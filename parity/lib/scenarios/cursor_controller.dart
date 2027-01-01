@@ -911,6 +911,10 @@ class _View(final _Editor _editor, Map<String, Object?> input)
   );
 
   @override
+  void revealPrimaryCursor(String source, {required bool horizontally}) =>
+      throw UnsupportedError('No command here needs it');
+
+  @override
   void revealTopMostCursor(String source) =>
       _editor._log.add(['top', '${_cursors.topMostViewPosition}']);
 
