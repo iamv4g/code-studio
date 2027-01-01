@@ -17,6 +17,7 @@ import '../../../../../../../donaco/test/platform/theme/test/common/test_theme_s
 import '../../../../../support/linux_recordings.dart';
 import '../../../../../support/test_font.dart';
 import '../../../../../support/test_input.dart';
+import '../../../../../support/test_system.dart';
 
 final _change = RegExp(
   r'(?:(\d+)-(\d+)|none)="([^"]*)"@(\d+)(?:~(\d+)-(\d+))?',
@@ -218,7 +219,7 @@ void main() {
     expect(find.byType(FindBoxView), findsNothing);
     expect(textFocus.hasPrimaryFocus, isTrue);
     expect(controller().box, isNull);
-  }, variant: TargetPlatformVariant.desktop());
+  }, variant: SystemVariant.desktop());
 
   testWidgets('goes with Tab through all of it', (tester) async {
     await show(tester, 'foo foo');
@@ -321,7 +322,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(box().count, '1 of 2');
-  }, variant: const TargetPlatformVariant({.macOS, .linux}));
+  }, variant: const SystemVariant({.macOS, .linux}));
 
   // macOS replaces the word before the cursor and composes nothing.
   testWidgets('takes a word of Telex on macOS', (tester) async {
@@ -354,7 +355,7 @@ void main() {
       tester.testTextInput.log.map((call) => call.method),
       isNot(contains('TextInput.setEditingState')),
     );
-  }, variant: TargetPlatformVariant.only(.macOS));
+  }, variant: SystemVariant.only(.macOS));
 
   for (final (
         :name,
@@ -416,7 +417,7 @@ void main() {
         tester.testTextInput.log.map((call) => call.method),
         isNot(contains('TextInput.setEditingState')),
       );
-    }, variant: TargetPlatformVariant.only(.linux));
+    }, variant: SystemVariant.only(.linux));
   }
 
   testWidgets('has buttons', (tester) async {
@@ -653,7 +654,7 @@ void main() {
     await press(tester, LogicalKeyboardKey.escape);
     expect(find.byType(FindBoxView), findsNothing);
     expect(textFocus.hasPrimaryFocus, isTrue);
-  }, variant: TargetPlatformVariant.desktop());
+  }, variant: SystemVariant.desktop());
 
   testWidgets('leaves the keyboard on a toggle that was used with it', (
     tester,
@@ -712,7 +713,7 @@ void main() {
           editor.position = const Position(1, 8);
           await press(tester, LogicalKeyboardKey.enter);
           expect(editor.selection, const Selection(1, 8, 1, 8));
-        }, variant: TargetPlatformVariant.only(.linux));
+        }, variant: SystemVariant.only(.linux));
 
     testGone('another editor', (tester) async {
       final other = CodeEditor(editor.services);
@@ -761,7 +762,7 @@ void main() {
     await type(tester, 'a');
     await press(tester, LogicalKeyboardKey.enter, held: .controlLeft);
     expect((runs, controller().state.searchString), (1, 'a'));
-  }, variant: const TargetPlatformVariant({.macOS, .linux}));
+  }, variant: const SystemVariant({.macOS, .linux}));
 
   testWidgets('forgets the name of a button that goes', (tester) async {
     await show(tester, 'foo', width: 800);
@@ -1199,7 +1200,7 @@ void main() {
         reason: '$names',
       );
     }
-  }, variant: const TargetPlatformVariant({.macOS, .linux}));
+  }, variant: const SystemVariant({.macOS, .linux}));
 
   testWidgets('searches with Enter for what was typed', (tester) async {
     await show(
