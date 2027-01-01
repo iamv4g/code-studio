@@ -10,6 +10,7 @@ export const settable = [
 	'accessibilitySupport', 'accessibilityPageSize', 'allowVariableLineHeights', 'ariaLabel', 'ariaRequired', 'allowVariableFontsInAccessibilityMode', 'effectiveAllowVariableFonts',
 	'autoClosingBrackets', 'autoClosingComments', 'autoClosingDelete', 'autoClosingOvertype', 'autoClosingQuotes',
 	'autoIndent', 'autoIndentOnPaste', 'autoIndentOnPasteWithinString', 'autoSurround', 'columnSelection', 'smartSelect', 'matchBrackets', 'comments', 'find', 'folding',
+	'foldingStrategy', 'foldingHighlight', 'foldingImportsByDefault', 'foldingMaximumRegions', 'unfoldOnClickAfterEndOfLine',
 	'fontFamily', 'fontLigatures', 'fontSize', 'fontVariations', 'fontWeight', 'effectiveFullwidthCharacterWidth', 'glyphMargin', 'guides', 'hideCursorInOverviewRuler', 'hover', 'letterSpacing',
 	'lineDecorationsWidth', 'lineHeight', 'lineNumbers',
 	'lineNumbersMinChars', 'minimap', 'stickyScroll', 'stickyTabStops', 'copyWithSyntaxHighlighting',

@@ -29,6 +29,8 @@ import '../../contrib/cursor_undo/browser/cursor_undo.dart';
 import '../../contrib/find/browser/expression_search.dart';
 import '../../contrib/find/browser/find_controller.dart';
 import '../../contrib/find/browser/find_services.dart';
+import '../../contrib/folding/browser/folding.dart';
+import '../../contrib/folding/browser/folding_commands.dart';
 import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
 import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
@@ -156,6 +158,7 @@ class EditorServices({
     ...CommentCommands.all,
     ...FinalNewLineCommands.all,
     ...FindCommands.all,
+    ...FoldingCommands.all,
     ...IndentationCommands.all,
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
@@ -178,6 +181,7 @@ class EditorServices({
     ...CaretCommands.keyBindings,
     ...CommentCommands.keyBindings,
     ...FindCommands.keyBindings,
+    ...FoldingCommands.keyBindings,
     ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
     ...AddCursorCommands.keyBindings,
@@ -199,6 +203,7 @@ class EditorServices({
     MultiCursorController.contribution,
     SelectionHighlighter.contribution,
     WordHighlighter.contribution,
+    FoldingController.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

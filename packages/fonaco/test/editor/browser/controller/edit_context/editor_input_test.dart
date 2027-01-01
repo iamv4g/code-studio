@@ -1789,8 +1789,8 @@ void main() {
         await tester.pump();
         await system.type('x');
         expect(editor.model.getLineContent(1), 'xone two');
-        // The tokens of the line come a little later.
-        await tester.pump(const Duration(milliseconds: 50));
+        // The tokens of the line come a little later, and after them what can be folded.
+        await tester.pump(const Duration(milliseconds: 250));
       });
 
       testWidgets('and nothing listens when all have gone', (tester) async {

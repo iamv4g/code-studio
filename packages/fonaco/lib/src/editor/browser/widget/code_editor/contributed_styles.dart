@@ -4,6 +4,7 @@ import 'package:donaco/donaco.dart';
 
 import '../../../../platform/colors.dart';
 import '../../view_parts/decorations/decoration_style.dart';
+import '../../view_parts/view_lines/line_text.dart' show PartStyle;
 
 /// The look of the boxes that the contributions of an editor show in the text, by
 /// their class. Upstream has CSS for that beside a contribution.
@@ -74,8 +75,37 @@ DecorationStyle? contributedBoxStyle(String className, IColorTheme theme) =>
         border: kEditorWordHighlightTextBorder,
         styleInHighContrast: .dotted,
       ),
+      'folded-background' => DecorationStyle(
+        background: theme.getColor(kEditorFoldBackground)?.toUi(),
+      ),
+      'codicon-folding-expanded' ||
+      'codicon-folding-manual-expanded' => _arrow(theme, isCollapsed: false),
+      'codicon-folding-collapsed' ||
+      'codicon-folding-manual-collapsed' => _arrow(theme, isCollapsed: true),
+      'alwaysShowFoldIcons' => const DecorationStyle(showsArrowAlways: true),
       _ => null,
     };
+
+/// The look of what the contributions of an editor show between the characters, by its
+/// class.
+PartStyle? contributedTextStyle(String className, IColorTheme theme) =>
+    switch (className) {
+      // What stands for the lines that are folded away.
+      'inline-folded' => PartStyle(
+        color: theme.getColor(kEditorFoldPlaceholderForeground)?.toUi(),
+        placeholder: const (text: '\u22EF', margin: 0.2),
+      ),
+      _ => null,
+    };
+
+DecorationStyle _arrow(IColorTheme theme, {required bool isCollapsed}) =>
+    DecorationStyle(
+      arrow: FoldingArrow(
+        isCollapsed: isCollapsed,
+        color: theme.getColor(kEditorGutterFoldingControlForeground)?.toUi(),
+      ),
+      showsArrowAlways: isCollapsed,
+    );
 
 DecorationStyle _frame(
   IColorTheme theme, {

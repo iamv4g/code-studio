@@ -13,6 +13,9 @@ class LanguageFeatures() {
   final multiDocumentHighlight =
       LanguageFeatureRegistry<IMultiDocumentHighlightProvider>();
 
+  /// Asked which lines of a text can be folded.
+  final foldingRange = LanguageFeatureRegistry<IFoldingRangeProvider>();
+
   /// Asked when the user expands the selection.
   final selectionRange = LanguageFeatureRegistry<ISelectionRangeProvider>();
 }

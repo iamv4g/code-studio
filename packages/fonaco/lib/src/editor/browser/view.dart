@@ -87,6 +87,9 @@ class const _PaintedText(final ViewLines _lines, final ViewCursors _cursors)
 enum PointerPlace {
   onText,
 
+  /// On something that a click changes, such as the arrow that folds lines.
+  onControl,
+
   /// In the margin, where a click puts the cursor into the text.
   besideText,
 
@@ -98,7 +101,7 @@ enum PointerPlace {
   MouseStyle? styleFor(MouseStyle style) => switch ((this, style)) {
     (.onText, _) => style,
     (.besideText, .text) => .text,
-    (.besideText || .elsewhere, _) => null,
+    (.besideText || .onControl || .elsewhere, _) => null,
   };
 }
 
@@ -142,6 +145,9 @@ class EditorView(
 
   /// Carries out what the mouse does. Without it nothing can be selected.
   ICommandEditor? editor,
+
+  /// Who is told what the mouse does. Without them [mouse] has some of its own.
+  EditorMouseEvents? mouseEvents,
 
   /// The look of the classes of decorations, in the text and in the numbers of
   /// the lines.
@@ -696,6 +702,9 @@ class EditorView(
     _lineDecorations = LineDecorationsOverlay(
       _context,
       styleOf: _boxStyleOfDecoration,
+      scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
+      now: _now,
+      onNeedsPaint: marginLayer.needsPaint,
     );
     _marginParts = [
       Margin(_context),
@@ -742,6 +751,7 @@ class EditorView(
             getTargetAt: (x, y) => getTargetAt(Offset(x, y)),
             scheduleAtNextAnimationFrame: scheduleAtNextAnimationFrame,
             now: _now,
+            eventsOfEditor: mouseEvents,
           );
     _context.addEventHandler(_renderRequest);
     _widgetListeners
@@ -1101,10 +1111,36 @@ class EditorView(
       return .elsewhere;
     }
     if (place.dx >= layoutInfo.contentLeft) {
-      return .onText;
+      return _isOnPlaceholder(place) ? .onControl : .onText;
     }
-    return getTargetAt(place) is EmptyTarget ? .besideText : .elsewhere;
+    return switch (getTargetAt(place)) {
+      EmptyTarget() => .besideText,
+      MarginTarget(part: .lineDecorations)
+          when _lineDecorations.hasArrowAt(place) =>
+        .onControl,
+      _ => .elsewhere,
+    };
   }
+
+  /// In the text as it was painted the last time.
+  bool _isOnPlaceholder(Offset place) {
+    final viewLayout = _context.viewLayout;
+    final y = viewLayout.currentScrollTop + place.dy;
+    final lineNumber = viewLayout.getLineNumberAtVerticalOffset(y);
+    final top = viewLayout.getVerticalOffsetForLineNumber(lineNumber);
+    return top <= y &&
+        y < top + viewLayout.getLineHeightForLineNumber(lineNumber) &&
+        _lines.hasPlaceholderAt(
+          lineNumber,
+          viewLayout.currentScrollLeft + place.dx - layoutInfo.contentLeft,
+        );
+  }
+
+  /// The mouse is at a place of the editor, or with null not over it.
+  void onMouseOver(Offset? place) => _lineDecorations.isMouseOverMargin =
+      place != null &&
+      place.dx < layoutInfo.contentLeft &&
+      widgetAt(place) == null;
 
   /// Where a place of the text is from the left, or null if it is not in view.
   int? getOffsetForColumn(Position position) {

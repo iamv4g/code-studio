@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:donaco/donaco.dart' show MouseStyle;
 import 'package:donaco/view.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -39,6 +40,12 @@ class const MouseListener({
 
 class _MouseListenerState() extends State<MouseListener> {
   PointerPlace _place = .elsewhere;
+
+  /// Where the mouse is, or null if it is not over the editor.
+  Offset? _mouse;
+
+  /// Whether what is under [_mouse] is looked for after the next frame.
+  bool _looksLater = false;
 
   /// The press of the mouse whose button is held here. Until it is let go, no other
   /// one counts.
@@ -80,14 +87,53 @@ class _MouseListenerState() extends State<MouseListener> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    _listenTo(widget.view);
+  }
+
+  void _listenTo(EditorView view) {
+    for (final layer in [view.textLayer, view.marginLayer]) {
+      layer.addListener(_onViewChanged);
+    }
+  }
+
+  void _leave(EditorView view) {
+    for (final layer in [view.textLayer, view.marginLayer]) {
+      layer.removeListener(_onViewChanged);
+    }
+  }
+
+  /// Something else can be under a mouse that does not move.
+  void _onViewChanged() {
+    if (_mouse == null || _looksLater) return;
+    _looksLater = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _looksLater = false;
+      if (mounted && _held == null && _mouse != null) _onMouseAt(_mouse);
+    });
+  }
+
+  @override
+  void dispose() {
+    _leave(widget.view);
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(MouseListener oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.view != oldWidget.view) {
+      _leave(oldWidget.view);
+      _listenTo(widget.view);
+      if (_mouse != null) {
+        // A button that is held was pressed on the view before.
+        if (_held == null) widget.view.mouse?.onMouseEnter();
+        widget.view.onMouseOver(_mouse);
+        _onViewChanged();
+      }
       _stop(oldWidget.view);
       _isTaken = true;
-      if (widget.view.mouse == null) {
-        _place = .elsewhere;
-      }
     }
   }
 
@@ -100,14 +146,17 @@ class _MouseListenerState() extends State<MouseListener> {
   @override
   Widget build(BuildContext context) => MouseRegion(
     onEnter: (event) {
-      _updateCursor(event.localPosition);
+      _onMouseAt(event.localPosition);
       _onEnter(event);
     },
     onHover: (event) {
-      _updateCursor(event.localPosition);
+      _onMouseAt(event.localPosition);
       _onHover(event);
     },
-    onExit: _onExit,
+    onExit: (event) {
+      _onMouseAt(null);
+      _onExit(event);
+    },
     child: Stack(
       fit: .expand,
       alignment: .topLeft,
@@ -219,16 +268,20 @@ class _MouseListenerState() extends State<MouseListener> {
   };
 
   MouseCursor _cursorOf(MouseStyle style) => switch (_place.styleFor(style)) {
+    _ when _place == .onControl => SystemMouseCursors.click,
     .text => SystemMouseCursors.text,
     .arrow => SystemMouseCursors.basic,
     .copy => SystemMouseCursors.copy,
     null => MouseCursor.defer,
   };
 
-  void _updateCursor(Offset offset) {
+  void _onMouseAt(Offset? place) {
+    _mouse = place;
+    widget.view.onMouseOver(place);
+    if (place == null) return;
     final style = widget.view.mouseStyle.value;
     final before = _cursorOf(style);
-    _place = widget.view.getPointerPlaceAt(offset);
+    _place = widget.view.getPointerPlaceAt(place);
     if (_cursorOf(style) != before) {
       setState(() {});
     }
@@ -348,7 +401,7 @@ class _MouseListenerState() extends State<MouseListener> {
     }
     // Before the listeners, who may dispose of the editor.
     final MouseInput(:x, :y) = _read(event);
-    _updateCursor(Offset(x, y));
+    if (_mouse != null) _onMouseAt(Offset(x, y));
     if (!_isTaken) {
       for (final button in _buttons) {
         _release(event, button);

@@ -16,11 +16,13 @@ void main() {
 
   CodeEditor create(String text, {EditorOptions? options}) => createWholeEditor(
     text,
-    // The marks of a symbol have their own test, and a timer.
+    // The marks of a symbol and the folded lines have their own tests, and timers.
     services: createTestServices(
       contributions: [
         for (final it in EditorServices.defaultContributions)
-          if (it != WordHighlighter.contribution) it,
+          if (it != WordHighlighter.contribution &&
+              it != FoldingController.contribution)
+            it,
       ],
     ),
     options: options,
