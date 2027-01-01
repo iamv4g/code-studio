@@ -71,6 +71,11 @@ PartStyle? _styleOf(String className) => switch (className) {
   'mtkoverflow' => const PartStyle(background: _kGreen, border: _kRed),
   'before' => const PartStyle(emptyWidth: 40),
   'after' => const PartStyle(emptyWidth: 30),
+  'dots' => const PartStyle(placeholder: (text: '=', margin: 0.5)),
+  'wide-dots' => const PartStyle(
+    emptyWidth: 50,
+    placeholder: (text: '=', margin: 0.5),
+  ),
   _ => null,
 };
 
@@ -507,6 +512,82 @@ void main() {
     expect(empty([before, after]).width, 70);
     final line = typeset(inputOf('ab', decorations: const [before]));
     expect(leftsOf(line, 2), [40, closeTo(52, 1e-3), closeTo(64, 1e-3)]);
+  });
+
+  test('has what stands for something hidden behind the text', () async {
+    LineText create(
+      String text,
+      List<String> classes, {
+      EditorTextDirection? direction,
+    }) => typeset(
+      inputOf(
+        text,
+        containsRtl: direction == .rtl,
+        direction: direction,
+        decorations: [
+          for (final name in classes)
+            LineDecoration(text.length + 1, text.length + 1, name, .after),
+        ],
+      ),
+    );
+    List<bool> isAt(LineText line, List<double> places) => [
+      for (final place in places) line.hasPlaceholderAt(place),
+    ];
+
+    // A character of 12 pixels, with 10 at each side
+    final line = create('ab', ['dots']);
+    expect(line.width, closeTo(56, 1e-3));
+    expect(isAt(line, [-1, 0, 23, 25, 55, 57]), [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
+    expect(isAt(line, [line.width - 32, line.width]), [true, false]);
+    final pixels = await drawLine(line, 60);
+    final columns = {
+      for (final (i, color) in pixels.indexed)
+        if (color != 0 && i % 60 >= 24) i % 60,
+    };
+    expect(columns.reduce(math.min), inInclusiveRange(34, 37));
+    expect(columns.reduce(math.max), inInclusiveRange(42, 46));
+
+    expect(create('ab', ['wide-dots']).width, closeTo(74, 1e-3));
+    expect(isAt(create('ab', ['after']), [25, 40]), [false, false]);
+    expect(isAt(create('ab', []), [5, 23]), [false, false]);
+    // One behind the other, and one behind room for something else
+    final two = create('ab', ['dots', 'wide-dots']);
+    expect(isAt(two, [23, 25, 55, 57, 105, 107]), [
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    expect(isAt(create('ab', ['dots', 'after']), [25, 53, 55, 85]), [
+      false,
+      false,
+      true,
+      true,
+    ]);
+    expect(isAt(create('', ['dots']), [-1, 1, 31, 33]), [
+      false,
+      true,
+      true,
+      false,
+    ]);
+    // It is at the left of a line from right to left.
+    final reversed = create('\u05D0\u05D1', ['dots'], direction: .rtl);
+    expect(isAt(reversed, [-1, 1, 31, 33, 55]), [
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 
   test('puts a full-width character into the middle of two cells', () async {

@@ -396,6 +396,43 @@ void main() {
     check(left: 20, top: 50);
   });
 
+  testWidgets('the dots end with the last line', (tester) async {
+    await show(tester, text: 'ab\n  c');
+    editor.services.commands.execute(FoldingCommands.foldAll.id, editor);
+    await settle(tester);
+    final view = viewOf(tester);
+    final left = layout().contentLeft + view.getLineWidth(1)! - 8;
+    expect(view.getPointerPlaceAt(Offset(left, 23.9)), PointerPlace.onControl);
+    expect(view.getPointerPlaceAt(Offset(left, 24)), PointerPlace.onText);
+    expect(view.lines.hasPlaceholderAt(1, left - layout().contentLeft), true);
+    expect(view.lines.hasPlaceholderAt(2, left - layout().contentLeft), false);
+  });
+
+  testWidgets('the dots are at the left of a line from right to left', (
+    tester,
+  ) async {
+    await show(tester, text: '\u05D0\u05D1\n  c');
+    editor.text.deltaDecorations(const [], [
+      ModelDeltaDecoration(
+        range: const Range(1, 1, 1, 1),
+        options: ModelDecorationOptions(
+          description: 'test',
+          textDirection: .rtl,
+        ),
+      ),
+    ]);
+    editor.services.commands.execute(FoldingCommands.foldAll.id, editor);
+    await settle(tester);
+    final view = viewOf(tester);
+    final (:left, :right) = view.lines.getExtentOfLine(1)!;
+    expect(left, greaterThan(100));
+    final start = layout().contentLeft + left;
+    PointerPlace at(double x) => view.getPointerPlaceAt(Offset(x, 12));
+    expect(at(start - 2), PointerPlace.onText);
+    expect(at(start + 8), PointerPlace.onControl);
+    expect(at(start + right - left - 8), PointerPlace.onText);
+  });
+
   testWidgets('the dots are behind letters of any direction', (tester) async {
     await show(tester, text: '\u05D0\u05D1 \u05D2 ab\n  c');
     editor.services.commands.execute(FoldingCommands.foldAll.id, editor);

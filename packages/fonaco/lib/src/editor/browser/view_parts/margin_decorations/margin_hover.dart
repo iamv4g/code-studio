@@ -19,8 +19,10 @@ class MarginHover({
   bool _isOver = false;
 
   /// The opacity when the last change began, and how that goes on.
-  double _from = 0;
+  late double _from;
   int _start = 0;
+
+  /// Until the first change nothing is on its way.
   double _duration = 0;
   IDisposable? _animationFrame;
 
@@ -29,9 +31,7 @@ class MarginHover({
     final passed = _now() - _start;
     return passed >= _duration
         ? target
-        : _from +
-              (target - _from) *
-                  Curves.ease.transform(passed.clamp(0, _duration) / _duration);
+        : _from + (target - _from) * Curves.ease.transform(passed / _duration);
   }
 
   /// Nothing fades when nothing [isSeen] of it, or if the user wants no movement.

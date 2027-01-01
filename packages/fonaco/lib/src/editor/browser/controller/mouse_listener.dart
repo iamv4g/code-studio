@@ -134,9 +134,6 @@ class _MouseListenerState() extends State<MouseListener> {
       }
       _stop(oldWidget.view);
       _isTaken = true;
-      if (widget.view.mouse == null) {
-        _place = .elsewhere;
-      }
     }
   }
 

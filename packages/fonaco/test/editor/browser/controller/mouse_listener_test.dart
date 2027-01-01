@@ -92,6 +92,17 @@ void main() {
   Offset corner(WidgetTester tester) =>
       tester.getTopLeft(find.byType(EditorViewport));
 
+  Future<TestGesture> createMouse(WidgetTester tester, {int? buttons}) async {
+    final mouse = await tester.createGesture(
+      kind: .mouse,
+      pointer: 7,
+      buttons: buttons ?? kPrimaryMouseButton,
+    );
+    await mouse.addPointer(location: .zero);
+    addTearDown(mouse.removePointer);
+    return mouse;
+  }
+
   /// The place on the screen in front of a character of a line in view.
   Offset at(WidgetTester tester, int line, int column) =>
       corner(tester) +
@@ -499,17 +510,6 @@ void main() {
       return log;
     }
 
-    Future<TestGesture> createMouse(WidgetTester tester, {int? buttons}) async {
-      final mouse = await tester.createGesture(
-        kind: .mouse,
-        pointer: 7,
-        buttons: buttons ?? kPrimaryMouseButton,
-      );
-      await mouse.addPointer(location: .zero);
-      addTearDown(mouse.removePointer);
-      return mouse;
-    }
-
     testWidgets('what the mouse does', (tester) async {
       await show(tester, 'one two\nthree');
       final log = listen();
@@ -747,6 +747,61 @@ void main() {
       failing.dispose();
       await tester.tapAt(at(tester, 1, 5), kind: .mouse, pointer: 9);
       expect(selection(), const Selection(1, 5, 1, 5));
+    });
+  });
+
+  group('a mouse that rests', () {
+    MouseCursor? cursor() =>
+        RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+
+    testWidgets('has the pointer of what has come under it', (tester) async {
+      await show(tester, 'one two');
+      final mouse = await createMouse(tester);
+      final EditorLayoutInfo(:lineNumbersLeft, :lineNumbersWidth) =
+          editor.view.layoutInfo;
+      // On the number of the line
+      final left = lineNumbersLeft + lineNumbersWidth - 4.0;
+      await mouse.moveTo(corner(tester) + Offset(left, 12));
+      await tester.pump();
+      final beside = cursor();
+      Future<void> showMargin({required bool isWide}) async {
+        editor.configuration.updateOptions(
+          EditorOptions(
+            lineNumbers: isWide ? .on : .off,
+            glyphMargin: isWide,
+            folding: isWide,
+          ),
+        );
+        editor.nextFrame();
+        // One looks what is there, and the next one shows it.
+        await tester.pump();
+        await tester.pump();
+      }
+
+      for (var round = 0; round < 2; round++) {
+        await showMargin(isWide: false);
+        expect(editor.view.layoutInfo.contentLeft, lessThan(left));
+        expect(cursor(), SystemMouseCursors.text);
+        await showMargin(isWide: true);
+        expect(cursor(), beside);
+      }
+      expect(beside, isNot(SystemMouseCursors.text));
+    });
+
+    testWidgets('leaves the view that has come meanwhile', (tester) async {
+      await show(tester, 'one two');
+      final mouse = await createMouse(tester);
+      await mouse.moveTo(at(tester, 1, 3));
+      editor = TestEditor('three');
+      addTearDown(editor.dispose);
+      addTearDown(() => tester.pumpWidget(const SizedBox()));
+      await showView(tester, editor);
+      var leaves = 0;
+      addTearDown(
+        editor.view.mouse!.events.onLeave.listen((_) => leaves++).dispose,
+      );
+      await mouse.moveTo(Offset.zero);
+      expect(leaves, 1);
     });
   });
 

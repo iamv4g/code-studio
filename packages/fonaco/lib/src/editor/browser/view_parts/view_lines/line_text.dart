@@ -626,11 +626,11 @@ class LineText._(
 
   /// Whether a [PartStyle.placeholder] behind the text of the line is at [left].
   bool hasPlaceholderAt(double left) {
-    final pieces = _all.pieces;
-    if (pieces.isEmpty || pieces.last.items.lastOrNull is! _Gap) return false;
+    final items = _all.pieces.lastOrNull?.items;
+    if (items == null || items.lastOrNull is! _Gap) return false;
     // How far it is from where the line ends
     var rest = _direction == .ltr ? _textWidth - left : left - _start;
-    for (final item in pieces.last.items.reversed) {
+    for (final item in items.reversed) {
       if (item is! _Gap || rest <= 0) return false;
       if (rest <= item.width) return item.isPlaceholder;
       rest -= item.width;
