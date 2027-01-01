@@ -1,15 +1,18 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
 import '../../../../base/common/arrays_find.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
+import '../../../common/core/misc/eol_counter.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
 import '../../../common/languages.dart';
 import '../../../common/model.dart';
 import '../../../common/model/text_model.dart';
+import '../../../common/text_model_events.dart';
 import 'folding_ranges.dart';
 
 /// Gives the regions of a [FoldingModel] their look.
@@ -64,8 +67,12 @@ class const FoldMemento({
 class FoldingModel(
   final ITextModel text,
   final IFoldingDecorationProvider _decorationProvider,
-) implements IDisposable {
-  final _onDidChange = Emitter<void>();
+) extends Disposable {
+  this {
+    registerDisposable(text.onDidChangeContent.listen(_edits.follow));
+  }
+
+  late final _onDidChange = registerDisposable(Emitter<void>());
 
   /// There are other regions, or some were folded or unfolded.
   Event<void> get onDidChange => _onDidChange.event;
@@ -77,6 +84,9 @@ class FoldingModel(
   List<String> _ids = const [];
   List<ModelDecorationOptions> _looks = const [];
 
+  /// The edits since [_regions] was set.
+  late final _edits = _LineEdits(text);
+
   @override
   void dispose() {
     final ids = _ids;
@@ -86,7 +96,7 @@ class FoldingModel(
         (accessor) => accessor.deltaDecorations(ids, const []),
       );
     }
-    _onDidChange.dispose();
+    super.dispose();
   }
 
   // region Other regions
@@ -146,10 +156,7 @@ class FoldingModel(
       if (_regions.toFoldRange(i)
           case FoldRange(:final kind, :final isCollapsed, :final source)
           when isCollapsed || source != .provider)
-        if (text.getDecorationRange(_ids[i]) case Range(
-          :final startLineNumber,
-          :final endLineNumber,
-        ))
+        if (_linesNow(i) case (:final startLineNumber, :final endLineNumber))
           FoldRange(
             startLineNumber,
             endLineNumber,
@@ -162,6 +169,38 @@ class FoldingModel(
           ),
   ];
 
+  /// Where the region [index] is after the edits since it was found.
+  ({int startLineNumber, int endLineNumber})? _linesNow(int index) {
+    final start = _edits.followLine(_regions.getStartLineNumber(index));
+    final end = _edits.followLine(_regions.getEndLineNumber(index));
+    if (start != null && end != null) {
+      return (startLineNumber: start, endLineNumber: end);
+    }
+    return switch (text.getDecorationRange(_ids[index])) {
+      Range(:final startLineNumber, :final endLineNumber) => (
+        startLineNumber: startLineNumber,
+        endLineNumber: endLineNumber,
+      ),
+      null => null,
+    };
+  }
+
+  /// Whether the decoration of the region [index] has the range that it would get now.
+  bool _isInPlace(int index, int startLine, int endLine) {
+    final start = _edits.followLine(_regions.getStartLineNumber(index));
+    final end = _edits.followLine(_regions.getEndLineNumber(index));
+    return start != null && end != null
+        ? start == startLine && end == endLine
+        : text.getDecorationRange(_ids[index]) == _rangeOf(startLine, endLine);
+  }
+
+  Range _rangeOf(int startLine, int endLine) => Range(
+    startLine,
+    text.getLineMaxColumn(startLine),
+    endLine,
+    text.getLineMaxColumn(endLine),
+  );
+
   /// Shows [regions] in place of those that are there. A decoration that is right already
   /// stays, so that nothing has to be painted again after most edits.
   void _show(FoldingRegions regions) {
@@ -172,11 +211,10 @@ class FoldingModel(
     final places = <int>[];
 
     var old = 0;
-    Range? oldRange;
-    Range? rangeOfOld() => oldRange ??= text.getDecorationRange(_ids[old]);
+    int? oldStart;
     void removeOld() {
       removed.add(_ids[old++]);
-      oldRange = null;
+      oldStart = null;
     }
 
     var hiddenEnd = -1;
@@ -184,12 +222,6 @@ class FoldingModel(
       final start = regions.getStartLineNumber(i);
       final end = regions.getEndLineNumber(i);
       final isCollapsed = regions.isCollapsed(i);
-      final range = Range(
-        start,
-        text.getLineMaxColumn(start),
-        end,
-        text.getLineMaxColumn(end),
-      );
       final look = _decorationProvider.getDecorationOptions(
         isCollapsed: isCollapsed,
         isHidden: end <= hiddenEnd,
@@ -199,16 +231,19 @@ class FoldingModel(
       if (isCollapsed) hiddenEnd = max(hiddenEnd, end);
 
       while (old < _ids.length &&
-          (rangeOfOld()?.startLineNumber ?? 0) < start) {
+          (oldStart ??= _linesNow(old)?.startLineNumber ?? 0) < start) {
         removeOld();
       }
       if (old < _ids.length &&
-          rangeOfOld() == range &&
-          identical(_looks[old], look)) {
+          oldStart == start &&
+          identical(_looks[old], look) &&
+          _isInPlace(old, start, end)) {
         ids[i] = _ids[old++];
-        oldRange = null;
+        oldStart = null;
       } else {
-        added.add(ModelDeltaDecoration(range: range, options: look));
+        added.add(
+          ModelDeltaDecoration(range: _rangeOf(start, end), options: look),
+        );
         places.add(i);
       }
     }
@@ -220,6 +255,7 @@ class FoldingModel(
       _ids = ids;
       _looks = looks;
       _regions = regions;
+      _edits.forget();
     }
 
     if (removed.isEmpty && added.isEmpty) {
@@ -398,18 +434,21 @@ class FoldingModel(
   /// Folds those of [toggled] that are not folded, and unfolds the others. One that is there
   /// more than once counts once.
   void toggleCollapseState(Iterable<FoldingRegion> toggled) {
-    final indexes = {for (final region in toggled) region.index}.toList()
-      ..sort();
-    if (indexes.isEmpty) return;
+    final isToggled = Uint8List(_regions.length);
+    var left = 0;
+    for (final FoldingRegion(:index) in toggled) {
+      left += 1 - isToggled[index];
+      isToggled[index] = 1;
+    }
+    if (left == 0) return;
     _decorationProvider.changeDecorations((accessor) {
-      var next = 0;
       // Up to this line regions can have another look.
       var changedEnd = -1;
       var hiddenEnd = -1;
       for (var i = 0; i < _regions.length; i++) {
         final end = _regions.getEndLineNumber(i);
-        if (next < indexes.length && indexes[next] == i) {
-          next++;
+        if (isToggled[i] == 1) {
+          left--;
           _regions.setCollapsed(i, isCollapsed: !_regions.isCollapsed(i));
           changedEnd = max(changedEnd, end);
         }
@@ -424,7 +463,7 @@ class FoldingModel(
             accessor.changeDecorationOptions(_ids[i], look);
             _looks[i] = look;
           }
-        } else if (next == indexes.length) {
+        } else if (left == 0) {
           break;
         }
         if (isCollapsed) hiddenEnd = max(hiddenEnd, end);
@@ -563,4 +602,58 @@ class FoldingModel(
         );
 
   // endregion
+}
+
+/// Edits of a text, by lines. It tells where a line is now, without asking a decoration.
+class _LineEdits(final ITextModel _text) {
+  /// More take too long to go through.
+  static const _max = 16;
+
+  /// In the place of the lines from `first` to `last` there are `delta` more. Null if it is
+  /// not known what has changed.
+  List<({int first, int last, int delta})>? _edits = [];
+  late int _versionId = _text.versionId;
+
+  void forget() {
+    _edits = [];
+    _versionId = _text.versionId;
+  }
+
+  void follow(ModelContentChangedEvent event) {
+    final before = event.versionId - event.detailedReasons.length;
+    // Who was asked before this event knew the edit already.
+    if (event.versionId <= _versionId) return;
+    final edits = before == _versionId && !event.isFlush ? _edits : null;
+    _versionId = event.versionId;
+    if (edits == null ||
+        edits.length + (event.isEolChange ? 0 : event.changes.length) > _max) {
+      _edits = null;
+      return;
+    }
+    if (event.isEolChange) return;
+    for (final change in event.changes) {
+      final Range(startLineNumber: first, endLineNumber: last) = change.range;
+      final edit = (
+        first: first,
+        last: last,
+        delta: countEol(change.text).eolCount - (last - first),
+      );
+      // Letter after letter in one line.
+      if (edit.delta != 0 || edits.lastOrNull != edit) edits.add(edit);
+    }
+  }
+
+  /// Where [line] is now, or null if it was changed itself or nobody knows.
+  int? followLine(int line) {
+    final edits = _edits;
+    if (edits == null || _versionId != _text.versionId) return null;
+    for (final (:first, :last, :delta) in edits) {
+      if (line > last) {
+        line += delta;
+      } else if (line >= first) {
+        return null;
+      }
+    }
+    return line;
+  }
 }
