@@ -629,7 +629,7 @@ class LineText._(
     final pieces = _all.pieces;
     if (pieces.isEmpty || pieces.last.items.lastOrNull is! _Gap) return false;
     // How far it is from where the line ends
-    var rest = _input.isLtr ? _textWidth - left : left - _start;
+    var rest = _direction == .ltr ? _textWidth - left : left - _start;
     for (final item in pieces.last.items.reversed) {
       if (item is! _Gap || rest <= 0) return false;
       if (rest <= item.width) return item.isPlaceholder;

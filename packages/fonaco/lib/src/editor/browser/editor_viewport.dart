@@ -80,10 +80,7 @@ class const EditorViewport({
       child: MouseRegion(
         onEnter: (event) => _onMouseOver(event.localPosition),
         onHover: (event) => _onMouseOver(event.localPosition),
-        onExit: (_) {
-          view.scrollbar.onMouseLeave();
-          view.onMouseOver(null);
-        },
+        onExit: (_) => view.scrollbar.onMouseLeave(),
         child: Listener(
           behavior: .opaque,
           onPointerSignal: (event) =>
@@ -238,12 +235,9 @@ class const EditorViewport({
       : RepaintBoundary(child: CustomPaint(painter: _LayerPainter(layer)));
 
   // An overlay widget lies above the scrollbars, which stay seen beside it.
-  void _onMouseOver(Offset place) {
-    view.scrollbar.onMouseOver(
-      view.isOnOverlayWidget(place) ? .infinite : place,
-    );
-    view.onMouseOver(place);
-  }
+  void _onMouseOver(Offset place) => view.scrollbar.onMouseOver(
+    view.isOnOverlayWidget(place) ? .infinite : place,
+  );
 
   void _onPointerDown(PointerDownEvent event) {
     view.wheel.stop();

@@ -293,4 +293,74 @@ void main() {
     expect(events, hasLength(1));
     expect(hidden(), [2]);
   });
+
+  group('A mouse that rests', () {
+    Offset dots(WidgetTester tester) =>
+        Offset(layout().contentLeft + viewOf(tester).getLineWidth(1)! - 8, 12);
+
+    testWidgets('sees the arrows of another text', (tester) async {
+      await show(tester);
+      final mouse = await mouseAt(tester, const Offset(2, 200));
+      final other = editor.services.createText('x\n  y');
+      addTearDown(other.dispose);
+      var leaves = 0;
+      addTearDown(editor.mouseEvents.onLeave.listen((_) => leaves++).dispose);
+      editor.setText(other);
+      await settle(tester);
+      expect((await arrow(tester, 1)).opacity, greaterThan(0.9));
+      await mouse.moveTo(const Offset(700, 500));
+      await settle(tester);
+      expect(leaves, 1);
+      expect((await arrow(tester, 1)).opacity, 0);
+    });
+
+    testWidgets('sees them where a selection ends', (tester) async {
+      await show(tester);
+      final mouse = await mouseAt(tester, Offset(layout().contentLeft + 4, 60));
+      await mouse.down(Offset(layout().contentLeft + 4, 60));
+      await mouse.moveTo(const Offset(2, 60));
+      await tester.pump();
+      expect((await arrow(tester, 1)).opacity, 0);
+      await mouse.up();
+      await tester.pump();
+      expect((await arrow(tester, 1)).opacity, greaterThan(0.9));
+    });
+
+    testWidgets('has the pointer of what has come under it', (tester) async {
+      await show(tester);
+      editor.services.commands.execute(FoldingCommands.foldAll.id, editor);
+      await settle(tester);
+      final place = dots(tester);
+      final mouse = await mouseAt(tester, place);
+      expect(cursor(), SystemMouseCursors.click);
+      await mouse.down(place);
+      await mouse.up();
+      await settle(tester);
+      expect(hidden(), [4]);
+      expect(cursor(), SystemMouseCursors.text);
+
+      editor.services.commands.execute(FoldingCommands.foldAll.id, editor);
+      await settle(tester);
+      expect(cursor(), SystemMouseCursors.click);
+      editor.viewModel.viewLayout.setScrollPosition(.immediate, scrollTop: 24);
+      await settle(tester);
+      // The second line is there now, which is shorter.
+      expect(cursor(), SystemMouseCursors.text);
+    });
+  });
+
+  testWidgets('the dots are behind letters of any direction', (tester) async {
+    await show(tester, text: '\u05D0\u05D1 \u05D2 ab\n  c');
+    editor.services.commands.execute(FoldingCommands.foldAll.id, editor);
+    await settle(tester);
+    final width = viewOf(tester).getLineWidth(1)!;
+    final mouse = await mouseAt(
+      tester,
+      Offset(layout().contentLeft + width - 8, 12),
+    );
+    expect(cursor(), SystemMouseCursors.click);
+    await mouse.moveTo(Offset(layout().contentLeft + 8, 12));
+    await tester.pump();
+    expect(cursor(), SystemMouseCursors.text);
+  });
 }

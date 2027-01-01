@@ -420,7 +420,11 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     final target = event.target;
     final isOnArrow = target is MarginTarget;
     if (switch (target) {
-      MarginTarget(part: .lineDecorations, :final offset) =>
+      MarginTarget(
+        part: .lineDecorations,
+        isAfterLines: false,
+        :final offset,
+      ) =>
         offset - _editor.getOption(.layoutInfo).decorationsLeft >=
             _spaceBeforeArrow,
       EmptyTarget(isOutsideLines: false) =>
@@ -450,7 +454,9 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     final (:lineNumber, :isOnArrow) = pressed;
     if (target.range?.startLineNumber != lineNumber ||
         !switch (target) {
-          MarginTarget(part: .lineDecorations) when isOnArrow => true,
+          MarginTarget(part: .lineDecorations, isAfterLines: false)
+              when isOnArrow =>
+            true,
           _ => !isOnArrow && _isAtLineEnd(target),
         }) {
       return;

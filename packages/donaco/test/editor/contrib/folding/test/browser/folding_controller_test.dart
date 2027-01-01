@@ -767,15 +767,18 @@ void main() {
     /// Folds come with the letters in front: `a` is open and `A` folded.
     const nested = 'a\n  b\n    c\n  d\n    e\nf\n  g\nh\n  i';
 
-    MouseTarget arrowAt(CodeEditor editor, int line, {double offset = 10}) =>
-        MarginTarget(
-          .lineDecorations,
-          mouseColumn: 1,
-          range: Range(line, 1, line, 1),
-          isAfterLines: false,
-          offset:
-              editor.getOption(.layoutInfo).decorationsLeft.toDouble() + offset,
-        );
+    MouseTarget arrowAt(
+      CodeEditor editor,
+      int line, {
+      double offset = 10,
+      bool isBelow = false,
+    }) => MarginTarget(
+      .lineDecorations,
+      mouseColumn: 1,
+      range: Range(line, 1, line, 1),
+      isAfterLines: isBelow,
+      offset: editor.getOption(.layoutInfo).decorationsLeft.toDouble() + offset,
+    );
 
     MouseTarget textAt(int line, int column, [int? endColumn]) => TextTarget(
       Position(line, column),
@@ -860,6 +863,20 @@ void main() {
         click(editor, arrowAt(editor, 2));
         editor.mouseEvents.tellUp(inputOf(.left), () => arrowAt(editor, 2));
         expect(foldedIn(editor), [2]);
+      });
+    });
+
+    test('does nothing below the text', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 8));
+        // VS Code unfolds it.
+        click(editor, arrowAt(editor, 8, isBelow: true));
+        click(
+          editor,
+          arrowAt(editor, 8),
+          release: arrowAt(editor, 8, isBelow: true),
+        );
+        expect(foldedIn(editor), [8]);
       });
     });
 

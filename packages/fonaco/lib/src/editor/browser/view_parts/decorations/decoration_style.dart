@@ -60,6 +60,9 @@ class const FoldingArrow({
   /// It stands so much to the right of the middle.
   static const double _indent = 2;
 
+  /// What is nearer to the numbers of the lines belongs to the signs of changed lines.
+  static const double _spaceBefore = 4;
+
   /// In sixteenths of its size, like the lines below.
   static const double _clickableWidth = 10;
   static const double _strokeWidth = 0.87;
@@ -71,8 +74,8 @@ class const FoldingArrow({
   /// From where to where the mouse is on it, in a lane of this [width].
   static (double, double) extentIn(double width, {required double fontSize}) {
     final own = _sizeFor(fontSize) * _clickableWidth / 16;
-    final left = _indent + math.max(0, (width - own) / 2);
-    return (left, left + own);
+    final left = math.max(0, (width - own) / 2);
+    return (_indent + math.max(_spaceBefore, left), _indent + left + own);
   }
 
   /// Paints it in the middle of [box].

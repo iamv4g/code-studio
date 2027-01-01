@@ -417,6 +417,39 @@ void main() {
       },
     );
 
+    test('is in front of a background', () async {
+      styles['back'] = const DecorationStyle(background: _kBlue);
+      create('a\nb');
+      decorate(1, 1, firstLine: 'open back');
+      editor.view.onMouseOver(const Offset(2, 200));
+      editor.nextFrame(500);
+      final picture = await draw();
+      final EditorLayoutInfo(:decorationsLeft, :contentLeft) = layoutInfo();
+      final colors = [
+        for (var y = 0; y < 24; y++)
+          for (var x = decorationsLeft; x < contentLeft; x++)
+            picture.colorAt(x, y),
+      ];
+      expect(colors, contains(_kBlue));
+      expect(colors.any((color) => color.r > 0.7), isTrue);
+    });
+
+    test('leaves room for the signs of changed lines in a narrow lane', () {
+      create(
+        'a\nb',
+        options: EditorOptions(lineDecorationsWidth: const .pixels(0)),
+      );
+      decorate(1, 1, firstLine: 'open');
+      editor.view.render();
+      final EditorLayoutInfo(:decorationsLeft, :decorationsWidth) =
+          layoutInfo();
+      expect(decorationsWidth, lessThan(20));
+      PointerPlace at(double x) =>
+          editor.view.getPointerPlaceAt(Offset(decorationsLeft + x, 12));
+      expect(at(5), PointerPlace.besideText);
+      expect(at(6), PointerPlace.onControl);
+    });
+
     test('has the mouse only where it is', () {
       create('a\nb');
       decorate(1, 1, firstLine: 'open');

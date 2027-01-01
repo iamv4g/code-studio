@@ -19,7 +19,7 @@ abstract class _MarginDecorations(
   /// For each class that a line has its look, or null if it paints nothing.
   Map<int, List<DecorationStyle?>> _styles = const {};
 
-  /// Paints what only one of the lanes has, in its box.
+  /// Paints what only one of the lanes has, in its box and in front of the rest.
   void _paintMore(Canvas canvas, DecorationStyle style, Rect box) {}
 
   LineClasses _find(ViewportData viewport);
@@ -68,11 +68,6 @@ abstract class _MarginDecorations(
     final FontInfo(:pixelRatio) = options.get(.fontInfo);
     final (left, width) = _placeIn(options.get(.layoutInfo));
     for (final style in styles.nonNulls) {
-      _paintMore(
-        canvas,
-        style,
-        Rect.fromLTWH(left.toDouble(), box.top, width.toDouble(), box.height),
-      );
       paintStyle(
         canvas,
         style,
@@ -82,6 +77,11 @@ abstract class _MarginDecorations(
           style.widthOn(width.toDouble(), pixelRatio: pixelRatio),
           box.height,
         ),
+      );
+      _paintMore(
+        canvas,
+        style,
+        Rect.fromLTWH(left.toDouble(), box.top, width.toDouble(), box.height),
       );
     }
   }
