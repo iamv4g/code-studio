@@ -17,6 +17,29 @@ void main() {
     expect([for (var i = 0; i < 3; i++) regions.getParentIndex(i)], [-1, 0, 0]);
   });
 
+  test('a range is open if nothing else is said', () {
+    expect(const FoldRange(1, 2).isCollapsed, false);
+    expect('${FoldingRegions.fromRanges(const [FoldRange(1, 2)])}', '[ -] 1/2');
+  });
+
+  test('there can be no regions', () {
+    final empty = FoldingRegions.empty();
+    expect((empty.length, '$empty'), (0, ''));
+  });
+
+  test('a folded region with another end stays folded without a cursor', () {
+    final regions = create([(1, 4)]);
+    FoldingRegions merge([bool Function(int, int)? hasCursor]) =>
+        regions.mergeWith(
+          .fromRanges(const [FoldRange(1, 3, isCollapsed: true)]),
+          lineCount: 4,
+          hasCursor: hasCursor,
+        );
+    expect('${merge()}', '[ +] 1/4');
+    expect('${merge((_, _) => false)}', '[ +] 1/4');
+    expect('${merge((_, _) => true)}', '[ -] 1/4');
+  });
+
   test('a region hides its lines but the first', () {
     final region = create([(1, 2), (4, 6)]).toRegion(1);
     expect([3, 4, 5, 6, 7].map(region.hidesLine), [
