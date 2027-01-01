@@ -847,10 +847,10 @@ void main() {
         click(editor, arrowAt(editor, 2), button: .right);
         click(
           editor,
-          MarginTarget(
+          const MarginTarget(
             .lineNumbers,
             mouseColumn: 1,
-            range: const Range(2, 1, 2, 1),
+            range: Range(2, 1, 2, 1),
             isAfterLines: false,
             offset: 100,
           ),
