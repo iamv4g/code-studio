@@ -1793,6 +1793,21 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 - **One cursor below** and **a move without a selection** take 2.4 and 0.5 µs longer on the web.
 - **At rest** there is no timer and no list of matches without a selection. Upstream starts a timer after each move by the user.
 
+### The symbol at the cursor
+
+`word_highlighter`, in the same text of 100,000 lines: the marks of the word at the cursor, as they come once after the pause, and a move of the cursor with these marks alone in the editor. On upstream's side the promises between the steps are left out. In nanoseconds, the medians of three runs on 2027-01-01 on an M1 Pro:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| a word that is there once | 717867.9 | 1335695.7 | 718600.0 | 1.86 | 1.00 |
+| a word of one letter that is there once | 1454609.1 | 1975133.3 | 1106592.6 | 1.36 | 0.76 |
+| a move with the mark of one word | 1313.4 | 589.8 | 1054.6 | 0.45 | 0.80 |
+| a frequent word | 1662752.1 | 570000.0 | 472444.4 | 0.34 | 0.28 |
+| a move with the marks of a frequent word | 1307.1 | 590.1 | 1056.3 | 0.45 | 0.81 |
+
+- **A move** costs no timer of its own while one runs. Upstream stops one and starts another with each move.
+- **A word that is there once** is looked for in the whole text, and V8 finds it faster than Dart on the VM, as with the marks of a selection above. It is 1.3 ms, once after a pause and never while the cursor moves. In a text of more than 300,000 lines or 20 MB nothing is looked for, so that the longest search in one text is a few milliseconds. With `multiFile`, which is not the default, there is one for each open text, as upstream.
+
 ### Frames around brackets
 
 `bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.

@@ -8,6 +8,11 @@ class LanguageFeatures() {
   final documentHighlight =
       LanguageFeatureRegistry<IDocumentHighlightProvider>();
 
+  /// Asked instead of them if the option `occurrencesHighlight` is `multiFile` and other
+  /// texts are open.
+  final multiDocumentHighlight =
+      LanguageFeatureRegistry<IMultiDocumentHighlightProvider>();
+
   /// Asked when the user expands the selection.
   final selectionRange = LanguageFeatureRegistry<ISelectionRangeProvider>();
 }

@@ -207,7 +207,7 @@ class CursorsController._(
     ViewModelEventsCollector events,
     List<Selection> selections,
   ) {
-    const source = 'restoreState';
+    const source = kRestoreStateSource;
     setSelections(events, source, selections, .notSet);
     revealAll(events, source, scrollType: .immediate);
   }

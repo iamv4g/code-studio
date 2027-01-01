@@ -206,7 +206,34 @@
 - **Options count at once.** Upstream sees most of them with the next move. What the find box has found is no reason to look again; upstream does.
 - **The marks are in the whole text,** also outside of the parts that the find box searches in, as upstream.
 - **With one more match selected, only its mark goes.** Upstream sets all of them again.
-- As upstream, only the first 999 places are marked, none in a text that is too large for tokens, and a text with marks for symbols has only those in the overview ruler. For that `LanguageFeatures.documentHighlight` is there, which nothing else asks yet: `wordHighlighter.ts` is not ported.
+- As upstream, only the first 999 places are marked, none in a text that is too large for tokens, and a text with marks for symbols has only those in the overview ruler. By default that is every text, because `TextualHighlightProvider` is for all languages.
+
+## The symbol at the cursor (`contrib/wordHighlighter`)
+
+`WordHighlighter` marks the other places with the symbol at the cursor, 50 ms after the last move, as upstream. In upstream each editor has one that searches by itself and removes the marks of all others. Here all editors of an application share one search, `_SharedMarks`: it is for the editor in which the user is, and the others show what it has found. What was tried in VS Code 1.151 on 2027-01-01, each with a case beside it that is right there:
+
+- **F7 goes to the nearest mark.** When the cursor is in none, as with a provider that does not count the place that it was asked about, upstream goes to the first mark of the text, and with Shift to the last but one. With four marks and the cursor between the second and the third, it goes to the first and to the third; here to the third and to the second.
+- **F7 comes past marks that touch.** With `[3,6]` and `[6,9]` upstream stays at 6 however often the key is pressed: that place is in the first mark too, and the next one of it is where the cursor is.
+- **A change takes only the marks away that were looked for in its text.** In upstream a line that is added to a log beside the editor removes them everywhere, until the next move. With `multiFile` the marks belong together, and a change of one text counts for all, unless every editor with that text has the option off. The marks also go when the user types in the editor to which the focus has just come.
+- **An editor whose option is off shows no marks,** also if another one with the same text does. In upstream, with `multiFile` and `off` for Markdown, F7 finds marks in a file of Markdown.
+
+What was only read in upstream's code, or cannot be seen in VS Code:
+
+- **Without the focus nothing is looked for.** Upstream keeps the last place that was asked about, also after the editor has lost the focus and the text has changed, and marks the word there when a program moves the cursor.
+- **The same word is not looked for again.** As long as the cursor is in the word and the text is the same, a provider that takes long goes on. Upstream cancels it with each move and asks again. Nor is anything asked when the marks have come but none is at the cursor.
+- **A provider that fails at once has no answer,** and the next one is asked. In upstream its error ends the search, and then each attempt to end that search. Those of extensions always fail later.
+- **Nobody is asked any more** when the search was cancelled while a provider before had no answer.
+- **An answer that comes late is for the texts as they were.** In a text that has changed since there are no marks, also if nobody listened to it because its editors have the option off.
+- **Another text is looked at after the pause too.** Upstream does it at once, and also asks about the old text; the answer is thrown away. Cursors that come back with a text count as a move, so that the marks come without a part of their own in the state of the view. In upstream `saveViewState` keeps whether there were any, and `restoreViewState` shows them after 300 ms.
+- **"Trigger Symbol Highlight" shows them at once,** whatever `occurrencesHighlightDelay` says, upstream after 300 ms. Whoever calls it in a symbol without marks has the providers asked again, if they have answered: one that was still starting may know more now.
+- **Each place is marked once.** Upstream has two decorations at each, one of the editor and one of the text, which look like one.
+- **Typing starts no timer** unless there are marks that could go, and a move while one runs only looks at the clock (`PauseScheduler`).
+- As upstream, a word that is selected has the marks of `SelectionHighlighter` too, one on the other, and only those of the symbol are in the overview ruler. Only the first 999 places with a word are marked, none when the cursor is in a text that is too large for tokens, and the marks in the output of a program stay when that goes on, as does the search for them. What changes the output at another place ends a search that has no answer yet; upstream shows the places where they were.
+- As upstream, `multiFile` looks through all open texts, also through those that are too large for tokens.
+
+**Left out:** the cells of a notebook, which upstream treats as one text, and the text of an inline diff; donaco has neither. `multiFile` is there, for all texts that an editor shows. The command `_executeDocumentHighlights`, which only an extension calls, is the function `getOccurrencesAtPosition`. An application that has a text which should have no marks, as the accessible view of VS Code, switches the option off.
+
+**The scenario `wordHighlights`** has upstream's own highlighters in two editors, whose methods are corrected where the list above says so. Each has its own options, and one text is the output of a program. It asks nothing about time: what the delay does is only in the tests. Providers answer at once, later, not at all or with an error.
 
 ## Expanding the selection (`contrib/smartSelect`)
 

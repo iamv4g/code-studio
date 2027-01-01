@@ -139,6 +139,9 @@ class FindControllerRun(
   bool doStep(CodeEditor editor, FindController find, List<Object?> step) =>
       false;
 
+  List<EditorContribution<IDisposable>> get contributions =>
+      EditorServices.defaultContributions;
+
   /// Before the first step.
   void prepare(CodeEditor editor) {}
 
@@ -165,6 +168,7 @@ class FindControllerRun(
         [],
         findClipboard: _clipboard,
         findMemory: _memory,
+        contributions: contributions,
       ),
     );
     final texts = [

@@ -1348,6 +1348,13 @@ enum EditorOption<T> {
   occurrencesHighlight<OccurrencesHighlight>(
     _EnumOption(.singleFile, OccurrencesHighlight.values),
   ),
+
+  /// How many milliseconds after the cursor has come to a symbol they may be marked.
+  occurrencesHighlightDelay<int>(_IntOption(0, minimum: 0, maximum: 2000)),
+
+  /// Whether all who know something of the language are asked for them, and not only the
+  /// first one who answers.
+  occurrencesHighlightFromAllProviders<bool>(_BoolOption(false)),
   multiCursorModifier<MultiCursorModifier>(
     _EnumOption(.alt, MultiCursorModifier.values),
   ),
@@ -2201,6 +2208,8 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     MultiCursorPaste? multiCursorPaste,
     int? multiCursorLimit,
     OccurrencesHighlight? occurrencesHighlight,
+    int? occurrencesHighlightDelay,
+    bool? occurrencesHighlightFromAllProviders,
     MultiCursorModifier? multiCursorModifier,
     bool? doubleClickSelectsBlock,
     bool? scrollOnMiddleClick,
@@ -2312,6 +2321,9 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorPaste: ?multiCursorPaste,
          .multiCursorLimit: ?multiCursorLimit,
          .occurrencesHighlight: ?occurrencesHighlight,
+         .occurrencesHighlightDelay: ?occurrencesHighlightDelay,
+         .occurrencesHighlightFromAllProviders:
+             ?occurrencesHighlightFromAllProviders,
          .multiCursorModifier: ?multiCursorModifier,
          .doubleClickSelectsBlock: ?doubleClickSelectsBlock,
          .scrollOnMiddleClick: ?scrollOnMiddleClick,

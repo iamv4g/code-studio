@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:donaco/donaco.dart';
 import 'package:test/test.dart';
 
@@ -79,6 +81,126 @@ void main() {
     });
   });
 
+  group('PauseScheduler, not in upstream:', () {
+    const pause = Duration(milliseconds: 50);
+
+    test('calls once, after the last schedule, with one timer', () {
+      withTimers((timers) {
+        final calls = <Duration>[];
+        final watch = timers.stopwatch;
+        final scheduler = PauseScheduler(
+          () => calls.add(watch.elapsed),
+          pause,
+          sinceLast: watch,
+        )..schedule();
+        for (var i = 0; i < 9; i++) {
+          timers.elapse(30);
+          scheduler.schedule();
+          expect(timers.activeCount, 1);
+        }
+        timers.elapse(49);
+        expect(calls, isEmpty);
+        timers.elapse(1);
+        expect(calls, [pause]);
+        expect(timers.activeCount, 0);
+        timers.elapse(1000);
+        expect(calls, hasLength(1));
+        scheduler.schedule();
+        timers.elapse(50);
+        expect(calls, [pause, pause]);
+      });
+    });
+
+    test('calls at the end of its timer if the pause was long enough', () {
+      withTimers((timers) {
+        var calls = 0;
+        // The clock of the machine, here one that says that much time has gone by.
+        final watch = _LateStopwatch();
+        PauseScheduler(() => calls++, pause, sinceLast: watch)
+          ..schedule()
+          ..schedule();
+        timers.elapse(50);
+        expect(calls, 1);
+        expect(timers.activeCount, 0);
+      });
+    });
+
+    test('calls nothing after cancel, until the next schedule', () {
+      withTimers((timers) {
+        var calls = 0;
+        final scheduler =
+            PauseScheduler(() => calls++, pause, sinceLast: timers.stopwatch)
+              ..schedule()
+              ..schedule()
+              ..cancel();
+        expect(timers.activeCount, 0);
+        scheduler.schedule();
+        // What was asked before does not count any more.
+        timers.elapse(50);
+        expect(calls, 1);
+      });
+    });
+
+    test(
+      'begins anew after cancel, and calls at the very end of the pause',
+      () {
+        withTimers((timers) {
+          final calls = <String>[];
+          // The clock of the machine has hardly moved.
+          PauseScheduler(() => calls.add('anew'), pause)
+            ..schedule()
+            ..schedule()
+            ..cancel()
+            ..schedule();
+          timers.elapse(50);
+          expect(calls, ['anew']);
+
+          PauseScheduler(
+              () => calls.add('at the end'),
+              pause,
+              sinceLast: timers.stopwatch,
+            )
+            ..schedule()
+            ..schedule();
+          Timer(pause, () => calls.add('after it'));
+          timers.elapse(50);
+          expect(calls, ['anew', 'at the end', 'after it']);
+        });
+      },
+    );
+
+    test('calls nothing after dispose, and can be scheduled in the call', () {
+      withTimers((timers) {
+        var calls = 0;
+        late final PauseScheduler scheduler;
+        scheduler = PauseScheduler(() {
+          if (++calls == 1) scheduler.schedule();
+        }, pause)..schedule();
+        timers.elapse(100);
+        expect(calls, 2);
+        scheduler
+          ..schedule()
+          ..dispose()
+          ..schedule();
+        expect(timers.activeCount, 0);
+      });
+    });
+
+    test('has its own clock if nobody gives one', () {
+      withTimers((timers) {
+        var calls = 0;
+        PauseScheduler(() => calls++, pause)
+          ..schedule()
+          ..schedule();
+        // That of the machine has hardly moved.
+        timers.elapse(51);
+        expect(calls, 0);
+        timers.elapse(50);
+        expect(calls, 1);
+      });
+    });
+  });
+
   group('setTimeout0 and runWhenGlobalIdle, not in upstream:', () {
     test('call later, not at once', () {
       withTime((elapse) {
@@ -118,4 +240,18 @@ void main() {
       },
     );
   });
+}
+
+class _LateStopwatch() implements Stopwatch {
+  @override
+  Duration get elapsed => const Duration(seconds: 1);
+
+  @override
+  void start() {}
+
+  @override
+  void reset() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

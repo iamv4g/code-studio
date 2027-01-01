@@ -148,6 +148,13 @@ class PendingWork() {
     }
     _timers.clear();
   }
+
+  /// Also those that they start.
+  void runAllTimers() {
+    while (_timers.isNotEmpty) {
+      _timers.removeAt(0).fire();
+    }
+  }
 }
 
 T runWithTimers<T>(T Function(PendingWork work) run) {

@@ -25,6 +25,7 @@ EditorServices createTestServices({
   IExpressionSearcher? expressionSearcher,
   IQuickInputService? quickInput,
   INotificationService? notifications,
+  LanguageFeatures? languageFeatures,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -39,6 +40,7 @@ EditorServices createTestServices({
     findMemory: findMemory,
     expressionSearcher: expressionSearcher,
     quickInput: quickInput,
+    languageFeatures: languageFeatures,
     notifications: notifications ?? const _Notifications(),
   );
   addTearDown(() {

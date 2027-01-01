@@ -31,6 +31,7 @@ src/vs/base/test/common/strings.test.ts	#209937	Tests removeAnsiEscapeCodes, whi
 src/vs/base/test/common/strings.test.ts	removeAnsiEscapeCodesFromPrompt	Tests removeAnsiEscapeCodesFromPrompt, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	count	Tests count, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
 src/vs/base/test/common/strings.test.ts	multibyteAwareBtoa	Tests multibyteAwareBtoa, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.
+src/vs/editor/contrib/wordHighlighter/test/browser/wordHighlighter.test.ts	preserves stored decoration IDs until the last editor using a model detaches	The text is a cell of a notebook (Schemas.vscodeNotebookCell), for which upstream keeps the marks when the editor in which the user was closes it. donaco has no notebooks; for every other text upstream takes the marks away then, as here.
 src/vs/editor/test/common/core/stringBuilder.test.ts	basic	Tests the class StringBuilder. StringBuffer of dart:core takes its place, see port/notes/core.md.
 src/vs/base/test/common/lifecycle.test.ts	Action bar has broken accessibility #100273	Tests what dispose returns for a collection: a new empty array. disposeAll of the port returns nothing.
 src/vs/base/test/common/lifecycle.test.ts	dispose should dispose all values and mark as disposed	Tests DisposableSet, which no file of src/vs/editor or src/vs/base/common uses. See port/notes/base.md.

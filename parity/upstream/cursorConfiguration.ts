@@ -16,7 +16,7 @@ export const settable = [
 	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
 	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderFinalNewline', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'occurrencesHighlight', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectionHighlight', 'selectionHighlightMaxLength', 'selectionHighlightMultiline', 'selectOnLineNumbers', 'selectedTextMatchMode', 'overtypeOnPaste', 'overviewRulerBorder', 'overviewRulerLanes', 'padding', 'quickSuggestions', 'readOnly',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'occurrencesHighlight', 'occurrencesHighlightDelay', 'occurrencesHighlightFromAllProviders', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectionHighlight', 'selectionHighlightMaxLength', 'selectionHighlightMultiline', 'selectOnLineNumbers', 'selectedTextMatchMode', 'overtypeOnPaste', 'overviewRulerBorder', 'overviewRulerLanes', 'padding', 'quickSuggestions', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'rulers', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
 	'mouseStyle', 'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'mouseWheelZoom', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',

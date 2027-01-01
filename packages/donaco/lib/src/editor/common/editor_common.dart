@@ -10,6 +10,9 @@ const kMouseSource = 'mouse';
 /// The application or another program asks for it.
 const kProgramSource = 'api';
 
+/// The source of cursors that come back with a text that is shown again.
+const kRestoreStateSource = 'restoreState';
+
 /// How the view gets to another place.
 enum ScrollType { smooth, immediate }
 

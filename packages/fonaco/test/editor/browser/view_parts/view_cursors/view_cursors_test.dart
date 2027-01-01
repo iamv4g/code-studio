@@ -885,6 +885,8 @@ void main() {
       testWidgets('does nothing $what', (tester) async {
         start(.blink);
         await pass(tester, 600);
+        // The marks of the word at the cursor have come.
+        editor.view.render();
         act();
         editor.view.render();
         // Until the scrollbar is gone, which a scroll has brought

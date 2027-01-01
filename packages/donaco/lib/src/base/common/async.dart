@@ -44,6 +44,64 @@ class RunOnceScheduler(
   }
 }
 
+/// Calls a function once, when there was no [schedule] for the time of a pause.
+///
+/// It is for what is asked for again and again: unlike that of [RunOnceScheduler] a call
+/// starts a timer only if none runs, and otherwise only looks at the clock.
+class PauseScheduler(
+  final void Function() _runner,
+
+  /// The time between the last [schedule] and the call.
+  final Duration pause, {
+
+  /// Shows the time since the last [schedule]; for a test another clock than that of the
+  /// machine.
+  Stopwatch? sinceLast,
+}) implements IDisposable {
+  final Stopwatch _sinceLast = (sinceLast ?? Stopwatch())..start();
+  Timer? _timer;
+  bool _isAskedAgain = false;
+  bool _isDisposed = false;
+
+  /// Cancels the call for good, see [RunOnceScheduler.dispose].
+  @override
+  void dispose() {
+    cancel();
+    _isDisposed = true;
+  }
+
+  /// Cancels the call, if one is scheduled.
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+    _isAskedAgain = false;
+  }
+
+  /// Schedules a call, in the place of the one that is scheduled already.
+  void schedule() {
+    if (_isDisposed) return;
+    _sinceLast.reset();
+    if (_timer == null) {
+      _timer = Timer(pause, _run);
+    } else {
+      _isAskedAgain = true;
+    }
+  }
+
+  void _run() {
+    _timer = null;
+    if (_isAskedAgain) {
+      _isAskedAgain = false;
+      final left = pause - _sinceLast.elapsed;
+      if (left > Duration.zero) {
+        _timer = Timer(left, _run);
+        return;
+      }
+    }
+    _runner();
+  }
+}
+
 /// Calls a function when nothing more important is to be done, with the time
 /// that it may take. A function that takes more holds up the user. Disposing of
 /// the result cancels the call.
