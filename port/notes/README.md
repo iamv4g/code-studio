@@ -10,6 +10,7 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [cursor.md](cursor.md): `common/cursor`, `cursorCommon.ts` and the options of the editor.
 - [find.md](find.md): `contrib/find`, searching and replacing.
 - [folding.md](folding.md): `contrib/folding`, the regions that can be folded.
+- [snippet.md](snippet.md): `contrib/snippet`, text with places to type in.
 - [view_model.md](view_model.md): `common/viewModel`, `common/viewLayout` and `modelLineProjectionData.ts`.
 - [diff.md](diff.md): `common/diff` and `src/vs/base/common/diff`, the comparison of two texts.
 - [tokens.md](tokens.md): `common/tokens` and `encodedTokenAttributes.ts`.
