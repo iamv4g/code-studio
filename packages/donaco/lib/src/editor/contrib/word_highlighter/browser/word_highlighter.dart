@@ -196,7 +196,7 @@ class _Search(
   Set<ITextModel> _textsWithWord = const {};
   late String _wordText;
 
-  /// Whether some text has more places than can be marked.
+  /// Whether the text that was looked through last has more places than can be marked.
   bool _isCutOff = false;
 
   void lookForWord(List<ITextModel> texts) {
@@ -265,7 +265,7 @@ class _Search(
       wordSeparators: kUsualWordSeparators,
     );
     final places = search.findNear(
-      editor.viewModel.partlyVisibleRanges,
+      getPartsInView(editor),
       editor.position,
       hasMore: _isCutOff,
     );

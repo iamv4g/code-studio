@@ -9,6 +9,13 @@ import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
 import '../../../../test/common/test_text_model.dart';
 
+const top = Position(1, 1);
+
+extension on NearPlaces {
+  bool isEnough(List<Range> view, [Position cursor = top]) =>
+      isEnoughFor(view, cursor);
+}
+
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
 
@@ -34,8 +41,6 @@ void main() {
   (int, int) linesOf(NearPlaces places) =>
       (places.ranges.first.startLineNumber, places.ranges.last.startLineNumber);
 
-  const top = Position(1, 1);
-
   group('The places that are nearest', () {
     test('are all if there are not too many', () {
       for (final (count, isComplete) in const [
@@ -53,7 +58,7 @@ void main() {
         ).findNear(const [Range(1150, 1, 1160, 4)], top);
         expect(places.isComplete, isComplete, reason: '$count');
         expect(places.ranges, hasLength(min(count, 999)));
-        expect(places.isEnoughFor(const [Range(1, 1, 1200, 4)]), isComplete);
+        expect(places.isEnough(const [Range(1, 1, 1200, 4)]), isComplete);
       }
     });
 
@@ -81,13 +86,13 @@ void main() {
         'foo',
         text,
       ).findNear(const [Range(2000, 1, 2000, 6)], top);
-      bool isEnough(Range range) => places.isEnoughFor([range]);
+      bool isEnough(Range range) => places.isEnough([range], top);
       // From the end of the one before to the start of the one behind
       expect(isEnough(const Range(1500, 6, 2500, 3)), isTrue);
       expect(isEnough(const Range(1500, 5, 1600, 1)), isFalse);
       expect(isEnough(const Range(2400, 1, 2500, 4)), isFalse);
       expect(
-        places.isEnoughFor(const [
+        places.isEnough(const [
           Range(1600, 1, 1700, 1),
           Range(3000, 1, 3001, 1),
         ]),
@@ -98,12 +103,12 @@ void main() {
         'foo',
         text,
       ).findNear(const [Range(3, 1, 9, 6)], top);
-      expect(first.isEnoughFor(const [Range(1, 1, 999, 6)]), isTrue);
+      expect(first.isEnough(const [Range(1, 1, 999, 6)]), isTrue);
       final last = searchFor(
         'foo',
         text,
       ).findNear(const [Range(4000, 1, 5000, 6)], const Position(5000, 1));
-      expect(last.isEnoughFor(const [Range(4500, 1, 5000, 6)]), isTrue);
+      expect(last.isEnough(const [Range(4500, 1, 5000, 6)]), isTrue);
     });
 
     test('are those at the cursor if there are too many in view', () {
@@ -112,8 +117,9 @@ void main() {
       List<int> columns(Position cursor) {
         final places = search.findNear(const [Range(1, 1, 3, 1)], cursor);
         expect(places.ranges, hasLength(999));
-        // Another search would find the same as long as the view stays.
-        expect(places.isEnoughFor(const [Range(1, 1, 3, 1)]), isTrue);
+        // Another search would find the same as long as the view stays, and the cursor.
+        expect(places.isEnough(const [Range(1, 1, 3, 1)], cursor), isTrue);
+        expect(places.dependsOnCursor, isTrue);
         expect(places.isComplete, isFalse);
         return [
           places.ranges.first.startColumn,
@@ -138,31 +144,102 @@ void main() {
       expect(places.ranges, hasLength(999));
     });
 
-    test(
-      'are those at the cursor in a line that is far longer than a view',
-      () {
-        final text = createText(['', List.filled(50000, 'foo').join(' '), '']);
-        const view = Range(1, 1, 3, 1);
-        final search = searchFor('foo', text);
-        final places = search.findNear(const [view], const Position(2, 100001));
-        expect(places.ranges.first.startColumn, 100001 - 499 * 4);
-        expect(places.ranges, hasLength(999));
-        expect(places.isEnoughFor(const [view]), isTrue);
-        expect(places.isComplete, isFalse);
-        // It is not in view.
-        expect(
-          search
-              .findNear(const [Range(2, 1, 3, 1)], const Position(1, 1))
-              .ranges
-              .first,
-          const Range(2, 1, 2, 4),
+    test('at the cursor are others when it goes past them', () {
+      final text = createText(['', List.filled(5000, 'foo').join(' '), '']);
+      const view = [Range(1, 1, 3, 1)];
+      bool isEnough(Position from, int column) => searchFor(
+        'foo',
+        text,
+      ).findNear(view, from).isEnough(view, Position(2, column));
+      const middle = Position(2, 8001);
+      expect(isEnough(middle, 1501 * 4 + 1), isTrue);
+      expect(isEnough(middle, 1501 * 4), isFalse);
+      expect(isEnough(middle, 2499 * 4 + 4), isTrue);
+      expect(isEnough(middle, 2499 * 4 + 5), isFalse);
+      // There are none before the first and behind the last.
+      expect(searchFor('foo', text).findNear(view, top).isEnough(view), isTrue);
+      const end = Position(3, 1);
+      expect(
+        searchFor('foo', text).findNear(view, end).isEnough(view, end),
+        isTrue,
+      );
+      // A cursor that is not in view has no marks.
+      const part = [Range(2, 1, 2, 9001)];
+      final places = searchFor('foo', text).findNear(part, top);
+      expect(places.isEnough(part, const Position(2, 9002)), isTrue);
+      expect(places.isEnough(part, const Position(2, 9001)), isFalse);
+    });
+
+    test('tell of a last one that goes on behind what was searched', () {
+      // The searched parts end everywhere in one of the places.
+      for (var i = 0; i < 9; i++) {
+        final text = createText([
+          'x' * (5000 + i) + 'abcdefghi' * 950 + 'x' * 5000,
+          ...List.filled(3, 'x' * 9000),
+          for (var i = 0; i < 2000; i++) 'abcdefghi',
+        ]);
+        final search = searchFor('abcdefghi', text);
+        for (final view in [
+          const Range(1, 5001, 1, 5002),
+          Range(1, 5001 + i, 1, 9000),
+          const Range(200, 1, 210, 10),
+        ]) {
+          final places = search.findNear([view], top);
+          final all = places.ranges.first.plusRange(places.ranges.last);
+          expect(places.isEnough([all]), isTrue);
+        }
+      }
+    });
+
+    test('with whole words that have a space are those from the top', () {
+      for (final count in const [3000, 3001, 3002, 3003]) {
+        final text = createText(['${'x' * count} ${'0 ' * 1500}${'x' * 9000}']);
+        final places = searchFor(
+          '0 0',
+          text,
+          wordSeparators: kUsualWordSeparators,
+        ).findNear(const [Range(1, 5000, 1, 5100)], top);
+        expect(places.ranges, hasLength(750));
+        for (final (i, range) in places.ranges.indexed) {
+          expect(range.startColumn, count + 2 + 4 * i);
+        }
+      }
+    });
+
+    test('of letters that are the same in more ways', () {
+      // In each of these a part of it is the same as the end, but not in small letters.
+      for (final word in const ['sſ', 'σς', 'ßẞ']) {
+        final text = createText(['x' * 5000 + word[0] * 4001 + 'x' * 5000]);
+        final places = searchFor(
+          word,
+          text,
+          matchCase: false,
+        ).findNear(const [Range(1, 7002, 1, 7102)], top);
+        final all = text.findMatches(
+          word,
+          isRegex: false,
+          matchCase: false,
+          wordSeparators: null,
+          captureMatches: false,
+          limitResultCount: 10000,
         );
+        expect({for (final it in all) it.range}, containsAll(places.ranges));
+      }
+    });
+
+    test('are in view also if many more are hidden', () {
+      final text = createText(List.filled(6000, 'foo'));
+      const view = [Range(16, 1, 20, 4), Range(5021, 1, 5025, 4)];
+      for (final searched in const ['foo', '\nfoo', 'foo\n']) {
+        final places = searchFor(searched, text).findNear(view, top);
         expect(
-          searchFor('bar', text).findNear(const [view], top).isComplete,
-          isTrue,
+          places.ranges.where((it) => it.startLineNumber > 5000),
+          hasLength(greaterThanOrEqualTo(5)),
         );
-      },
-    );
+        expect(places.ranges.length, lessThan(20));
+        expect(places.isEnough(view), isTrue);
+      }
+    });
 
     test('do not count what is hidden between the lines in view', () {
       final text = createText([
@@ -174,8 +251,8 @@ void main() {
       final places = searchFor('foo', text).findNear(view, top);
       expect(places.ranges, hasLength(30));
       expect(linesOf(places), (11, 5030));
-      expect(places.isEnoughFor(view), isTrue);
-      expect(places.isEnoughFor(const [Range(10, 1, 20, 4)]), isFalse);
+      expect(places.isEnough(view), isTrue);
+      expect(places.isEnough(const [Range(10, 1, 20, 4)]), isFalse);
 
       // Few hidden ones are marked too, with those around the view.
       final few = searchFor(
@@ -218,8 +295,8 @@ void main() {
       ).findNear(const [Range(2002, 1, 2002, 4)], top);
       expect(linesOf(places), (1003, 2999));
       expect(places.ranges, hasLength(999));
-      expect(places.isEnoughFor(const [Range(1003, 1, 3000, 4)]), isTrue);
-      expect(places.isEnoughFor(const [Range(1002, 1, 1002, 4)]), isFalse);
+      expect(places.isEnough(const [Range(1003, 1, 3000, 4)]), isTrue);
+      expect(places.isEnough(const [Range(1002, 1, 1002, 4)]), isFalse);
     });
 
     test('are those of a search of the whole text', () {
@@ -236,7 +313,17 @@ void main() {
             lines.add(
               [
                 for (var j = 0; j < words; j++)
-                  const ['a', 'aa', 'Aa', 'b', '😀', 'a-a'][random.nextInt(6)],
+                  const [
+                    'a',
+                    'aa',
+                    'Aa',
+                    'b',
+                    '😀',
+                    'a-a',
+                    'a a',
+                    's',
+                    'ſ',
+                  ][random.nextInt(9)],
               ].join(const [' ', '', '-'][random.nextInt(3)]),
             );
           }
@@ -251,7 +338,9 @@ void main() {
           'aab',
           'a\na',
           'b\na',
-        ][random.nextInt(8)];
+          'a a',
+          'sſ',
+        ][random.nextInt(10)];
         final matchCase = random.nextBool();
         final separators = random.nextBool() ? kUsualWordSeparators : null;
         final search = searchFor(
@@ -299,22 +388,49 @@ void main() {
             places.ranges,
             all.sublist(first, first + places.ranges.length),
           );
-          expect(places.isEnoughFor([view]), isTrue);
+          expect(places.isEnough([view]), isTrue);
           final inView = all.where(view.containsRange).toSet();
           if (inView.length > 999) continue;
           expect(places.ranges.toSet().containsAll(inView), isTrue);
           expect(
-            places.isEnoughFor([
+            places.isEnough([
               places.ranges.first.plusRange(places.ranges.last),
             ]),
             isTrue,
           );
           if (first > 0) {
-            expect(places.isEnoughFor([all[first - 1]]), isFalse);
+            expect(places.isEnough([all[first - 1]]), isFalse);
           }
           final last = first + places.ranges.length - 1;
           if (last + 1 < all.length) {
-            expect(places.isEnoughFor([all[last + 1]]), isFalse);
+            expect(places.isEnough([all[last + 1]]), isFalse);
+          }
+        }
+
+        // With a part that is hidden
+        final hiddenTo = min(text.lineCount, to + 1 + random.nextInt(4000));
+        if (hiddenTo < text.lineCount) {
+          final parts = [
+            Range(from, 1, to, text.getLineMaxColumn(to)),
+            Range(
+              hiddenTo + 1,
+              1,
+              hiddenTo + 1,
+              text.getLineMaxColumn(hiddenTo + 1),
+            ),
+          ];
+          final places = search.findNear(parts, position());
+          final inView = all.where(
+            (it) => parts.any((p) => p.containsRange(it)),
+          );
+          expect(places.isComplete, all.length <= 999);
+          expect(places.ranges.length, lessThanOrEqualTo(999));
+          expect(
+            places.ranges,
+            all.where(places.ranges.toSet().contains).toList(),
+          );
+          if (inView.length <= 900) {
+            expect(places.ranges.toSet().containsAll(inView), isTrue);
           }
         }
 
@@ -334,6 +450,67 @@ void main() {
           );
         }
       }
+    });
+  });
+
+  group('The parts in view', () {
+    List<Range> partsOf(
+      List<String> lines, {
+      Position cursor = top,
+      bool isWrapped = false,
+    }) => getPartsInView(
+      createWholeEditor(
+        lines.join('\n'),
+        services: createTestServices(contributions: const []),
+        options: EditorOptions(wordWrap: isWrapped ? .on : .off),
+      )..position = cursor,
+    );
+    final long = 'x' * 100000;
+
+    test('are the lines', () {
+      expect(partsOf(const ['a', 'bc']), const [Range(1, 1, 2, 3)]);
+      expect(partsOf(List.filled(20, 'foo')).single.endLineNumber, 10);
+      final limit = 'x' * kMaxColumnsInView;
+      expect(partsOf([limit]), [Range(1, 1, 1, limit.length + 1)]);
+      expect(partsOf(['${limit}x']), const [Range(1, 1, 1, 8193)]);
+      // Many short lines are no long one.
+      final wide = 'x' * 4000;
+      expect(partsOf(List.filled(8, wide)), const [Range(1, 1, 8, 4001)]);
+    });
+
+    test('have the beginning of a long line', () {
+      expect(partsOf(['a', long, 'b', 'c']), const [
+        Range(1, 1, 2, 8193),
+        Range(3, 1, 4, 2),
+      ]);
+      expect(partsOf([long, long]), const [
+        Range(1, 1, 1, 8193),
+        Range(2, 1, 2, 8193),
+      ]);
+    });
+
+    test('have what is around the cursor', () {
+      for (final column in const [49152, 50000, 53247]) {
+        expect(partsOf(['a', long, 'b'], cursor: Position(2, column)), const [
+          Range(1, 1, 1, 2),
+          Range(2, 45056, 2, 57344),
+          Range(3, 1, 3, 2),
+        ]);
+      }
+      expect(partsOf([long], cursor: const Position(1, 100001)), const [
+        Range(1, 94208, 1, 100001),
+      ]);
+      expect(partsOf([long], cursor: const Position(1, 4095)), const [
+        Range(1, 1, 1, 8193),
+      ]);
+      expect(partsOf([long], cursor: const Position(1, 4096)), const [
+        Range(1, 1, 1, 12288),
+      ]);
+    });
+
+    test('are small if the line is wrapped', () {
+      final [part] = partsOf([long], isWrapped: true);
+      expect(part.endColumn, lessThan(1000));
     });
   });
 
@@ -413,6 +590,27 @@ void main() {
       calls = 0;
       editor.viewModel.setHiddenAreas(const [Range(87, 1, 4000, 1)]);
       expect(calls, greaterThan(0));
+    });
+
+    test('asks after a move only if the places depend on the cursor', () {
+      create();
+      showLine(3000);
+      watcher.watch(known);
+      editor.position = const Position(3001, 1);
+      expect(calls, 0);
+      watcher.watch(
+        const NearPlaces(
+          [],
+          known: [Range(1, 1, 5000, 4)],
+          center: Range(3001, 1, 3002, 1),
+        ),
+      );
+      editor.position = const Position(3001, 2);
+      expect(calls, 0);
+      editor.position = const Position(3003, 1);
+      expect(calls, 1);
+      editor.position = const Position(1, 1);
+      expect(calls, 1);
     });
 
     test('does not ask for the places of another text', () {

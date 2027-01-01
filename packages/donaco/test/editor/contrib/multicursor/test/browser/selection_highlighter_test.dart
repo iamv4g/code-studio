@@ -102,6 +102,21 @@ void main() {
       expect(marks(editor), isEmpty);
     });
 
+    test('go with the cursor in a long line', () {
+      for (final count in const [4000, 50000]) {
+        final editor = create(List.filled(count, 'foo').join(' '));
+        void select(int i) =>
+            editor.selection = Selection(1, 4 * i + 1, 1, 4 * i + 4);
+        select(0);
+        expect(marks(editor).first, (1, 5));
+        expect(marks(editor), hasLength(998));
+        select(3000);
+        expect(marks(editor), hasLength(998));
+        expect(marks(editor), contains((1, 4 * 3001 + 1)));
+        expect(changesIn(editor, () => select(3001)), 1);
+      }
+    });
+
     test('around the lines in view wait for the pause after a change', () {
       withTimers((timers) {
         final editor = create(List.filled(3000, 'foo bar').join('\n'))

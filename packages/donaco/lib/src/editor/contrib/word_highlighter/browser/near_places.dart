@@ -6,6 +6,7 @@ import '../../../../base/common/lifecycle.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
+import '../../../common/core/word_character_classifier.dart';
 import '../../../common/model.dart';
 
 /// So many places with a text are marked at once, as in upstream.
@@ -18,14 +19,28 @@ class const NearPlaces(
   /// The parts of the text in which [ranges] has all places, or null if that is the whole
   /// text.
   final List<Range>? _known,
+
+  /// Around these places, if they are those at the cursor and there are more in view.
+  final Range? _center,
 }) {
   /// Whether there are no others.
   bool get isComplete => _known == null;
 
-  /// Whether another search for what is in [view] would find nothing new there.
-  bool isEnoughFor(List<Range> view) =>
-      _known == null ||
-      view.every((part) => _known.any((known) => known.containsRange(part)));
+  /// Whether they would be others with the cursor at another place.
+  bool get dependsOnCursor => _center != null;
+
+  /// Whether another search for [view] and [cursor] would find nothing new there.
+  bool isEnoughFor(List<Range> view, Position cursor) {
+    if (_known == null) return true;
+    if (_center case final center?
+        when !center.containsPosition(cursor) &&
+            view.any((part) => part.containsPosition(cursor))) {
+      return false;
+    }
+    return view.every(
+      (part) => _known.any((known) => known.containsRange(part)),
+    );
+  }
 }
 
 /// Looks for the places with [_searchString] in [_text], from any of them outwards.
@@ -48,9 +63,6 @@ class PlaceSearch(
   static const _minLengthToCompare = 1 << 15;
   static const _maxRarePlaces = 8;
 
-  /// Nobody sees so many characters at once. It is a line that goes on far outside.
-  static const _maxLengthInView = 1 << 16;
-
   bool get _spansLines => _searchString.contains('\n');
 
   /// Whether a search has to begin at the top of the text, because where a place begins
@@ -66,11 +78,12 @@ class PlaceSearch(
   /// Finds all places, or if there are more than [kMaxPlaces], those that are nearest to
   /// [view], with about as many above it as below.
   ///
-  /// [view] has the parts of the text that an editor shows, with nothing but hidden lines
-  /// between them. If there are too many places in these parts alone, those nearest to
-  /// [cursor] count.
+  /// [view] has the parts of the text that an editor shows, with nothing between them but
+  /// what it does not show. If there are too many places in these parts alone, those
+  /// nearest to [cursor] count.
   ///
-  /// With [hasMore] it is known that there are more than [kMaxPlaces].
+  /// With [hasMore] there are most likely more than [kMaxPlaces], so that they are not
+  /// counted first.
   NearPlaces findNear(
     List<Range> view,
     Position cursor, {
@@ -78,20 +91,6 @@ class PlaceSearch(
   }) {
     final start = view.first.startPosition;
     final end = view.last.endPosition;
-    if (view.length == 1 && _lengthOf(start, end) > _maxLengthInView) {
-      final center = view.single.containsPosition(cursor) ? cursor : start;
-      final NearPlaces(:ranges, _known: known) = findNear(
-        [.fromPositions(center)],
-        cursor,
-        hasMore: hasMore,
-      );
-      // For this view there is nothing better.
-      return NearPlaces(
-        ranges,
-        known: known == null ? null : [...known, ...view],
-      );
-    }
-
     final textEnd = _text.fullModelRange.endPosition;
     var from = _needsWholeText ? _textStart : _startAt(start);
     var to = _needsWholeText ? textEnd : _endAt(end);
@@ -141,35 +140,38 @@ class PlaceSearch(
       places.length - kMaxPlaces,
     );
     final behind = first + kMaxPlaces;
+    final known = Range.fromPositions(
+      first == 0 ? from : places[first - 1].endPosition,
+      behind == places.length ? to : places[behind].startPosition,
+    );
     return NearPlaces(
       places.sublist(first, behind),
-      known: [
-        .fromPositions(
-          first == 0 ? from : places[first - 1].endPosition,
-          behind == places.length ? to : places[behind].startPosition,
-        ),
-      ],
+      // The last one can go on behind the part that was searched.
+      known: [known.plusRange(places[behind - 1])],
     );
   }
 
   /// Only what is in the parts of [view].
-  NearPlaces _findInside(List<Range> view, Position cursor) => _nearest(
-    [
-      for (final place
-          in _needsWholeText
-              ? _all
-              : [
-                  for (final part in view)
-                    ..._find(
-                      _startAt(part.startPosition),
-                      _endAt(part.endPosition),
-                    ),
-                ])
-        if (view.any(place.isIntersecting)) place,
-    ],
-    view,
-    cursor,
-  );
+  NearPlaces _findInside(List<Range> view, Position cursor) {
+    final result = <Range>[];
+    final linesBefore = '\n'.allMatches(_searchString).length;
+    for (final part in view) {
+      // One over several lines can begin above the part.
+      final start = linesBefore == 0
+          ? part.startPosition
+          : Position(max(1, part.startLineNumber - linesBefore), 1);
+      final places = _needsWholeText
+          ? _all
+          : _find(_startAt(start), _endAt(part.endPosition));
+      for (final place in places) {
+        // One over several lines can be in two parts.
+        if (place.isIntersecting(part) && place != result.lastOrNull) {
+          result.add(place);
+        }
+      }
+    }
+    return _nearest(result, view, cursor);
+  }
 
   /// Of [places], which are all in [view], those nearest to [cursor].
   static NearPlaces _nearest(
@@ -177,17 +179,25 @@ class PlaceSearch(
     List<Range> view,
     Position cursor,
   ) {
-    if (places.length > kMaxPlaces) {
-      final before = places
-          .takeWhile((place) => place.startPosition.isBefore(cursor))
-          .length;
-      final first = (before - kMaxPlaces ~/ 2).clamp(
-        0,
-        places.length - kMaxPlaces,
-      );
-      places = places.sublist(first, first + kMaxPlaces);
-    }
-    return NearPlaces(places, known: view);
+    if (places.length <= kMaxPlaces) return NearPlaces(places, known: view);
+    final before = places
+        .takeWhile((place) => place.startPosition.isBefore(cursor))
+        .length;
+    final first = (before - kMaxPlaces ~/ 2).clamp(
+      0,
+      places.length - kMaxPlaces,
+    );
+    final behind = first + kMaxPlaces;
+    return NearPlaces(
+      places.sublist(first, behind),
+      known: view,
+      center: .fromPositions(
+        first == 0 ? _textStart : places[first].startPosition,
+        behind == places.length
+            ? view.last.endPosition
+            : places[behind - 1].endPosition,
+      ),
+    );
   }
 
   /// The next place behind [position], from the last one on the first. Only for a text
@@ -209,20 +219,22 @@ class PlaceSearch(
 
   /// The place before [position] or before that in which it is, from the first one on the
   /// last. Only for a text within one line.
-  Range? findPrevious(Position position) =>
-      _findBackwards(position, (places) {
-        final own = places.lastWhereOrNull(
-          (place) => place.containsPosition(position),
+  Range? findPrevious(Position position) {
+    Range? own;
+    return _findBackwards(position, (places) {
+          own ??= places.lastWhereOrNull(
+            (place) => place.containsPosition(position),
+          );
+          final start = own?.startPosition ?? position;
+          return places.lastWhereOrNull(
+            (place) => place.startPosition.isBefore(start),
+          );
+        }) ??
+        _findBackwards(
+          _text.fullModelRange.endPosition,
+          (places) => places.lastOrNull,
         );
-        final start = own?.startPosition ?? position;
-        return places.lastWhereOrNull(
-          (place) => place.startPosition.isBefore(start),
-        );
-      }) ??
-      _findBackwards(
-        _text.fullModelRange.endPosition,
-        (places) => places.lastOrNull,
-      );
+  }
 
   Range? _findBackwards(
     Position position,
@@ -248,9 +260,21 @@ class PlaceSearch(
   /// overlap: `aa` is there once in `aaa`, and where depends on the start.
   late final bool _canStartAnywhere = () {
     if (_wordSeparators case final separators?
-        when !_spansLines &&
-            !separators.split('').any(_searchString.contains)) {
-      return true;
+        when separators.isNotEmpty && !_spansLines) {
+      // The character before a whole word is none that can be in such a text.
+      final classifier = WordCharacterClassifier.forSeparators(
+        separators,
+        const [],
+      );
+      if (_searchString.codeUnits.every(
+        (char) => classifier.get(char) == .regular,
+      )) {
+        return true;
+      }
+    }
+    // Two letters can be the same in more ways than [String.toLowerCase] knows.
+    if (!_matchCase && _searchString.codeUnits.any((char) => char > 0x7f)) {
+      return _searchString.length == 1;
     }
     final text = _matchCase ? _searchString : _searchString.toLowerCase();
     for (var i = 1; i < text.length; i++) {
@@ -292,7 +316,8 @@ class PlaceSearch(
         matchCase: _matchCase,
         wordSeparators: _wordSeparators,
         captureMatches: false,
-        limitResultCount: limit,
+        // One more can begin at the character before.
+        limitResultCount: limit + 1,
       ))
         if (from.isBeforeOrEqual(range.startPosition) &&
             range.startPosition.isBefore(to))
@@ -300,8 +325,68 @@ class PlaceSearch(
     ];
   }
 
-  static const _noLimit = 0x7fffffff;
+  static const _noLimit = 1 << 30;
 }
+
+/// The parts of the text in which an editor shows something.
+///
+/// Of a line that goes on far outside it is the part around the cursor, or its beginning,
+/// as nobody knows here how far it is scrolled to the side.
+List<Range> getPartsInView(CodeEditor editor) {
+  final CodeEditor(:text, position: cursor) = editor;
+  final parts = editor.viewModel.partlyVisibleRanges;
+  int lengthOf(Range part) =>
+      text.getOffsetAt(part.endPosition) - text.getOffsetAt(part.startPosition);
+  if (parts.every((part) => lengthOf(part) <= kMaxColumnsInView)) return parts;
+
+  final result = <Range>[];
+  for (final Range(
+        :startPosition,
+        :endPosition,
+        :startLineNumber,
+        :startColumn,
+        :endLineNumber,
+        :endColumn,
+      )
+      in parts) {
+    var start = startPosition;
+    for (var line = startLineNumber; line <= endLineNumber; line++) {
+      final from = line == startLineNumber ? startColumn : 1;
+      final to = line == endLineNumber
+          ? endColumn
+          : text.getLineMaxColumn(line);
+      if (to - from <= kMaxColumnsInView) continue;
+      // It stays the same for most moves of the cursor.
+      final center = cursor.lineNumber == line
+          ? max(from, cursor.column - cursor.column % _kColumnsAround)
+          : from;
+      final shownFrom = max(from, center - _kColumnsAround);
+      final shownTo = Position(line, min(to, center + 2 * _kColumnsAround));
+      if (shownFrom == from) {
+        result.add(.fromPositions(start, shownTo));
+      } else {
+        if (start.lineNumber < line) {
+          result.add(
+            .fromPositions(
+              start,
+              Position(line - 1, text.getLineMaxColumn(line - 1)),
+            ),
+          );
+        }
+        result.add(.fromPositions(Position(line, shownFrom), shownTo));
+      }
+      start = Position(line + 1, 1);
+    }
+    if (start.lineNumber <= endLineNumber) {
+      result.add(.fromPositions(start, endPosition));
+    }
+  }
+  return result;
+}
+
+/// An editor shows about as many columns of a line that is not wrapped.
+const kMaxColumnsInView = 4 * _kColumnsAround;
+const _kColumnsAround = 1 << 12;
 
 /// Looks whether an editor shows lines in which not all places are marked.
 ///
@@ -329,6 +414,16 @@ class NearPlacesWatcher(
     if (isWatching) return;
     _listeners
       ..add(_editor.onDidScroll.listen((_) => _look()))
+      ..add(
+        _editor.onDidChangeCursor.listen((_) {
+          if (!_editor.hasOpenText || _editor.text != _text) return;
+          final Position(:lineNumber) = _editor.position;
+          if ((_places?.dependsOnCursor ?? false) ||
+              _editor.text.getLineLength(lineNumber) >= kMaxColumnsInView) {
+            _look();
+          }
+        }),
+      )
       ..add(_editor.onDidChangeHiddenAreas.listen((_) => _look()))
       ..add(
         _editor.onDidChangeOptions.listen((event) {
@@ -339,7 +434,8 @@ class NearPlacesWatcher(
 
   void _look() {
     if (!_editor.hasOpenText || _editor.text != _text) return;
-    if (_places?.isEnoughFor(_editor.viewModel.partlyVisibleRanges) ?? true) {
+    if (_places?.isEnoughFor(getPartsInView(_editor), _editor.position) ??
+        true) {
       return;
     }
     _onNotEnough();

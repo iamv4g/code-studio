@@ -1058,6 +1058,20 @@ void main() {
       });
     });
 
+    test('the marks go with the cursor in a long line', () {
+      for (final count in const [4000, 50000]) {
+        final editor = create(List.filled(count, 'foo').join(' '))
+          ..position = const Position(1, 8001);
+        of(editor).trigger();
+        for (var i = 0; i < 700; i++) {
+          WordHighlightCommands.next.executeJson(editor);
+        }
+        expect(editor.position, const Position(1, 8001 + 2800));
+        expect(marks(editor), hasLength(999));
+        expect(marks(editor), contains((1, 8001 + 2800)));
+      }
+    });
+
     test('what an output gets is marked when it comes into view', () {
       final services = createServices();
       final output = services.createText(
