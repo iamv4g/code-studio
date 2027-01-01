@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/contrib/find/browser/find_state.dart';
 import 'package:test/test.dart';
 
 /// Upstream tests it only with the find model.

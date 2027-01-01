@@ -4,7 +4,7 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { CursorChangeReason } from '../../upstream/src/vs/editor/common/cursorEvents.js';
-import { EndOfLineSequence, FindMatch } from '../../upstream/src/vs/editor/common/model.js';
+import { EndOfLineSequence, FindMatch, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { SearchParams, TextModelSearch } from '../../upstream/src/vs/editor/common/model/textModelSearch.js';
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { FindModelBoundToEditorModel, MATCHES_LIMIT } from '../../upstream/src/vs/editor/contrib/find/browser/findModel.js';
@@ -39,6 +39,13 @@ export function correctModel(model: any, state: any, editor: TestCodeEditor): vo
 	const decorations = model._decorations;
 	const text = editor.getModel()!;
 
+	// When all of the text is another one, there is no scope in it, and the state says so.
+	model._toDispose.add(text.onDidChangeContent(e => {
+		if (e.isFlush && state.searchScope) {
+			state.change({ searchScope: null }, false);
+		}
+	}));
+
 	// A move, or a replacement, right after an edit does not wait for the new marks.
 	for (const name of ['moveToNextMatch', 'moveToPrevMatch', 'moveToMatch', 'replace', 'replaceAll', 'selectAllMatches']) {
 		const run = model[name];
@@ -54,9 +61,10 @@ export function correctModel(model: any, state: any, editor: TestCodeEditor): vo
 		model._updateDecorationsScheduler.cancel();
 		const scopes: Range[] | null = newScopes === undefined ? decorations.getFindScopes() : newScopes;
 		const isWhole = (range: Range) => range.startLineNumber !== range.endLineNumber;
+		// A scope can have been set before the last lines went, for which upstream would throw.
 		const lines = scopes?.map(range => {
-			const end = range.endLineNumber - (newScopes && range.endColumn === 1 ? 1 : 0);
-			return isWhole(range) ? new Range(range.startLineNumber, 1, end, text.getLineMaxColumn(end)) : range;
+			const end = Math.min(range.endLineNumber - (newScopes && range.endColumn === 1 ? 1 : 0), text.getLineCount());
+			return isWhole(range) ? new Range(Math.min(range.startLineNumber, end), 1, end, text.getLineMaxColumn(end)) : text.validateRange(range);
 		});
 		const joined: Range[] = [];
 		for (let range of lines ?? []) {
@@ -170,18 +178,25 @@ export function logChanges(state: FindReplaceState, log: unknown[]): IDisposable
 		[...parts.filter(part => (e as any)[part]), e.moveCursor, e.updateHistory].sort((a, b) => String(a) < String(b) ? -1 : 1)));
 }
 
-export function changeState(state: FindReplaceState, toRange: (json: number[]) => Range, { searchScope, ...rest }: Change, moveCursor: boolean): void {
+function toRange(text: ITextModel, [line, column, endLine, endColumn]: number[]): Range {
+	return text.validateRange(new Range(line, column, endLine, endColumn));
+}
+
+export function changeState(state: FindReplaceState, text: ITextModel, { searchScope, ...rest }: Change, moveCursor: boolean): void {
 	rest = { ...rest };
 	for (const name of ['isRegexOverride', 'wholeWordOverride', 'matchCaseOverride'] as const) {
 		if (rest[name] !== undefined) {
 			rest[name] = rest[name] ? 1 /* FindOptionOverride.True */ : 2 /* FindOptionOverride.False */;
 		}
 	}
-	const scope = searchScope?.map(toRange);
-	if (scope?.length || scope && state.searchScope) {
-		// Upstream takes one scope after another for the same, and the same for another.
+	const scope = searchScope?.map(json => toRange(text, json));
+	if (scope?.length) {
+		// Upstream takes one scope after another for the same.
 		state['_searchScope'] = null;
-		state.change({ ...rest, searchScope: scope.length ? scope : null }, moveCursor);
+		state.change({ ...rest, searchScope: scope }, moveCursor);
+	} else if (scope && state.searchScope) {
+		// And none after none for another.
+		state.change({ ...rest, searchScope: null }, moveCursor);
 	} else {
 		state.change(rest, moveCursor);
 	}
@@ -200,6 +215,23 @@ export function describeFind(editor: TestCodeEditor, state: FindReplaceState, lo
 	];
 }
 
+/** What can happen to the text, the cursors and the state. */
+export function doFindStep(editor: TestCodeEditor, state: FindReplaceState, [name, ...args]: Step): unknown {
+	const text = editor.getModel()!;
+	switch (name) {
+		case 'change': return changeState(state, text, args[0], args[1]);
+		case 'select': {
+			const selections = args[0].map((json: number[]) => toRange(text, json)).map((range: Range) => Selection.fromRange(range, 0));
+			return editor.getViewModel()!.setSelections('api', selections, args[1] ? CursorChangeReason.Explicit : CursorChangeReason.NotSet);
+		}
+		case 'type': return editor.trigger('keyboard', 'type', { text: args[0] });
+		case 'edit': return void text.applyEdits([{ range: toRange(text, args[0]), text: args[1] }]);
+		case 'set': return text.setValue(args[0]);
+		case 'undo': return void text.undo();
+	}
+	return undefined;
+}
+
 export function findModel(input: Input): unknown {
 	const store = new DisposableStore();
 	const log: unknown[] = [];
@@ -216,11 +248,9 @@ export function findModel(input: Input): unknown {
 	correct(editor.getViewModel() as any);
 	const state = store.add(new FindReplaceState());
 	store.add(logChanges(state, log));
-	const toRange = ([line, column, endLine, endColumn]: number[]) => text.validateRange(new Range(line, column, endLine, endColumn));
-	const change = (json: Change, moveCursor: boolean) => changeState(state, toRange, json, moveCursor);
 	const describe = () => describeFind(editor, state, log);
 
-	change(input.start, false);
+	changeState(state, text, input.start, false);
 	// The first search waits for the corrections.
 	const prototype = FindModelBoundToEditorModel.prototype as any;
 	const { research } = prototype;
@@ -231,22 +261,14 @@ export function findModel(input: Input): unknown {
 	model['research'](false, state.searchScope);
 	const run = ([name, ...args]: Step) => {
 		switch (name) {
-			case 'change': return change(args[0], args[1]);
 			case 'next': return model.moveToNextMatch();
 			case 'previous': return model.moveToPrevMatch();
 			case 'replace': return model.replace();
 			case 'replaceAll': return model.replaceAll();
 			case 'selectAll': return model.selectAllMatches();
 			case 'go': return model.moveToMatch(args[0]);
-			case 'select': {
-				const selections = args[0].map(toRange).map((range: Range) => Selection.fromRange(range, 0));
-				return editor.getViewModel()!.setSelections('api', selections, args[1] ? CursorChangeReason.Explicit : CursorChangeReason.NotSet);
-			}
-			case 'type': return editor.trigger('keyboard', 'type', { text: args[0] });
-			case 'edit': return void text.applyEdits([{ range: toRange(args[0]), text: args[1] }]);
-			case 'set': return text.setValue(args[0]);
-			case 'undo': return void text.undo();
 			case 'wait': return model['_updateDecorationsScheduler'].flush();
+			default: return doFindStep(editor, state, [name, ...args]);
 		}
 	};
 	try {

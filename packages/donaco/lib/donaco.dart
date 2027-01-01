@@ -137,6 +137,10 @@ export 'src/editor/contrib/clipboard/browser/clipboard.dart'
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
 export 'src/editor/contrib/cursor_undo/browser/cursor_undo.dart'
     show CursorUndo, CursorUndoCommands;
+export 'src/editor/contrib/find/browser/find_controller.dart'
+    show FindArguments, FindCommands, FindController, FindField, FindSeed;
+export 'src/editor/contrib/find/browser/find_services.dart';
+export 'src/editor/contrib/find/browser/find_state.dart';
 export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
     show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'

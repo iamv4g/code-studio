@@ -20,6 +20,9 @@ EditorServices createTestServices({
   List<EditorContribution<IDisposable>> contributions =
       EditorServices.defaultContributions,
   TestThemeService? themes,
+  IFindClipboard? findClipboard,
+  IFindMemory? findMemory,
+  IQuickInputService? quickInput,
   INotificationService? notifications,
 }) {
   final font = _Font();
@@ -31,6 +34,9 @@ EditorServices createTestServices({
     clipboard: TestClipboard(),
     announce: announce,
     contributions: contributions,
+    findClipboard: findClipboard,
+    findMemory: findMemory,
+    quickInput: quickInput,
     notifications: notifications ?? const _Notifications(),
   );
   addTearDown(() {
