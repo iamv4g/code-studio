@@ -235,8 +235,7 @@ class FoldingModel(
           (oldStart ??= _linesNow(old)?.startLineNumber ?? 0) < start) {
         removeOld();
       }
-      if (old < _ids.length &&
-          oldStart == start &&
+      if (oldStart == start &&
           identical(_looks[old], look) &&
           _isInPlace(old, start, end)) {
         ids[i] = _ids[old++];
@@ -380,7 +379,7 @@ class FoldingModel(
     ) {
       final start = _regions.getStartLineNumber(i);
       if (end != null && start >= end) break;
-      while (around.isNotEmpty && around.last < start) {
+      while (around.isNotEmpty && around.last <= start) {
         around.removeLast();
       }
       around.add(_regions.getEndLineNumber(i));
@@ -560,7 +559,7 @@ class FoldingModel(
         return region.isCollapsed != isCollapsed &&
             region.endLineNumber > keptEnd &&
             (next == kept.length ||
-                kept[next].startLineNumber > region.endLineNumber);
+                kept[next].startLineNumber >= region.endLineNumber);
       }),
     );
   }

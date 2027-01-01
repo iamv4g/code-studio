@@ -207,6 +207,30 @@ void main() {
     });
   });
 
+  test('a region to come back to is folded if nothing else is said', () {
+    final text = open('a\n  b\nc\n  d');
+    final model = createModel(text)
+      ..update(regionsOf(text))
+      ..applyMemento(const [FoldMemento(startLineNumber: 3, endLineNumber: 4)]);
+    expect('${model.regions}', '[ -] 1/2, [ +] 3/4');
+  });
+
+  test('the hidden lines are told when there are some, as whole lines', () {
+    final text = open('a\n  b\n  c\nd\n  e');
+    final model = createModel(text);
+    final hidden = HiddenRangeModel(model);
+    addTearDown(hidden.dispose);
+    final heard = <List<Range>>[];
+    hidden.onDidChange.listen(heard.add);
+    expect(hidden.isOutdated, false);
+    model.update(regionsOf(text));
+    expect(heard, isEmpty);
+    model.toggleCollapseState([model.getRegionAtLine(1)!]);
+    expect(heard, [
+      [const Range(2, 1, 3, 1)],
+    ]);
+  });
+
   test('there is no next region behind the last one', () {
     int? next(String content, int lineNumber) {
       final text = open(content);
