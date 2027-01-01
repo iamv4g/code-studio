@@ -194,7 +194,36 @@ void main() {
       }
     });
 
-    test('with whole words that have a space are those from the _kTop', () {
+    test('at the cursor are no longer enough when the view has moved', () {
+      final text = createText(
+        List.filled(200, List.filled(25, 'foo').join(' ')),
+      );
+      const view = [Range(151, 1, 200, 100)];
+      const cursor = Position(151, 2);
+      final places = searchFor('foo', text).findNear(view, cursor);
+      expect(places.ranges, hasLength(999));
+      expect(places.isEnough(view, cursor), isTrue);
+      expect(places.isEnough(const [Range(192, 1, 200, 100)], cursor), isFalse);
+      // All of them are marked there.
+      expect(places.isEnough(const [Range(151, 1, 180, 100)], cursor), isTrue);
+    });
+
+    test('have one that begins above the view', () {
+      final text = createText([List.filled(5000, '0').join(',')]);
+      final places = searchFor(
+        ',0',
+        text,
+      ).findNear(const [Range(1, 7957, 1, 9999)], _kTop);
+      expect(places.ranges, contains(const Range(1, 7956, 1, 7958)));
+      final folded = createText(List.filled(6000, '0,0'));
+      const view = [Range(5, 1, 6, 4), Range(5021, 1, 5025, 4)];
+      expect(
+        searchFor('0\n0', folded).findNear(view, _kTop).ranges.first,
+        const Range(4, 3, 5, 2),
+      );
+    });
+
+    test('with whole words that have a space are those from the top', () {
       for (final count in const [3000, 3001, 3002, 3003]) {
         final text = createText(['${'x' * count} ${'0 ' * 1500}${'x' * 9000}']);
         final places = searchFor(
@@ -290,7 +319,7 @@ void main() {
       );
     });
 
-    test('over several lines are those that a search from the _kTop finds', () {
+    test('over several lines are those that a search from the top finds', () {
       final text = createText(List.filled(4001, 'foo'));
       final places = searchFor(
         'foo\nfoo',
@@ -394,6 +423,9 @@ void main() {
           expect(places.isEnough([view]), isTrue);
           final inView = all.where(view.containsRange).toSet();
           if (inView.length > 999) continue;
+          // What begins above the view and goes on in it is there too.
+          final touching = all.where(view.isIntersecting).toSet();
+          if (touching.length <= 999) inView.addAll(touching);
           expect(places.ranges.toSet().containsAll(inView), isTrue);
           expect(
             places.isEnough([
@@ -602,10 +634,13 @@ void main() {
       editor.position = const Position(3001, 1);
       expect(calls, 0);
       watcher.watch(
-        const NearPlaces(
-          [],
-          known: [Range(1, 1, 5000, 4)],
-          center: Range(3001, 1, 3002, 1),
+        NearPlaces(
+          const [],
+          known: const [Range(3001, 1, 3002, 1)],
+          dense: (
+            view: getPartsInView(editor),
+            center: const Range(3001, 1, 3002, 1),
+          ),
         ),
       );
       editor.position = const Position(3001, 2);
@@ -614,6 +649,28 @@ void main() {
       expect(calls, 1);
       editor.position = const Position(1, 1);
       expect(calls, 1);
+    });
+
+    test('asks when the cursor comes into a long line and leaves it', () {
+      calls = 0;
+      final editor = createWholeEditor(
+        ['foo', 'x' * 100000].join('\n'),
+        services: createTestServices(contributions: const []),
+        options: EditorOptions(wordWrap: .off),
+      );
+      final watcher = NearPlacesWatcher(editor, () => calls++);
+      addTearDown(watcher.dispose);
+      editor.position = const Position(2, 50000);
+      watcher.watch(NearPlaces(const [], known: getPartsInView(editor)));
+      editor.position = const Position(2, 50001);
+      expect(calls, 0);
+      editor.position = const Position(1, 1);
+      expect(calls, 1);
+      watcher.watch(NearPlaces(const [], known: getPartsInView(editor)));
+      editor.position = const Position(1, 2);
+      expect(calls, 1);
+      editor.position = const Position(2, 50000);
+      expect(calls, 2);
     });
 
     test('does not ask for the places of another text', () {

@@ -653,7 +653,8 @@ class WordHighlighter(
 
   // region Going from mark to mark
 
-  bool get hasMarks => _shown.isNotEmpty;
+  /// Also if all marks are in folded lines or far away.
+  bool get hasMarks => _shown.isNotEmpty || _search != null;
 
   /// Brings the cursor to the next mark, or to the one before, and from the last one to
   /// the first. If not all places are marked, it is the next place.

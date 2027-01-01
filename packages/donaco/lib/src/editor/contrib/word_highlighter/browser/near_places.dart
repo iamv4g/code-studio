@@ -20,27 +20,27 @@ class const NearPlaces(
   /// text.
   final List<Range>? _known,
 
-  /// Around these places, if they are those at the cursor and there are more in view.
-  final Range? _center,
+  /// What an editor showed for which [ranges] are those nearest to the cursor, because it
+  /// has too many places, and the part around them.
+  final ({List<Range> view, Range center})? _dense,
 }) {
   /// Whether there are no others.
   bool get isComplete => _known == null;
 
   /// Whether they would be others with the cursor at another place.
-  bool get dependsOnCursor => _center != null;
+  bool get dependsOnCursor => _dense != null;
 
   /// Whether another search for [view] and [cursor] would find nothing new there.
-  bool isEnoughFor(List<Range> view, Position cursor) {
-    if (_known == null) return true;
-    if (_center case final center?
-        when !center.containsPosition(cursor) &&
-            view.any((part) => part.containsPosition(cursor))) {
-      return false;
-    }
-    return view.every(
-      (part) => _known.any((known) => known.containsRange(part)),
-    );
-  }
+  bool isEnoughFor(List<Range> view, Position cursor) =>
+      _known == null ||
+      view.every((part) => _known.any((it) => it.containsRange(part))) ||
+      switch (_dense) {
+        (view: final last, :final center) =>
+          const ListEquality<Range>().equals(view, last) &&
+              (center.containsPosition(cursor) ||
+                  !view.any((part) => part.containsPosition(cursor))),
+        null => false,
+      };
 }
 
 /// Looks for the places with [_searchString] in [_text], from any of them outwards.
@@ -92,7 +92,7 @@ class PlaceSearch(
     final start = view.first.startPosition;
     final end = view.last.endPosition;
     final textEnd = _text.fullModelRange.endPosition;
-    var from = _needsWholeText ? _textStart : _startAt(start);
+    var from = _needsWholeText ? _textStart : _startAbove(start);
     var to = _needsWholeText ? textEnd : _endAt(end);
     // Most of the text can be hidden.
     if (view.length > 1 &&
@@ -154,15 +154,10 @@ class PlaceSearch(
   /// Only what is in the parts of [view].
   NearPlaces _findInside(List<Range> view, Position cursor) {
     final result = <Range>[];
-    final linesBefore = '\n'.allMatches(_searchString).length;
     for (final part in view) {
-      // One over several lines can begin above the part.
-      final start = linesBefore == 0
-          ? part.startPosition
-          : Position(max(1, part.startLineNumber - linesBefore), 1);
       final places = _needsWholeText
           ? _all
-          : _find(_startAt(start), _endAt(part.endPosition));
+          : _find(_startAbove(part.startPosition), _endAt(part.endPosition));
       for (final place in places) {
         // One over several lines can be in two parts.
         if (place.isIntersecting(part) && place != result.lastOrNull) {
@@ -188,15 +183,16 @@ class PlaceSearch(
       places.length - kMaxPlaces,
     );
     final behind = first + kMaxPlaces;
+    final center = Range.fromPositions(
+      first == 0 ? _textStart : places[first].startPosition,
+      behind == places.length
+          ? view.last.endPosition
+          : places[behind - 1].endPosition,
+    );
     return NearPlaces(
       places.sublist(first, behind),
-      known: view,
-      center: .fromPositions(
-        first == 0 ? _textStart : places[first].startPosition,
-        behind == places.length
-            ? view.last.endPosition
-            : places[behind - 1].endPosition,
-      ),
+      known: [for (final part in view) ?part.intersectRanges(center)],
+      dense: (view: view, center: center),
     );
   }
 
@@ -282,6 +278,11 @@ class PlaceSearch(
     }
     return true;
   }();
+
+  /// Where a place can begin that goes on behind [position]. The end of a line can have
+  /// two characters.
+  Position _startAbove(Position position) =>
+      _startAt(_text.modifyPosition(position, -2 * _searchString.length));
 
   Position _startAt(Position position) {
     final Position(:lineNumber, :column) = position;
@@ -401,6 +402,9 @@ class NearPlacesWatcher(
   ITextModel? _text;
   late final _listeners = registerDisposable(DisposableStore());
 
+  /// Whether the cursor was in a line of which only the part around it counts as in view.
+  bool _wasInLongLine = false;
+
   /// The editor marks [places] now, or nothing.
   void watch(NearPlaces? places) {
     final isWatching = _places != null;
@@ -411,15 +415,18 @@ class NearPlacesWatcher(
       return;
     }
     _text = _editor.text;
+    _wasInLongLine = _isInLongLine;
     if (isWatching) return;
     _listeners
       ..add(_editor.onDidScroll.listen((_) => _look()))
       ..add(
         _editor.onDidChangeCursor.listen((_) {
           if (!_editor.hasOpenText || _editor.text != _text) return;
-          final Position(:lineNumber) = _editor.position;
-          if ((_places?.dependsOnCursor ?? false) ||
-              _editor.text.getLineLength(lineNumber) >= kMaxColumnsInView) {
+          final wasInLongLine = _wasInLongLine;
+          _wasInLongLine = _isInLongLine;
+          if (wasInLongLine ||
+              _wasInLongLine ||
+              (_places?.dependsOnCursor ?? false)) {
             _look();
           }
         }),
@@ -431,6 +438,10 @@ class NearPlacesWatcher(
         }),
       );
   }
+
+  bool get _isInLongLine =>
+      _editor.text.getLineLength(_editor.position.lineNumber) >=
+      kMaxColumnsInView;
 
   void _look() {
     if (!_editor.hasOpenText || _editor.text != _text) return;

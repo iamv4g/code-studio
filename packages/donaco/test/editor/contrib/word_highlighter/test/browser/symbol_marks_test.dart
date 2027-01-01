@@ -1072,6 +1072,22 @@ void main() {
       }
     });
 
+    test('the commands go on beside a large fold without marks in view', () {
+      final bars = List.filled(30, 'bar');
+      final editor = create(
+        ['foo', ...bars, ...List.filled(2000, 'foo'), ...bars].join('\n'),
+      )..viewModel.setHiddenAreas(const [Range(32, 1, 2031, 1)]);
+      of(editor).trigger();
+      showLine(editor, 27);
+      expect(marks(editor), isEmpty);
+      const next = WordHighlightCommands.next;
+      expect(next.canRun(editor), isTrue);
+      next.executeJson(editor);
+      expect(editor.position, const Position(32, 1));
+      editor.updateOptions(EditorOptions(occurrencesHighlight: .off));
+      expect(next.canRun(editor), isFalse);
+    });
+
     test('what an output gets is marked when it comes into view', () {
       final services = createServices();
       final output = services.createText(
