@@ -84,6 +84,17 @@ void main() {
     expect(run(20000, '1/4'), hasLength(2 * 2 * 5));
   });
 
+  test('each of several things is in exactly one part', () {
+    const all = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    final parts = [for (var i = 1; i <= 3; i++) Part.parse('$i/3').of(all)];
+    expect(parts, [
+      [(0, 'a'), (3, 'd'), (6, 'g')],
+      [(1, 'b'), (4, 'e')],
+      [(2, 'c'), (5, 'f')],
+    ]);
+    expect(const Part.whole().of(all), [...all.indexed]);
+  });
+
   test('refuses a part that does not exist', () {
     for (final part in ['0/4', '5/4', '1', 'a/4']) {
       expect(() => Part.parse(part), throwsA(anything), reason: part);
