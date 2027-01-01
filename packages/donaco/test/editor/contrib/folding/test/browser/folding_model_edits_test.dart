@@ -338,6 +338,17 @@ void main() {
     expect(next('a\n  b\n  c\n    d', 3), isNull);
   });
 
+  test('only the region at a line is toggled if nothing else is said', () {
+    final text = open('a\n  b\n    c\n      d');
+    final model = createModel(text)..update(regionsOf(text));
+    model.toggleAtLines([1]);
+    expect('${model.regions}', '[ +] 1/4, [ -] 2/4, [ -] 3/4');
+    model
+      ..toggleAtLines([1])
+      ..toggleAtLines([1], levels: 2);
+    expect('${model.regions}', '[ +] 1/4, [ +] 2/4, [ -] 3/4');
+  });
+
   test('a region that is gone is not toggled', () {
     final text = open('a\n  b\nc\n  d');
     final model = createModel(text)..update(regionsOf(text));
