@@ -51,6 +51,9 @@ class const PasteEvent({
 class const EditorViewState({
   required final List<Selection> selections,
   required final ViewState view,
+
+  /// What the parts of the editor have saved, such as which lines are folded.
+  final Map<EditorContribution<IDisposable>, Object> contributions = const {},
 });
 
 /// A text in an editor.
@@ -677,13 +680,28 @@ class CodeEditor(
 
   /// The cursors and the place that is shown, for [restoreViewState]. A text that
   /// is shown again starts at its top without it.
-  EditorViewState saveViewState() =>
-      EditorViewState(selections: selections, view: viewModel.saveState());
+  EditorViewState saveViewState() => EditorViewState(
+    selections: selections,
+    view: viewModel.saveState(),
+    contributions: {
+      for (final MapEntry(key: contribution, value: part)
+          in _contributions.entries)
+        if (part is IEditorContributionWithState)
+          contribution: ?part.saveViewState(),
+    },
+  );
 
   void restoreViewState(EditorViewState state) {
-    final EditorViewState(:selections, :view) = state;
+    final EditorViewState(:selections, :view, :contributions) = state;
     if (selections.isNotEmpty) {
       viewModel.restoreSelections(selections);
+    }
+    for (final MapEntry(key: contribution, value: saved)
+        in contributions.entries) {
+      if (_contributions[contribution]
+          case final IEditorContributionWithState part) {
+        part.restoreViewState(saved);
+      }
     }
     final (:scrollTop, :scrollLeft) = viewModel.reduceRestoreState(view);
     scrollTo(top: scrollTop.toDouble(), left: scrollLeft.toDouble());

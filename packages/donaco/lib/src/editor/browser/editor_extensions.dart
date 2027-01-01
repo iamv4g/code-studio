@@ -85,6 +85,17 @@ class const EditorContribution<T extends IDisposable>(
   final T Function(CodeEditor editor) create,
 );
 
+/// A part of an editor with something to come back to, in the state of the view that
+/// [CodeEditor.saveViewState] gives.
+abstract interface class IEditorContributionWithState<S extends Object>
+    implements IDisposable {
+  /// Null if there is nothing to save.
+  S? saveViewState();
+
+  /// The cursors are back already, the place that is shown is not.
+  void restoreViewState(S state);
+}
+
 /// Whether JavaScript takes a value from outside for true.
 bool isTruthy(Object? json) =>
     !const [null, false, 0, ''].contains(json) &&

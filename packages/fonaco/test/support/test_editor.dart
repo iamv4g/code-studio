@@ -38,6 +38,8 @@ class TestEditor(
   bool isShown = true,
   DefaultEndOfLine? defaultEol,
   TextModel? sharedModel,
+  List<EditorContribution<IDisposable>> contributions =
+      EditorServices.defaultContributions,
 }) implements ICommandEditor {
   /// Its own, or that of another editor, which then ends it.
   final TextModel model =
@@ -73,6 +75,7 @@ class TestEditor(
       themes: _themes,
       scheduleAtNextAnimationFrame: scheduleAtNextFrame,
       clipboard: TestClipboard(),
+      contributions: contributions,
     );
     editor = CodeEditor(
       _services,

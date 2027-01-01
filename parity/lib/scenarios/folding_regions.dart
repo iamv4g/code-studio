@@ -1,8 +1,5 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/folding_ranges.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/indent_range_provider.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/region_provider.dart';
 
 import '../cursor_setup.dart' show createModel;
 import '../scenario.dart';

@@ -217,6 +217,7 @@ Future<_Json> _answer(
     options: _optionsOf(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
     defaultEol: operatingSystem == .windows ? .crlf : .lf,
+    contributions: _contributions,
     boxStyleOfDecoration: (className) => looks[className],
     styleOfDecoration: (className) => className == 'n-mark'
         ? PartStyle(
@@ -239,6 +240,7 @@ Future<_Json> _answer(
         height: height.toDouble(),
         options: _optionsOf(options),
         readWidths: _readWidths(fullWidth),
+        contributions: _contributions,
       ),
     _ => null,
   };
@@ -726,6 +728,13 @@ _linesOf(TestEditor editor, Map<double, Set<double>> painted) {
   }
   return (lines: result, seen: seen, more: [for (final row in rows) row.key]);
 }
+
+/// The editor in the page folds nothing either. Its arrows would be under the mouse, and
+/// its regions come later than here.
+final _contributions = [
+  for (final it in EditorServices.defaultContributions)
+    if (it != FoldingController.contribution) it,
+];
 
 /// Prepares the view, and measures its lines at once.
 Future<void> _render(WidgetTester tester, TestEditor editor) async {
