@@ -82,7 +82,12 @@ class FindController(final CodeEditor _editor) extends Disposable {
   FindModel? _model;
 
   /// The field of the box that has the keyboard. The box says it.
-  FindField? focusedField;
+  FindField? get focusedField => _focusedField;
+  FindField? _focusedField;
+  set focusedField(FindField? field) {
+    if (field != _focusedField) _model?.forgetWish();
+    _focusedField = field;
+  }
 
   /// The box should give the keyboard to this field.
   Event<FindField> get onDidAskForFocus => _onDidAskForFocus.event;
@@ -432,11 +437,10 @@ class FindController(final CodeEditor _editor) extends Disposable {
     return _do((model) => model.replaceAll());
   }
 
-  bool selectAllMatches() {
-    final isOpen = _do((model) => model.selectAllMatches());
-    if (isOpen) _editor.focus();
-    return isOpen;
-  }
+  bool selectAllMatches() => _do((model) => model.selectAllMatches());
+
+  /// Searches again if the last time took too long.
+  void searchAgain() => _do((model) => model.searchAgain());
 
   bool _do(void Function(FindModel model) action) {
     final model = _model;
@@ -482,6 +486,14 @@ class FindController(final CodeEditor _editor) extends Disposable {
     if (_model == null) return false;
     final before = _editor.selection;
     isNext ? moveToNextMatch() : moveToPrevMatch();
+    if (_model case final model? when model.isSearching) {
+      model.whenDone(() => _moves(isNext: isNext, wasRevealed: wasRevealed));
+      return true;
+    }
+    if (state.status == .tookTooLong) {
+      _editor.announce(FindBox.tookTooLong);
+      return true;
+    }
     if (_editor.selection == before) return false;
     _editor.pushUndoStop();
     if (wasRevealed &&
@@ -558,6 +570,7 @@ class FindController(final CodeEditor _editor) extends Disposable {
 
   /// Asks the user for the number of a match and goes there while it is typed.
   Future<void> _askForMatch(IQuickInputWithText quickInput) async {
+    if (state.status != .done) return;
     if (state.matchesCount == 0) {
       _editor.services.notifications.warn(
         _kNls.localize(

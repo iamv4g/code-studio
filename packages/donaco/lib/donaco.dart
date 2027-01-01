@@ -137,6 +137,7 @@ export 'src/editor/contrib/clipboard/browser/clipboard.dart'
 export 'src/editor/contrib/comment/browser/comment.dart' show CommentCommands;
 export 'src/editor/contrib/cursor_undo/browser/cursor_undo.dart'
     show CursorUndo, CursorUndoCommands;
+export 'src/editor/contrib/find/browser/expression_search.dart';
 export 'src/editor/contrib/find/browser/find_box.dart';
 export 'src/editor/contrib/find/browser/find_controller.dart'
     show FindArguments, FindCommands, FindController, FindField, FindSeed;

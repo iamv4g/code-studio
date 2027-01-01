@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/model/line_expression_search.dart';
+import 'package:donaco/src/editor/common/model/search_budget.dart';
 import 'package:donaco/src/editor/common/model/text_model_search.dart';
 import 'package:test/test.dart';
 
@@ -81,6 +82,13 @@ void main() {
         limitResultCount: 100000,
       );
       expect([for (final match in found) match.range.startLineNumber], lines);
+      // It has found them itself, and did not leave the lines to the slow way.
+      final atOnce = LineExpressionSearch.of(
+        model,
+        RegExp('a.', unicode: true),
+        lineCount: model.lineCount,
+      )!.find(model.fullModelRange, null, captureMatches: false, limit: 100000);
+      expect(atOnce, hasLength(lines.length));
       expect(
         {
           for (final match in found)
@@ -114,11 +122,73 @@ void main() {
     );
   });
 
+  test('a search from a place on finds the same in each part of a line', () {
+    final model = createTextModel('a\ud83d\ud83d😀b\n\ud83d\ud83d😀');
+    addTearDown(model.dispose);
+    const params = SearchParams(
+      '.',
+      isRegex: true,
+      matchCase: true,
+      wordSeparators: null,
+    );
+    final search = TextModelSearch(model);
+    for (var start = 1; start <= model.getLineMaxColumn(1); start++) {
+      for (var end = 1; end <= model.getLineMaxColumn(2); end++) {
+        final scope = Range(1, start, 2, end);
+        List<String> said(Iterable<FindMatch> found) => [
+          for (final FindMatch(:range, :matches) in found) '$range $matches',
+        ];
+        expect(
+          said(
+            search.findMatchesFrom(
+              params,
+              scope,
+              scope.startPosition,
+              captureMatches: true,
+            ),
+          ),
+          said(
+            search.findMatches(
+              params,
+              scope,
+              captureMatches: true,
+              limitResultCount: 100,
+            ),
+          ),
+          reason: '$scope',
+        );
+      }
+    }
+  });
+
   test('leaves what cannot match a line break as it is', () {
     expect(withoutLineBreaks('[ a]b'), '[ a]b');
     // These are no expressions.
     expect(withoutLineBreaks(r'\pL'), isNull);
     expect(withoutLineBreaks('[a'), isNull);
+  });
+
+  test('ends with its budget', () {
+    final model = createTextModel('ab\n' * 10);
+    addTearDown(model.dispose);
+    for (final (limit, count) in [
+      (const Duration(minutes: 1), 10),
+      (const Duration(microseconds: -1), null),
+    ]) {
+      final found =
+          LineExpressionSearch.of(
+            model,
+            RegExp('a.', unicode: true),
+            lineCount: model.lineCount,
+          )!.find(
+            model.fullModelRange,
+            null,
+            captureMatches: false,
+            limit: 100,
+            budget: SearchBudget.of('a.', matchCase: true, limit: limit),
+          );
+      expect(found?.length, count);
+    }
   });
 
   group('A search in many lines', () {

@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import '../../../base/common/char_code.dart';
 import '../core/position.dart';
 import '../core/range.dart';
 import '../core/word_character_classifier.dart';
 import '../model.dart';
+import 'search_budget.dart';
 import 'text_model_search.dart';
 
 /// Searches many lines at once for a regular expression whose matches do not leave their
@@ -12,7 +15,7 @@ import 'text_model_search.dart';
 class LineExpressionSearch._(final ITextModel _model, final RegExp _regex) {
   /// About so many characters are searched at once, so that a large text is not copied
   /// as a whole.
-  static const _partLength = 1 << 16;
+  static const _maxPartLength = 1 << 16;
 
   /// For fewer lines it is not worth another expression.
   static const minLineCount = 500;
@@ -51,28 +54,34 @@ class LineExpressionSearch._(final ITextModel _model, final RegExp _regex) {
   /// [wordSeparators].
   ///
   /// Null if one is empty. What comes after it depends on where the line ends. Null also
-  /// if [range] begins or ends in the middle of a character. The text would come with all
-  /// of it, and the places would not be right.
+  /// if [range] begins or ends in the middle of a character, as the text would come with
+  /// all of it, and as soon as the [budget] is over.
   List<FindMatch>? find(
     Range range,
     WordCharacterClassifier? wordSeparators, {
     required bool captureMatches,
     required int limit,
+    SearchBudget? budget,
   }) {
+    final partLength = budget?.partLength ?? _maxPartLength;
     final result = <FindMatch>[];
     final end = _model.getOffsetAt(range.endPosition);
     var from = range.startPosition;
     while (true) {
       final start = _model.getOffsetAt(from);
-      final isLast = end - start <= _partLength;
-      final lineNumber = isLast
+      final lineNumber = end - start <= partLength
           ? range.endLineNumber
-          : _model.getPositionAt(start + _partLength).lineNumber;
+          // Without the line that is too much, if it is not the only one.
+          : max(
+              from.lineNumber,
+              _model.getPositionAt(start + partLength).lineNumber - 1,
+            );
       final to = lineNumber == range.endLineNumber
           ? range.endPosition
           : Position(lineNumber, _model.getLineMaxColumn(lineNumber));
       final text = _model.getValueInRange(.fromPositions(from, to));
       if (text.length != _model.getOffsetAt(to) - start) return null;
+      if (budget != null && !budget.allows(text)) return null;
       for (final match in _regex.allMatches(text)) {
         final Match(start: matchStart, end: matchEnd) = match;
         final length = matchEnd - matchStart;

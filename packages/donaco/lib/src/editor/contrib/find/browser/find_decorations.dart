@@ -189,11 +189,16 @@ class FindDecorations(final CodeEditor _editor) implements IDisposable {
             .new(range: range, options: _findMatchOnlyOverview),
       ]);
       _setCurrentLines(accessor, null);
-      _scopes = accessor.deltaDecorations(_scopes, [
-        for (final range in findScopes) .new(range: range, options: _findScope),
-      ]);
     });
+    setScopes(findScopes);
   }
+
+  /// Marks only the [findScopes]. The matches stay.
+  void setScopes(List<Range> findScopes) => _editor.changeDecorations(
+    (accessor) => _scopes = accessor.deltaDecorations(_scopes, [
+      for (final range in findScopes) .new(range: range, options: _findScope),
+    ]),
+  );
 
   /// The lines of [matches], as one range where the ruler has no room between them.
   Iterable<Range> _joinLines(List<FindMatch> matches) sync* {

@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:meta/meta.dart';
+
 import '../../../../base/common/async.dart';
+import '../../../../base/common/errors.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/commands/replace_command.dart';
@@ -9,7 +12,9 @@ import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/model.dart';
+import '../../../common/model/search_budget.dart';
 import '../../../common/model/text_model_search.dart';
+import 'expression_search.dart';
 import 'find_decorations.dart';
 import 'find_state.dart';
 import 'replace_all_command.dart';
@@ -37,6 +42,35 @@ class FindModel(
   Timer? _searchInLargeText;
   _LateSearch? _lateSearch;
 
+  /// What runs beside the editor, for an expression that can take long.
+  IRunningSearch? _running;
+
+  /// Waits until the user is told of [_running], and then until it has to end.
+  Timer? _runningTimer;
+
+  /// Such a search is not worth a word if it is done before. The old marks stay so long.
+  static const _quietTime = Duration(milliseconds: 100);
+
+  /// VS Code would search on, and the window would stand still.
+  static const _maxTime = Duration(seconds: 10);
+
+  /// No search holds up the user for longer.
+  @visibleForTesting
+  static Duration maxTimeInEditor = const Duration(milliseconds: 30);
+
+  /// The last search that took longer than that, with the length of its text. It is not
+  /// tried again after each edit.
+  ((String, bool, String?), int)? _tooLongInEditor;
+
+  /// What the user wants meanwhile, such as the next match.
+  void Function()? _whenDone;
+
+  /// Whether the cursor may go to the first match after [_running].
+  bool _movesWhenDone = false;
+
+  /// All that [_running] has found, as long as the text is the same.
+  FoundPlaces? _places;
+
   bool _ignoresContentChanges = false;
   bool _isDisposed = false;
 
@@ -50,16 +84,27 @@ class FindModel(
         if (event.reason case .explicit || .undo || .redo) {
           _decorations.setStartPosition(_editor.position);
         }
+        _forgetWishes();
+      }),
+    );
+    registerDisposable(
+      _editor.onDidChangeWidgetFocus.listen((hasFocus) {
+        if (!hasFocus) _forgetWishes();
       }),
     );
     registerDisposable(
       _editor.onDidChangeContent.listen((_) {
+        _stop();
+        _places = null;
         if (_ignoresContentChanges) return;
         // The marks are gone with the old text, if nobody has searched since.
         final isStale = _decorations.isStale;
         if (isStale) _decorations.reset();
         _decorations.setStartPosition(_editor.position);
-        _searchAfterEdit.schedule();
+        // Each letter would keep the processor busy for as long again.
+        if (_state.status != .tookTooLong || isStale) {
+          _searchAfterEdit.schedule();
+        }
         if (isStale) _forgetScopes();
       }),
     );
@@ -79,10 +124,17 @@ class FindModel(
   void dispose() {
     _isDisposed = true;
     _searchInLargeText?.cancel();
+    _stop();
+    _places = null;
+    if (_state.status != .done) {
+      _state.changeMatchInfo(matchesPosition: 0, matchesCount: 0);
+    }
     super.dispose();
   }
 
   void _onStateChanged(FindReplaceStateChangedEvent event) {
+    // The user goes on with something else, such as the replacement.
+    if (event.has(.replaceString) || event.has(.preserveCase)) forgetWish();
     if (!event.parts.any(
       const {
         ...{FindStatePart.searchString, FindStatePart.isReplaceRevealed},
@@ -93,6 +145,7 @@ class FindModel(
       return;
     }
     final scopes = event.has(.searchScope) ? _state.searchScope : null;
+    _stop();
     if (_editor.text.isTooLargeForSyncing) {
       final waiting = _lateSearch;
       _lateSearch = (
@@ -133,6 +186,8 @@ class FindModel(
   }) {
     if (_isDisposed || !_editor.hasOpenText) return;
     _searchAfterEdit.cancel();
+    _stop();
+    _places = null;
     final findScopes = _joined([
       for (final scope in scopes ?? _decorations.findScopes)
         scope.startLineNumber == scope.endLineNumber
@@ -140,7 +195,32 @@ class FindModel(
             : _wholeLinesOf(scope, isNew: scopes != null && areScopesNew),
     ]);
 
-    var matches = _findMatches(findScopes, limit: kMatchesLimit);
+    final matches = _findInEditor(findScopes);
+    if (matches != null) {
+      _showMatches(matches, findScopes, moveCursor: moveCursor);
+      return;
+    }
+    _decorations.setScopes(findScopes);
+    _movesWhenDone = moveCursor;
+    _start((found) {
+      _places = found;
+      _showMatches(
+        [
+          for (var i = 0; i < min(found.length, kMatchesLimit); i++)
+            FindMatch(_rangeOf(found, i), null),
+        ],
+        findScopes,
+        moveCursor: _movesWhenDone,
+      );
+    }, keepsMarks: false);
+  }
+
+  /// Marks [matches], and moves the cursor to the first one if it should.
+  void _showMatches(
+    List<FindMatch> matches,
+    List<Range> findScopes, {
+    required bool moveCursor,
+  }) {
     if (matches.length > kMatchesLimit) {
       // Each scope can have as many. Those with a mark have to be the first ones.
       matches = matches.sublist(0, kMatchesLimit);
@@ -159,9 +239,182 @@ class FindModel(
     );
 
     if (moveCursor && _editor.getOption(.find).cursorMoveOnType) {
-      _moveToNextMatch(_decorations.startPosition);
+      _moveToNextMatch(_decorations.startPosition, isJump: true);
     }
   }
+
+  // region What takes long
+
+  bool get _canSearchBeside =>
+      _state.isRegex && _editor.services.expressionSearcher != null;
+
+  /// The matches in [scopes], or null if they have to be looked for beside the editor.
+  List<FindMatch>? _findInEditor(List<Range> scopes) {
+    if (!_canSearchBeside) return _findMatches(scopes, limit: kMatchesLimit);
+    final model = _editor.text;
+    final ranges = scopes.isEmpty ? [model.fullModelRange] : scopes;
+    var length = 0;
+    for (final range in ranges) {
+      length += model.getValueLengthInRange(range);
+    }
+    final search = (_state.searchString, _state.matchCase, _wordSeparators);
+    if (_tooLongInEditor case (final last, final lastLength)
+        when last == search && 2 * length > lastLength) {
+      return null;
+    }
+    final matches = TextModelSearch(model).findMatchesInTime(
+      _searchParams,
+      ranges,
+      captureMatches: false,
+      limitResultCount: kMatchesLimit,
+      timeLimit: maxTimeInEditor,
+    );
+    _tooLongInEditor = matches == null ? (search, length) : null;
+    return matches;
+  }
+
+  /// Whether a search goes on beside the editor. Nothing is known then.
+  bool get isSearching => _running != null;
+
+  /// Runs [action] when the search that goes on is done, unless the user does something
+  /// else before. It takes the place of the last one.
+  void whenDone(void Function() action) => _whenDone = action;
+
+  /// Whether nothing can be done with the matches, because a search goes on. If it has
+  /// just begun, the user does not know it, and [action] is done after it.
+  bool _waits(void Function() action) {
+    if (!isSearching) return false;
+    if (_state.status == .begun) whenDone(action);
+    return true;
+  }
+
+  /// What [search] finds behind the marks. If it takes too long, it returns null, looks
+  /// for all matches beside the editor and does [again] after that.
+  T? _findInTime<T>(
+    T? Function(SearchBudget? budget) search,
+    void Function() again, {
+    bool isJump = false,
+  }) {
+    if (!_canSearchBeside) return search(null);
+    final budget = SearchBudget.of(
+      _state.searchString,
+      matchCase: _state.matchCase,
+      limit: maxTimeInEditor,
+    );
+    if (budget != null) {
+      final result = search(budget);
+      if (!budget.isOver) return result;
+    }
+    _findPlaces(again, isJump: isJump);
+    return null;
+  }
+
+  /// Looks for all matches beside the editor and does [again] after that. The jump to the
+  /// first match does not give way to what the user wants meanwhile, which comes after it.
+  void _findPlaces(void Function() again, {bool isJump = false}) {
+    _movesWhenDone = isJump;
+    _start((found) {
+      _places = found;
+      _tellOnly(.done);
+      if (_movesWhenDone) again();
+    }, keepsMarks: true);
+    if (!isJump) whenDone(again);
+  }
+
+  /// Whoever does something else does not wait for it any more.
+  void forgetWish() => _whenDone = null;
+
+  /// The user looks elsewhere now, and the cursor should not jump there.
+  void _forgetWishes() {
+    forgetWish();
+    _movesWhenDone = false;
+  }
+
+  void _stop() {
+    _running?.stop();
+    _running = null;
+    _runningTimer?.cancel();
+    _runningTimer = null;
+    _whenDone = null;
+  }
+
+  /// Searches again if the last time took too long.
+  void searchAgain() {
+    if (_state.status == .tookTooLong) _search();
+  }
+
+  /// Searches in all of the text, beside the editor. [done] does not come if it takes too
+  /// long, or if something else begins before.
+  void _start(
+    void Function(FoundPlaces found) done, {
+    required bool keepsMarks,
+    ReplacePattern? replacement,
+    int? onlyAt,
+  }) {
+    final model = _editor.text;
+    final running = _editor.services.expressionSearcher!.start(
+      ExpressionSearch(
+        _searchParams,
+        text: model.getValue(),
+        scopes: [
+          for (final scope in _scopesOrText)
+            (
+              model.getOffsetAt(scope.startPosition),
+              model.getOffsetAt(scope.endPosition),
+            ),
+        ],
+        replacement: replacement,
+        preserveCase: _state.preserveCase,
+        onlyAt: onlyAt,
+      ),
+    );
+    _running = running;
+    switch (_state.status) {
+      case .done:
+        _tellOnly(.begun);
+      case .tookTooLong:
+        _tellNothingIsKnown(.searching);
+      case .begun || .searching:
+    }
+    _runningTimer = Timer(_quietTime, () {
+      _runningTimer = Timer(_maxTime - _quietTime, _endWithoutResult);
+      keepsMarks ? _tellOnly(.searching) : _tellNothingIsKnown(.searching);
+    });
+    running.result
+        .then<void>((found) {
+          if (_running != running) return;
+          if (found == null) return _endWithoutResult();
+          final wish = _whenDone;
+          _stop();
+          done(found);
+          wish?.call();
+        })
+        .then<void>((_) {}, onError: onUnexpectedError);
+  }
+
+  void _endWithoutResult() {
+    _stop();
+    _tellNothingIsKnown(.tookTooLong);
+  }
+
+  /// Leaves the marks and their count.
+  void _tellOnly(FindStatus status) => _state.changeMatchInfo(
+    matchesPosition: _state.matchesPosition,
+    matchesCount: _state.matchesCount,
+    status: status,
+  );
+
+  void _tellNothingIsKnown(FindStatus status) {
+    _decorations.set(const [], _decorations.findScopes);
+    _state.changeMatchInfo(matchesPosition: 0, matchesCount: 0, status: status);
+  }
+
+  Range _rangeOf(FoundPlaces found, int index) => .fromPositions(
+    _editor.text.getPositionAt(found.starts[index]),
+    _editor.text.getPositionAt(found.ends[index]),
+  );
+
+  // endregion
 
   /// Returns [scopes] in the order of the text, those that share some of it as one. Its
   /// matches would count twice.
@@ -228,6 +481,13 @@ class FindModel(
 
   static const _noLimit = 1 << 30;
 
+  SearchParams get _searchParams => .new(
+    _state.searchString,
+    isRegex: _state.isRegex,
+    matchCase: _state.matchCase,
+    wordSeparators: _wordSeparators,
+  );
+
   /// Only for whole words.
   String? get _wordSeparators =>
       _state.wholeWord ? _editor.getOption(.wordSeparators) : null;
@@ -284,6 +544,7 @@ class FindModel(
   /// Goes to the match before the cursor.
   void moveToPrevMatch() {
     searchNow();
+    if (isSearching) return whenDone(moveToPrevMatch);
     final before = _editor.selection.startPosition;
     if (!_state.canNavigateBack) {
       // Shows the first one again, instead of doing nothing.
@@ -292,9 +553,9 @@ class FindModel(
       }
       return;
     }
-    var match = _matchBefore(before);
+    var match = _matchBefore(before, moveToPrevMatch);
     if (match != null && match.isEmpty && match.startPosition == before) {
-      match = _matchBefore(_prevSearchPosition(before));
+      match = _matchBefore(_prevSearchPosition(before), moveToPrevMatch);
     }
     if (match != null) _setCurrentFindMatch(match);
   }
@@ -302,10 +563,11 @@ class FindModel(
   /// Goes to the match after the cursor.
   void moveToNextMatch() {
     searchNow();
+    if (isSearching) return whenDone(moveToNextMatch);
     _moveToNextMatch(_editor.selection.endPosition);
   }
 
-  void _moveToNextMatch(Position after) {
+  void _moveToNextMatch(Position after, {bool isJump = false}) {
     if (!_state.canNavigateForward) {
       // Shows the last one again, instead of doing nothing.
       if (_decorations.matchBeforePosition(after) case final match?) {
@@ -313,24 +575,41 @@ class FindModel(
       }
       return;
     }
-    var match = _matchAfter(after);
+    void again() => _moveToNextMatch(after);
+    var match = _matchAfter(after, again, isJump: isJump);
     if (match != null && match.isEmpty && match.startPosition == after) {
-      match = _matchAfter(_nextSearchPosition(after));
+      match = _matchAfter(_nextSearchPosition(after), again, isJump: isJump);
     }
     if (match != null) _setCurrentFindMatch(match);
   }
 
   /// The first match that begins at [position] or after it, else the first of all.
-  Range? _matchAfter(Position position) {
+  ///
+  /// Null also if it has to be looked for beside the editor. Then [again] is done.
+  Range? _matchAfter(
+    Position position,
+    void Function() again, {
+    bool isJump = false,
+  }) {
     final match = _decorations.matchAfterPosition(position);
     if (!_hasMore || match == null || !match.startPosition.isBefore(position)) {
       return match;
     }
-    return _searchAfter(position)?.range;
+    if (_places case final places?) {
+      final index = places.countStartsBefore(
+        _editor.text.getOffsetAt(position),
+      );
+      return _rangeOf(places, index == places.length ? 0 : index);
+    }
+    return _findInTime(
+      (budget) => _searchAfter(position, budget: budget)?.range,
+      again,
+      isJump: isJump,
+    );
   }
 
   /// The last match that ends before [position] or there, else the last of all.
-  Range? _matchBefore(Position position) {
+  Range? _matchBefore(Position position, void Function() again) {
     final match = _decorations.matchBeforePosition(position);
     if (match == null ||
         !_hasMore ||
@@ -341,7 +620,12 @@ class FindModel(
     final end = position.isBefore(match.endPosition)
         ? _editor.text.fullModelRange.endPosition
         : position;
-    return _searchBefore(end, match);
+    if (_places case final places?) {
+      // One at least: the last one with a mark.
+      final count = places.countEndsUpTo(_editor.text.getOffsetAt(end));
+      return _rangeOf(places, count - 1);
+    }
+    return _findInTime((budget) => _searchBefore(end, match, budget), again);
   }
 
   /// The parts of the text to search in, in their order.
@@ -355,30 +639,33 @@ class FindModel(
     Range scope,
     Position start, {
     bool captureMatches = false,
+    SearchBudget? budget,
   }) => TextModelSearch(_editor.text).findMatchesFrom(
-    SearchParams(
-      _state.searchString,
-      isRegex: _state.isRegex,
-      matchCase: _state.matchCase,
-      wordSeparators: _wordSeparators,
-    ),
+    _searchParams,
     scope,
     start,
     captureMatches: captureMatches,
+    budget: budget,
   );
 
   /// The last match that ends before [position] or there, and is not before [lastMark].
-  Range? _searchBefore(Position position, Range lastMark) {
+  /// Nothing it returns counts when the [budget] is over.
+  Range? _searchBefore(
+    Position position,
+    Range lastMark,
+    SearchBudget? budget,
+  ) {
     final model = _editor.text;
     final first = lastMark.startPosition;
     // An expression over line breaks has to be followed from the last mark on.
     final isMultiLine =
         _state.isRegex && isMultilineRegexSource(_state.searchString) ||
         _state.searchString.contains('\n');
-    Range? lastFrom(Range scope, Position start) => _matchesFrom(scope, start)
-        .map((match) => match.range)
-        .takeWhile((match) => !position.isBefore(match.endPosition))
-        .lastOrNull;
+    Range? lastFrom(Range scope, Position start) =>
+        _matchesFrom(scope, start, budget: budget)
+            .map((match) => match.range)
+            .takeWhile((match) => !position.isBefore(match.endPosition))
+            .lastOrNull;
 
     for (final scope in _scopesOrText.reversed) {
       if (position.isBefore(scope.startPosition)) continue;
@@ -395,6 +682,7 @@ class FindModel(
         line >= start.lineNumber;
         line--
       ) {
+        if (budget != null && budget.isOver) return null;
         final inLine = scope.intersectRanges(
           Range(line, 1, line, model.getLineMaxColumn(line)),
         );
@@ -407,11 +695,20 @@ class FindModel(
     return null;
   }
 
-  /// Like [_matchAfter], but looks in the text.
-  FindMatch? _searchAfter(Position position, {bool captureMatches = false}) {
+  /// Like [_matchAfter], but looks in the text. Nothing it returns counts when the
+  /// [budget] is over.
+  FindMatch? _searchAfter(
+    Position position, {
+    bool captureMatches = false,
+    SearchBudget? budget,
+  }) {
     final scopes = _scopesOrText;
-    FindMatch? firstFrom(Range scope, Position start) =>
-        _matchesFrom(scope, start, captureMatches: captureMatches).firstOrNull;
+    FindMatch? firstFrom(Range scope, Position start) => _matchesFrom(
+      scope,
+      start,
+      captureMatches: captureMatches,
+      budget: budget,
+    ).firstOrNull;
 
     for (final scope in scopes) {
       if (scope.endPosition.isBefore(position)) continue;
@@ -429,6 +726,7 @@ class FindModel(
   /// Moves to match [index], beginning with 0.
   void moveToMatch(int index) {
     searchNow();
+    if (isSearching) return whenDone(() => moveToMatch(index));
     if (_decorations.getDecorationRangeAt(index) case final match?) {
       _setCurrentFindMatch(match);
     }
@@ -442,37 +740,69 @@ class FindModel(
   /// goes to the next one only.
   void replace() {
     searchNow();
-    if (!_hasMatches) return;
+    if (_waits(replace) || !_hasMatches) return;
     final selection = _editor.selection;
-    final match = _searchAfter(selection.startPosition, captureMatches: true);
+    final start = selection.startPosition;
+    final places = _places;
+    final match = places != null
+        ? FindMatch(_matchAfter(start, replace)!, null)
+        : _findInTime(
+            (budget) =>
+                _searchAfter(start, captureMatches: true, budget: budget),
+            replace,
+          );
     if (match == null) return;
     if (!selection.equalsRange(match.range)) {
       _decorations.setStartPosition(_editor.position);
       _setCurrentFindMatch(match.range);
       return;
     }
-    final text = _replacePattern.buildReplaceString(
-      match.matches,
-      preserveCase: _state.preserveCase,
+    final pattern = _replacePattern;
+    if (places == null || !_needsGroups(pattern)) {
+      _replaceWith(
+        pattern.buildReplaceString(
+          match.matches,
+          preserveCase: _state.preserveCase,
+        ),
+      );
+      return;
+    }
+    _start(
+      (found) {
+        _tellOnly(.done);
+        if (found.replacements case [final text]
+            when _editor.selection == selection) {
+          _replaceWith(text);
+        }
+      },
+      keepsMarks: true,
+      replacement: pattern,
+      onlyAt: _editor.text.getOffsetAt(start),
     );
-    _execute('replace', ReplaceCommand(selection, text));
+  }
+
+  void _replaceWith(String text) {
+    _execute('replace', ReplaceCommand(_editor.selection, text));
     _decorations.setStartPosition(_editor.selection.endPosition);
     _search(moveCursor: true);
   }
 
+  bool _needsGroups(ReplacePattern pattern) =>
+      pattern.hasReplacementPatterns || _state.preserveCase;
+
   /// Replaces all matches, also those without a mark.
   void replaceAll() {
     searchNow();
-    if (!_hasMatches) return;
+    if (_waits(replaceAll) || !_hasMatches) return;
     final pattern = _replacePattern;
+    final needsGroups = _needsGroups(pattern);
     final preserveCase = _state.preserveCase;
-    final matches = _findMatches(
-      _decorations.findScopes,
-      captureMatches: pattern.hasReplacementPatterns || preserveCase,
-    );
-    _execute(
-      'replaceAll',
-      ReplaceAllCommand(_editor.selection, [
+    final places = _places;
+    final matches = places == null
+        ? _findAllInEditor(captureMatches: needsGroups)
+        : null;
+    if (matches != null) {
+      _replaceEach([
         for (final FindMatch(:range, :matches) in matches)
           (
             range: range,
@@ -481,25 +811,70 @@ class FindModel(
               preserveCase: preserveCase,
             ),
           ),
-      ]),
-    );
+      ]);
+      return;
+    }
+    void replaceIn(FoundPlaces found) {
+      final text = needsGroups ? '' : pattern.buildReplaceString(null);
+      _replaceEach([
+        for (var i = 0; i < found.length; i++)
+          (range: _rangeOf(found, i), text: found.replacements?[i] ?? text),
+      ]);
+    }
+
+    if (places != null && !needsGroups) {
+      replaceIn(places);
+    } else {
+      _start(
+        replaceIn,
+        keepsMarks: true,
+        replacement: needsGroups ? pattern : null,
+      );
+    }
+  }
+
+  /// All matches, also those without a mark, or null if they have to be looked for beside
+  /// the editor.
+  List<FindMatch>? _findAllInEditor({bool captureMatches = false}) =>
+      _canSearchBeside
+      ? TextModelSearch(_editor.text).findMatchesInTime(
+          _searchParams,
+          _scopesOrText,
+          captureMatches: captureMatches,
+          limitResultCount: _noLimit,
+          timeLimit: maxTimeInEditor,
+        )
+      : _findMatches(_decorations.findScopes, captureMatches: captureMatches);
+
+  void _replaceEach(List<({Range range, String text})> replacements) {
+    _execute('replaceAll', ReplaceAllCommand(_editor.selection, replacements));
     _search();
   }
 
-  /// Selects all matches, also those without a mark. The first cursor stays if it is at
-  /// one.
+  /// Selects all matches, also those without a mark, and gives the keyboard to the text.
+  /// The first cursor stays if it is at one.
   void selectAllMatches() {
     searchNow();
-    if (!_hasMatches) return;
-    final selection = _editor.selection;
-    final matches = _findMatches(_decorations.findScopes);
-    final isAtMatch = matches.any((it) => selection.equalsRange(it.range));
-    _editor.selections = [
-      if (isAtMatch) selection,
-      for (final FindMatch(:range) in matches)
-        if (!isAtMatch || !selection.equalsRange(range))
-          .fromPositions(range.startPosition, range.endPosition),
-    ];
+    if (_waits(selectAllMatches) || _state.status != .done) return;
+    if (_hasMatches) {
+      final List<Range> ranges;
+      if (_places case final places?) {
+        ranges = [for (var i = 0; i < places.length; i++) _rangeOf(places, i)];
+      } else if (_findAllInEditor() case final matches?) {
+        ranges = [for (final FindMatch(:range) in matches) range];
+      } else {
+        return _findPlaces(selectAllMatches);
+      }
+      final selection = _editor.selection;
+      final isAtMatch = ranges.any(selection.equalsRange);
+      _editor.selections = [
+        if (isAtMatch) selection,
+        for (final range in ranges)
+          if (!isAtMatch || !selection.equalsRange(range))
+            .fromPositions(range.startPosition, range.endPosition),
+      ];
+    }
+    _editor.focus();
   }
 
   void _execute(String source, ICommand command) {

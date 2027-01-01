@@ -923,7 +923,6 @@ packages/donaco/lib/src/editor/contrib/find/browser/find_decorations.dart	setCur
 packages/donaco/lib/src/editor/contrib/find/browser/find_decorations.dart	currentFindMatch: 13 => 14 #1	Only the order counts, and nothing in the package has a zIndex of 14. A test holds it above the other matches.
 packages/donaco/lib/src/editor/contrib/find/browser/find_decorations.dart	findMatch: 10 => 11 #1	Only the order counts, and nothing in the package has a zIndex of 11. A test holds it below the match of the cursor.
 packages/donaco/lib/src/editor/contrib/find/browser/find_state.dart	changeMatchInfo: matchesPosition > matchesCount => matchesPosition >= matchesCount #1	When both are the same it sets the position to what it is.
-packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_search: matches.length > kMatchesLimit => matches.length >= kMatchesLimit #1	With exactly as many matches the first part of the list is all of it.
 packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_countBefore: Range.compareRangesUsingStarts(matches[middle].range, range) < 0 => Range.compareRangesUsingStarts(matches[middle].range, range) <= 0 #1	Only for a match that is the selection itself. Then getCurrentMatchesPosition has found it, and nobody asks for the count.
 packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_countBefore: 0 => 1 #2	The same as with <= 0: no match is the selection itself where this is asked.
 packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_findMatches: false => true #1	Then the groups are kept too. Who does not ask for them does not read them.
@@ -963,9 +962,27 @@ packages/donaco/lib/src/editor/common/model/line_expression_search.dart	of: line
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	of: hasEdges && model.mightContainUnusualLineTerminators => hasEdges || model.mightContainUnusualLineTerminators #1	The matches are the same. It only decides whether all lines are searched at once or one after the other.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	minLineCount: 500 => 501 #1	The matches are the same. It only decides whether all lines are searched at once or one after the other.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start => end + start #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start <= _partLength => end - start < _partLength #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLength: 16 => 17 #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_partLength: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
-packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: start + _partLength => start - _partLength #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: end - start <= partLength => end - start < partLength #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_maxPartLength: 16 => 17 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	_maxPartLength: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: start + partLength => start - partLength #1	The matches are the same. It only decides how many lines are searched at once.
 packages/donaco/lib/src/editor/common/model/line_expression_search.dart	find: 1 => 2 #1	The matches are the same. It only decides how many lines are searched at once.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_showMatches: matches.length > kMatchesLimit => matches.length >= kMatchesLimit #1	With exactly as many matches the first part of the list is all of it.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	maxTimeInEditor: 30 => 31 #1	Only how long a search may hold up the editor. After it the same is found beside the editor.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_movesWhenDone: false => true #1	Each search that reads it has set it before.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	dispose: 0 => 1 #1	A count of 0 leaves no other position: changeMatchInfo takes the smaller of both.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_tellNothingIsKnown: 0 => 1 #1	A count of 0 leaves no other position: changeMatchInfo takes the smaller of both.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_findInEditor: false => true #1	Then the groups are kept too. Who does not ask for them does not read them.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_findAllInEditor: false => true #1	Then the groups are kept too. Who does not ask for them does not read them.
+packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_matchAfter: false => true #1	Only replace leaves it out. It has all places then, so that no search begins.
+packages/donaco/lib/src/editor/common/model/expression_cost.dart	_parseEscape: _source.indexOf('}', _at) + 1 => _source.indexOf('}', _at) - 1 #1	Then the last two characters before the brace are parts of their own, which take no steps.
+packages/donaco/lib/src/editor/common/model/expression_cost.dart	_parseEscape: _source.indexOf('}', _at) + 1 => _source.indexOf('}', _at) - 1 #2	Then the last two characters before the brace are parts of their own, which take no steps.
+packages/donaco/lib/src/editor/common/model/expression_cost.dart	_takeQuantifier: 0 => 1 #1	Without a max only a min above 1 counts.
+packages/donaco/lib/src/editor/common/model/expression_cost.dart	_takeQuantifier: 2 => 3 #1	The third group is there exactly when the second is: it lies in it and can be empty.
+packages/donaco/lib/src/editor/common/model/search_budget.dart	allows: _clock.elapsed > limit => _clock.elapsed >= limit #1	One microsecond more or less, which no test can measure and no user can feel.
+packages/donaco/lib/src/editor/common/model/search_budget.dart	allowsLength: _clock.elapsed > limit => _clock.elapsed >= limit #1	One microsecond more or less, which no test can measure and no user can feel.
+packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_isDone: 0 => 1 #1	Only one match begins at a place. Then the search goes on to the end and finds no other.
+packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_partLength: 1 => 2 #1	Only the number of places that are kept in one piece, which no caller sees.
+packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_partLength: 14 => 15 #1	Only the number of places that are kept in one piece, which no caller sees.
 packages/fonaco/lib/src/editor/contrib/find/browser/find_box_icons.dart	paint: 3 => 4 #1	The upright line of the arrow up begins one unit lower, with a round end that the point of the arrow covers. Drawn at the usual size, 2 pixels at its edge differ, by 31 of 255 at most.
+packages/donaco/lib/src/editor/contrib/find/browser/expression_search.dart	_findOverLines: 1 => 2 #1	The number is -1, for no line break that is still to count. The only question about it is whether it is below 0.

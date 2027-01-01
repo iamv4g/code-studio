@@ -25,6 +25,7 @@ import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
 import '../../contrib/cursor_undo/browser/cursor_undo.dart';
+import '../../contrib/find/browser/expression_search.dart';
 import '../../contrib/find/browser/find_controller.dart';
 import '../../contrib/find/browser/find_services.dart';
 import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
@@ -67,6 +68,10 @@ class EditorServices({
 
   /// Without it the option `find.globalFindClipboard` has no effect.
   final IFindClipboard? findClipboard,
+
+  /// Without it a search for an expression that takes long holds up the editor, as in
+  /// VS Code.
+  final IExpressionSearcher? expressionSearcher,
 
   /// Without it the choices of the find box are kept as long as this is there.
   IFindMemory? findMemory,
