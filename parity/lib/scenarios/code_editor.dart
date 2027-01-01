@@ -340,6 +340,8 @@ EditorServices createEditorServices(
   List<Object?> log, {
   IFindClipboard? findClipboard,
   IFindMemory? findMemory,
+  List<EditorContribution<IDisposable>> contributions =
+      EditorServices.defaultContributions,
 }) => EditorServices(
   fontMeasurements: store.add(_Font()),
   themes: const _Theme(),
@@ -351,6 +353,7 @@ EditorServices createEditorServices(
   notifications: _Notifications(log),
   findClipboard: findClipboard,
   findMemory: findMemory,
+  contributions: contributions,
 );
 
 class _Run(final Map<String, Object?> input) {

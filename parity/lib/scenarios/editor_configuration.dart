@@ -387,6 +387,9 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'occurrencesHighlight': () => _oneOf(rng, [
       ...['off', 'singleFile', 'multiFile', 'x', true, false],
     ]),
+    'occurrencesHighlightDelay': () =>
+        _oneOf(rng, [-1, 0, 1, 2000, 2001, '30', 'x']),
+    'occurrencesHighlightFromAllProviders': boolean,
     'selectOnLineNumbers': boolean,
     'selectedTextMatchMode': () => _oneOf(rng, [
       ...['findOptions', 'caseSensitive', 'caseInsensitive', 'x'],

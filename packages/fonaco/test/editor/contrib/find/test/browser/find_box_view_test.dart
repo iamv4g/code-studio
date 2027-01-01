@@ -107,12 +107,14 @@ void main() {
         accessibilitySupport: accessibilitySupport,
       ),
     );
+    // A test can show one after the other.
+    final (ownEditor, ownThemes) = (editor, themes);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
-      editor.dispose();
+      ownEditor.dispose();
       model.dispose();
       services.dispose();
-      themes.dispose();
+      ownThemes.dispose();
       fonts.dispose();
     });
     showView =

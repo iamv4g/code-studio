@@ -617,10 +617,17 @@ List<Selection> _selections(List<Object?> places) => [
 /// The marks on the other places with the selected text are off for the same reason,
 /// until the page has the contributions of upstream (#389). It does not load
 /// `contrib/multicursor`, and the overview ruler would have marks that VS Code has not.
-/// The scenario `multicursor` compares where they are.
-EditorOptions _optionsOf(_Json options) => EditorOptions.fromJson(
-  options,
-).updatedWith(EditorOptions(matchBrackets: .never, selectionHighlight: false));
+/// The scenario `multicursor` compares where they are. So are those of the symbol at the
+/// cursor, as it does not load `contrib/wordHighlighter` either: `wordHighlights`
+/// compares them.
+EditorOptions _optionsOf(_Json options) =>
+    EditorOptions.fromJson(options).updatedWith(
+      EditorOptions(
+        matchBrackets: .never,
+        occurrencesHighlight: .off,
+        selectionHighlight: false,
+      ),
+    );
 
 /// Adds a text the next time that the editor tells of what [reply] names, or scrolls
 /// one of them.

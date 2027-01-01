@@ -14,8 +14,17 @@ class const _SymbolMarks() implements IDocumentHighlightProvider {
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
 
-  CodeEditor create(String text, {EditorOptions? options}) =>
-      createWholeEditor(text, options: options)..viewModel.hasFocus = true;
+  CodeEditor create(String text, {EditorOptions? options}) => createWholeEditor(
+    text,
+    // The marks of a symbol have their own test, and a timer.
+    services: createTestServices(
+      contributions: [
+        for (final it in EditorServices.defaultContributions)
+          if (it != WordHighlighter.contribution) it,
+      ],
+    ),
+    options: options,
+  )..viewModel.hasFocus = true;
 
   List<ModelDecoration> decorationsOf(CodeEditor editor) => [
     for (final decoration in editor.text.getAllDecorations())

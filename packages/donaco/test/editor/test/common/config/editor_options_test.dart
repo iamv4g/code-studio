@@ -218,6 +218,8 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     OccurrencesHighlight.multiFile,
     'multiFile',
   ),
+  .occurrencesHighlightDelay: (0, 7, 7),
+  .occurrencesHighlightFromAllProviders: (false, true, true),
   .multiCursorModifier: (
     MultiCursorModifier.alt,
     MultiCursorModifier.ctrlCmd,
@@ -515,6 +517,8 @@ final _allSet = EditorOptions(
   multiCursorPaste: .full,
   multiCursorLimit: 7,
   occurrencesHighlight: .multiFile,
+  occurrencesHighlightDelay: 7,
+  occurrencesHighlightFromAllProviders: true,
   multiCursorModifier: .ctrlCmd,
   doubleClickSelectsBlock: false,
   scrollOnMiddleClick: true,

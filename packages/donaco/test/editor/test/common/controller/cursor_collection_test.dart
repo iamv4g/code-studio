@@ -395,6 +395,8 @@ void main() {
       .selectionHighlightMaxLength,
       .selectionHighlightMultiline,
       .occurrencesHighlight,
+      .occurrencesHighlightDelay,
+      .occurrencesHighlightFromAllProviders,
       // Only the view reads these.
       .accessibilityPageSize,
       .accessibilitySupport,

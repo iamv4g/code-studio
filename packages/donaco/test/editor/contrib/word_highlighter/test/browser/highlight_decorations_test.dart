@@ -1,7 +1,6 @@
 // Upstream has no tests for this. The expected values are those of its
 // highlightDecorations.ts.
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/contrib/word_highlighter/browser/highlight_decorations.dart';
 import 'package:test/test.dart';
 

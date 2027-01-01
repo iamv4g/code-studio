@@ -82,7 +82,10 @@ export 'src/editor/common/language_selector.dart'
     show LanguageFilter, LanguageFilters, LanguageSelector;
 export 'src/editor/common/languages.dart'
     show
+        DocumentHighlight,
+        DocumentHighlightKind,
         IDocumentHighlightProvider,
+        IMultiDocumentHighlightProvider,
         ISelectionRangeProvider,
         ProviderResult,
         EncodedTokenizationResult,
@@ -161,6 +164,7 @@ export 'src/editor/contrib/multicursor/browser/multicursor.dart'
 export 'src/editor/contrib/multicursor/browser/selection_highlighter.dart';
 export 'src/editor/contrib/smart_select/browser/smart_select.dart'
     show SmartSelectCommands;
+export 'src/editor/contrib/word_highlighter/browser/word_highlighter.dart';
 export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
     show WordPartCommands;
 export 'src/nls.dart' show MessageLookup, messageLookup;

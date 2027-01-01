@@ -605,6 +605,8 @@ src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhi
 src/vs/editor/contrib/multicursor/browser/multicursor.ts	FocusCursorArgs	omitted		Only the source, which each command gets.
 src/vs/editor/contrib/multicursor/browser/multicursor.ts	InsertCursorArgs	omitted		logicalLine is the argument of the two commands, and each command gets the source.
 src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	SelectionRangesOptions	merged	EditorSmartSelectOptions	The same two options.
+src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IOccurenceAtPositionRequest	omitted		Implemented by one abstract class with a subclass for one text and one for several; here _SharedMarks asks for both, and _Search has what is looked for and its token. Nobody calls isValid.
+src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IWordHighlighterQuery	omitted		The last place that was asked about, for all editors. _Search keeps the word and the texts as long as the marks are there.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	omitted		The parameters of the constructor of `DeleteWordCommand` and of the classes below it.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	omitted		The parameters of the constructor of `MoveWordCommand` and of the classes below it.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.

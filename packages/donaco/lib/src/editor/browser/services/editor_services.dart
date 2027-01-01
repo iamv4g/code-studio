@@ -11,6 +11,7 @@ import '../../../platform/theme/common/theme_service.dart';
 import '../../../platform/undo_redo/common/undo_redo.dart';
 import '../../../platform/undo_redo/common/undo_redo_service.dart';
 import '../../common/core/misc/text_model_defaults.dart';
+import '../../common/language_selector.dart';
 import '../../common/languages/language.dart';
 import '../../common/languages/language_configuration_registry.dart';
 import '../../common/languages/modes_registry.dart';
@@ -37,6 +38,8 @@ import '../../contrib/multicursor/browser/add_cursors.dart';
 import '../../contrib/multicursor/browser/multicursor.dart';
 import '../../contrib/multicursor/browser/selection_highlighter.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
+import '../../contrib/word_highlighter/browser/textual_highlight_provider.dart';
+import '../../contrib/word_highlighter/browser/word_highlighter.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../../contrib/word_part_operations/browser/word_part_operations.dart';
 import '../config/font_measurements.dart';
@@ -125,6 +128,16 @@ class EditorServices({
         languageService: _languages,
       ),
     );
+    if (contributions.contains(WordHighlighter.contribution)) {
+      const any = LanguageFilter(language: '*');
+      const provider = TextualHighlightProvider();
+      registerDisposable(
+        this.languageFeatures.documentHighlight.register(any, provider),
+      );
+      registerDisposable(
+        this.languageFeatures.multiDocumentHighlight.register(any, provider),
+      );
+    }
   }
 
   late final IUndoRedoService undoRedo = UndoRedoService(
@@ -151,6 +164,7 @@ class EditorServices({
     ...CursorUndoCommands.all,
     ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
+    ...WordHighlightCommands.all,
     ...WordPartCommands.all,
   ]);
 
@@ -171,6 +185,7 @@ class EditorServices({
     ...CursorUndoCommands.keyBindings,
     ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,
+    ...WordHighlightCommands.keyBindings,
     ...WordPartCommands.keyBindings,
   ];
 
@@ -183,6 +198,7 @@ class EditorServices({
     FindController.contribution,
     MultiCursorController.contribution,
     SelectionHighlighter.contribution,
+    WordHighlighter.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

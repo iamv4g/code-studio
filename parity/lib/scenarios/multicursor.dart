@@ -133,6 +133,13 @@ class _Run(super.input, super._work) extends FindControllerRun {
 
   bool _hasTextFocus = true;
 
+  /// Without the one for which every text has marks for symbols.
+  @override
+  List<EditorContribution<IDisposable>> get contributions => [
+    for (final it in super.contributions)
+      if (it != WordHighlighter.contribution) it,
+  ];
+
   @override
   void prepare(CodeEditor editor) {
     if (input['hasSymbolMarks']! as bool) {

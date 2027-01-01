@@ -93,7 +93,12 @@ void main() {
   );
 
   Future<void> show(WidgetTester tester, Widget widget) async {
-    addTearDown(() => tester.pumpWidget(const SizedBox()));
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      // The editor ends after the check for timers, and one runs for a moment after a
+      // move of the cursor.
+      await tester.pump(const Duration(milliseconds: 100));
+    });
     await tester.pumpWidget(Directionality(textDirection: .ltr, child: widget));
     await tester.pump();
   }
