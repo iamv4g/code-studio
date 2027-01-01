@@ -1,0 +1,48 @@
+import 'package:donaco/src/editor/common/languages.dart';
+import 'package:donaco/src/editor/contrib/folding/browser/folding_ranges.dart';
+import 'package:test/test.dart';
+
+void main() {
+  FoldingRegions create(
+    List<(int, int)> lines, {
+    List<FoldingRangeKind?>? kinds,
+  }) => FoldingRegions(
+    .fromList([for (final (start, _) in lines) start]),
+    .fromList([for (final (_, end) in lines) end]),
+    kinds: kinds,
+  );
+
+  test('of two regions from the same line the second is in the first', () {
+    final regions = create([(1, 5), (1, 3), (4, 5)]);
+    expect([for (var i = 0; i < 3; i++) regions.getParentIndex(i)], [-1, 0, 0]);
+  });
+
+  test('all regions of one kind are folded', () {
+    final regions = create(
+      [(1, 2), (3, 4), (5, 6)],
+      kinds: [.comment, .imports, null],
+    );
+    List<bool> folded() => [for (var i = 0; i < 3; i++) regions.isCollapsed(i)];
+    expect(regions.setCollapsedAllOfKind(.region, isCollapsed: true), false);
+    expect(folded(), [false, false, false]);
+    expect(regions.setCollapsedAllOfKind(.imports, isCollapsed: true), true);
+    expect(folded(), [false, true, false]);
+    expect(regions.setCollapsedAllOfKind(.imports, isCollapsed: false), true);
+    expect(folded(), [false, false, false]);
+    expect(
+      create([(1, 2)]).setCollapsedAllOfKind(.imports, isCollapsed: true),
+      false,
+    );
+  });
+
+  test('regions without a kind have none after they were merged', () {
+    FoldingRegions merge(FoldingRegions regions) => regions.mergeWith(
+      .fromRanges(const [
+        FoldRange(7, 8, isCollapsed: true, source: .userDefined),
+      ]),
+      lineCount: 9,
+    );
+    expect(merge(create([(1, 2)])).hasKinds, false);
+    expect(merge(create([(1, 2)], kinds: [.comment])).hasKinds, true);
+  });
+}

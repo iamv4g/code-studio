@@ -145,12 +145,9 @@ RegionCollector _findRegions(
     final indent = read >> 2;
     switch (read & 3) {
       case _LineIndents.startMarker:
-        var i = blocks.length - 1;
-        while (i > 0 && blocks[i].indent != _kEndMarker) {
-          i--;
-        }
+        final i = blocks.lastIndexWhere((it) => it.indent == _kEndMarker);
         // Without an end it is a line as any other.
-        if (i > 0) {
+        if (i != -1) {
           blocks.length = i + 1;
           block = blocks[i];
           result.add(line, block.line, level: indent);
@@ -169,8 +166,8 @@ RegionCollector _findRegions(
         blocks.removeLast();
         block = blocks.last;
       } while (block.indent > indent);
-      final endLine = block.endAbove - 1;
-      if (endLine > line) result.add(line, endLine, level: indent);
+      // At least the line of the block that was taken away is in it.
+      result.add(line, block.endAbove - 1, level: indent);
     }
     if (block.indent == indent) {
       block.endAbove = line;
@@ -206,7 +203,7 @@ class _LineIndents(final ITextModel _text, final FoldingMarkers? _markers) {
   late int _tabSize;
 
   /// Whether any line is not as it was when this was last set to false.
-  bool hasChanged = true;
+  late bool hasChanged;
 
   int get length => _values.length - (_gapEnd - _gapStart);
 

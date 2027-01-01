@@ -85,9 +85,8 @@ class RegionCollector(
         ? _findMaxLevel(limit)
         : (maxLevel: levels, count: length);
 
-    final size = isLimited ? limit : length;
-    final startLines = Uint32List(size);
-    final endLines = Uint32List(size);
+    final startLines = Uint32List(length);
+    final endLines = Uint32List(length);
     final kinds = <FoldingRangeKind?>[];
     var left = limit - count;
     var k = 0;
@@ -101,8 +100,8 @@ class RegionCollector(
       }
     }
     return FoldingRegions(
-      k == size ? startLines : startLines.sublist(0, k),
-      k == size ? endLines : endLines.sublist(0, k),
+      startLines.sublist(0, k),
+      endLines.sublist(0, k),
       kinds: kinds.any((kind) => kind != null) ? kinds : null,
     );
   }

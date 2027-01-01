@@ -354,6 +354,15 @@ void main() {
     expect(await unwanted, isNull);
   });
 
+  test('10,000 lines are read at once', () {
+    Object? compute(int lineCount) =>
+        _open('a\n  b${'\n' * (lineCount - 2)}').provider
+            .compute(CancellationToken.none);
+
+    expect(compute(10000), isA<FoldingRegions>());
+    expect(compute(10001), isA<Future<FoldingRegions?>>());
+  });
+
   test('of two markers in a line the first one counts', () {
     FoldingRules rules({required bool caseSensitive}) => FoldingRules(
       markers: FoldingMarkers(
@@ -384,6 +393,18 @@ void main() {
     expect(
       '${computeRanges(deep, offSide: false, limit: FoldingLimit(() => 4))}',
       '[ -] 1/8, [ -] 2/8, [ -] 3/4, [ -] 5/6',
+    );
+    // None from above it, also if there is room
+    final deeper = createTextModel(
+      [
+        'a',
+        for (var i = 0; i < 2; i++) ...['${' ' * 1001}b', '${' ' * 1002}c'],
+      ].join('\n'),
+    );
+    addTearDown(deeper.dispose);
+    expect(
+      '${computeRanges(deeper, offSide: false, limit: FoldingLimit(() => 2))}',
+      '[ -] 1/5',
     );
     for (final (limit, expected) in [
       (3, '[ -] 1/4, [ -] 2/4, [ -] 3/4'),
