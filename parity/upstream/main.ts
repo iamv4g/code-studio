@@ -81,6 +81,7 @@ import { findController } from './findController.js';
 import { findModel } from './findModel.js';
 import { foldingModel } from './foldingModel.js';
 import { foldingRegions } from './foldingRegions.js';
+import { foldingSyntax } from './foldingSyntax.js';
 import { replacePattern } from './replacePattern.js';
 import { rgba } from './rgba.js';
 import { scrollable } from './scrollable.js';
@@ -230,6 +231,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	findModel,
 	foldingModel,
 	foldingRegions,
+	foldingSyntax,
 	replacePattern,
 	rgba,
 	scrollable,

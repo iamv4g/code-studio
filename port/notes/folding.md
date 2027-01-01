@@ -16,6 +16,12 @@ Which lines of a text can be folded, and which are.
 - **A large text is read in parts of 10,000 lines,** the first at once and the others when nothing else is to be done. So the first reading holds up no key, also not with markers, which take longest.
 - **An edit that the provider has not heard of yet** is seen by the version of the text: it then reads the whole text anew. This happens when a listener of the same edit asks for the regions before the provider is told.
 
+## Regions of a language (`syntaxRangeProvider.ts`)
+
+- **Providers that answer at once are not waited for.** Upstream goes through promises always.
+- **The rank of a provider is the order of the list.** Ranges are only sorted when they are not in order already.
+- **Nothing is asked of the indentation after a cancellation.** Upstream then reads the text and drops the result.
+
 ## Which regions are folded (`foldingModel.ts`)
 
 - **The functions that fold are methods of `FoldingModel`.** Upstream has them beside the class.
