@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/folding_model.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/timers.dart';
@@ -298,6 +296,145 @@ void main() {
       });
     });
 
+    test('that comes before the first look is asked', () {
+      withTimers((timers) {
+        final editor = create('a\nb\nc');
+        final provider = register((_) => const [FoldingRange(1, 2)]);
+        timers.elapse(0);
+        expect(provider.calls, 1);
+        expect(shownIn(editor), ['- 1 to 2']);
+      });
+    });
+
+    test('that changes while it is asked is asked again after a pause', () {
+      withTimers((timers) {
+        late final _Provider provider;
+        final late = Completer<List<FoldingRange>>();
+        provider = register((_) {
+          if (provider.calls > 1) return const [FoldingRange(1, 3)];
+          provider.change();
+          return late.future;
+        });
+        final editor = create('a\nb\nc');
+        timers.elapse(0);
+        late.complete(const [FoldingRange(1, 2)]);
+        timers.elapse(199);
+        expect(provider.calls, 1);
+        timers.elapse(1);
+        expect(provider.calls, 2);
+        expect(shownIn(editor), ['- 1 to 3']);
+        expect(timers.activeCount, 0);
+      });
+    });
+
+    test('that changes whenever it is asked is asked once for a command', () {
+      withTimers((timers) {
+        late final _Provider provider;
+        provider = register((_) {
+          provider.change();
+          return Future.value(const [FoldingRange(1, 2)]);
+        });
+        final editor = create('a\nb\nc');
+        run(editor, FoldingCommands.foldAll);
+        timers.elapse(199);
+        expect(provider.calls, 1);
+        timers.elapse(1);
+        expect(provider.calls, 2);
+      });
+    });
+
+    test('that edits the text while it is asked is asked again', () {
+      withTimers((timers) {
+        late final CodeEditor editor;
+        late final _Provider provider;
+        provider = register((_) {
+          if (provider.calls == 1) {
+            editor.edit([.insert(const Position(1, 1), 'x\n')]);
+          }
+          return [FoldingRange(1, editor.text.lineCount)];
+        });
+        editor = create('a\nb');
+        timers.elapse(200);
+        expect(provider.calls, 2);
+        expect(shownIn(editor), ['- 1 to 3']);
+      });
+    });
+
+    for (final (what, act) in <(String, void Function(CodeEditor))>[
+      ('an edit', (editor) => editor.edit([.insert(const .new(1, 1), 'x')])),
+      ('another text', (editor) => editor.setText(null)),
+      (
+        'folding is switched off',
+        (editor) => editor.updateOptions(EditorOptions(folding: false)),
+      ),
+      ('the end of the editor', (editor) => editor.dispose()),
+    ]) {
+      test('that never answers holds no command after $what', () async {
+        final never = Completer<List<FoldingRange>>();
+        register((_) => never.future);
+        final editor = create('a\nb\nc');
+        final execution = services.commands.execute(
+          FoldingCommands.foldAll.id,
+          editor,
+        );
+        final model = foldingOf(editor).getModel();
+        act(editor);
+        await execution.completion;
+        expect(await model, null);
+      });
+    }
+
+    test('that never answers and is replaced holds no command', () async {
+      final never = Completer<List<FoldingRange>>();
+      final registration = services.languageFeatures.foldingRange.register(
+        const LanguageFilter(language: '*'),
+        _Provider((_) => never.future),
+      );
+      final editor = create('a\nb\nc');
+      final execution = services.commands.execute(
+        FoldingCommands.foldAll.id,
+        editor,
+      );
+      registration.dispose();
+      register((_) => const [FoldingRange(1, 3)]);
+      await execution.completion;
+      expect(hiddenIn(editor), [2, 3]);
+    });
+
+    test('that fails ends the command that waits', () async {
+      final errors = <Object>[];
+      final previous = errorHandler.unexpectedErrorHandler;
+      errorHandler.unexpectedErrorHandler = (error, _) => errors.add(error);
+      addTearDown(() => errorHandler.unexpectedErrorHandler = previous);
+      final answers = Completer<List<FoldingRange>>();
+      register((_) => answers.future);
+      final editor = create('a\nb\nc');
+      final execution = services.commands.execute(
+        FoldingCommands.foldAll.id,
+        editor,
+      );
+      answers.completeError(StateError('no regions'));
+      await execution.completion;
+      expect(errors, [isStateError]);
+      expect(hiddenIn(editor), isEmpty);
+    });
+
+    test('can run a command while it is asked', () async {
+      late final CodeEditor editor;
+      late final CommandExecution execution;
+      register((_) {
+        execution = services.commands.execute(
+          FoldingCommands.foldAll.id,
+          editor,
+        );
+        return const [FoldingRange(1, 2)];
+      });
+      editor = create('a\nb\nc');
+      foldingOf(editor).refresh();
+      await execution.completion;
+      expect(hiddenIn(editor), [2]);
+    });
+
     test('of another language changes nothing', () {
       withTimers((timers) {
         final provider = register((_) => const [FoldingRange(1, 2)]);
@@ -452,6 +589,46 @@ void main() {
   });
 
   group('A listener', () {
+    test('can fold when it hears of the number of regions', () async {
+      final editor = create('a\n  b');
+      CommandExecution? execution;
+      addTearDown(
+        foldingOf(editor).limit.onDidChange
+            .listen(
+              (_) => execution ??= services.commands.execute(
+                FoldingCommands.foldAll.id,
+                editor,
+              ),
+            )
+            .dispose,
+      );
+      foldingOf(editor).refresh();
+      await execution!.completion;
+      expect(hiddenIn(editor), [2]);
+    });
+
+    test('that switches folding on while it is switched off gets one set '
+        'of regions', () {
+      withTimers((timers) {
+        final editor = create('a\n  b');
+        timers.elapse(0);
+        var isOff = false;
+        final listener = editor.onDidChangeDecorations.listen((_) {
+          if (isOff) return;
+          isOff = true;
+          editor.updateOptions(EditorOptions(folding: true));
+        });
+        editor.updateOptions(EditorOptions(folding: false));
+        listener.dispose();
+        timers.elapse(200);
+        expect(isOff, true);
+        expect(shownIn(editor), ['- 1 to 2']);
+        editor.updateOptions(EditorOptions(folding: false));
+        timers.elapse(200);
+        expect(shownIn(editor), isEmpty);
+      });
+    });
+
     test('that unfolds while lines are folded has the last word', () {
       final editor = create(text)..position = const Position(3, 1);
       final model = foldingOf(editor).getModel()! as FoldingModel;
@@ -517,6 +694,9 @@ void main() {
         1,
         [1],
         {'levels': 'a'},
+        {'levels': null},
+        {'direction': null},
+        {'selectionLines': null},
         {'direction': 1},
         {
           'selectionLines': ['a'],
@@ -530,5 +710,69 @@ void main() {
         );
       }
     });
+  });
+
+  test('The keys are those of VS Code', () {
+    const ctrlCmdK = KeyPress(.keyK, ctrlCmd: true);
+    const bindings = FoldingCommands.keyBindings;
+    expect(EditorServices.defaultKeyBindings, containsAll(bindings));
+    expect(
+      {
+        for (final KeyBinding(:command, :keys, :mac, :linux, :weight)
+            in bindings)
+          command.id: [
+            keys,
+            mac,
+            linux,
+            weight == KeyBindingWeight.editorContrib,
+          ],
+      },
+      {
+        for (final (id, keys, mac) in const [
+          (
+            'unfold',
+            [KeyPress(.bracketRight, ctrlCmd: true, shift: true)],
+            [KeyPress(.bracketRight, ctrlCmd: true, alt: true)],
+          ),
+          (
+            'fold',
+            [KeyPress(.bracketLeft, ctrlCmd: true, shift: true)],
+            [KeyPress(.bracketLeft, ctrlCmd: true, alt: true)],
+          ),
+        ])
+          'editor.$id': [keys, mac, null, true],
+        for (final (id, key) in const [
+          ('unfoldRecursively', KeyPress(.bracketRight, ctrlCmd: true)),
+          ('foldRecursively', KeyPress(.bracketLeft, ctrlCmd: true)),
+          ('toggleFold', KeyPress(.keyL, ctrlCmd: true)),
+          (
+            'toggleFoldRecursively',
+            KeyPress(.keyL, ctrlCmd: true, shift: true),
+          ),
+          ('foldAllBlockComments', KeyPress(.slash, ctrlCmd: true)),
+          ('foldAllMarkerRegions', KeyPress(.digit8, ctrlCmd: true)),
+          ('unfoldAllMarkerRegions', KeyPress(.digit9, ctrlCmd: true)),
+          ('foldAllExcept', KeyPress(.minus, ctrlCmd: true)),
+          ('unfoldAllExcept', KeyPress(.equal, ctrlCmd: true)),
+          ('foldAll', KeyPress(.digit0, ctrlCmd: true)),
+          ('unfoldAll', KeyPress(.keyJ, ctrlCmd: true)),
+          ('createFoldingRangeFromSelection', KeyPress(.comma, ctrlCmd: true)),
+          ('removeManualFoldingRanges', KeyPress(.period, ctrlCmd: true)),
+          ('foldLevel1', KeyPress(.digit1, ctrlCmd: true)),
+          ('foldLevel2', KeyPress(.digit2, ctrlCmd: true)),
+          ('foldLevel3', KeyPress(.digit3, ctrlCmd: true)),
+          ('foldLevel4', KeyPress(.digit4, ctrlCmd: true)),
+          ('foldLevel5', KeyPress(.digit5, ctrlCmd: true)),
+          ('foldLevel6', KeyPress(.digit6, ctrlCmd: true)),
+          ('foldLevel7', KeyPress(.digit7, ctrlCmd: true)),
+        ])
+          'editor.$id': [
+            [ctrlCmdK, key],
+            null,
+            null,
+            true,
+          ],
+      },
+    );
   });
 }

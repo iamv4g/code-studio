@@ -116,7 +116,15 @@ class const _FoldLinesCommand(super.id, {required final bool _isCollapsed})
   @override
   ({FoldingArguments arguments})? parseArguments(Object? json) {
     if (json == null) return (arguments: const FoldingArguments());
-    if (json is! Map<Object?, Object?>) return null;
+    if (json is! Map<Object?, Object?> ||
+        // As in VS Code, where only what is not there can be left out.
+        [
+          'levels',
+          'direction',
+          'selectionLines',
+        ].any((name) => json.containsKey(name) && json[name] == null)) {
+      return null;
+    }
     return switch ((
       json['levels'],
       json['direction'],

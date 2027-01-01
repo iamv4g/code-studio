@@ -600,7 +600,7 @@ src/vs/editor/contrib/find/browser/findWidget.ts	IFindController	merged	FindCont
 src/vs/editor/contrib/find/browser/findWidget.ts	ISimpleButtonOpts	omitted		What makes one button of a page. FindBoxButton has the name and the key of each, and FindBoxView shows it.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
 src/vs/editor/contrib/folding/browser/folding.ts	FoldingArguments	value	FoldingArguments	
-src/vs/editor/contrib/folding/browser/folding.ts	FoldingLimitReporter	merged	FoldingLimit	Only the class RangesLimitReporter is one.
+src/vs/editor/contrib/folding/browser/folding.ts	FoldingLimitReporter	merged	FoldingLimit	The class RangesLimitReporter and two object literals are one, and all only tell a number.
 src/vs/editor/contrib/folding/browser/folding.ts	FoldingStateMemento	value	FoldingViewState	Without lineCount and provider, which nobody reads.
 src/vs/editor/contrib/folding/browser/folding.ts	RangeProvider	contract	IRegionProvider	
 src/vs/editor/contrib/folding/browser/folding.ts	SelectedLines	value	SelectedLines	Only toSelectedLines makes one, of the selections of an editor.

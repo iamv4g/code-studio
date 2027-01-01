@@ -1,7 +1,5 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/common/languages.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/folding_model.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/folding_ranges.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/hidden_range_model.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/indent_range_provider.dart';
 

@@ -1,7 +1,5 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/controller/edit_context/clipboard_utils.dart';
-import 'package:donaco/src/editor/common/languages.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/folding_model.dart';
 
 import '../cursor_setup.dart' show createFontInfo;
 import '../scenario.dart';

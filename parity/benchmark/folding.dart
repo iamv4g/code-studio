@@ -2,10 +2,8 @@ import 'package:code_studio_parity/cursor_setup.dart';
 import 'package:code_studio_parity/scenarios/indentation.dart';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/folding_model.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/folding_ranges.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/hidden_range_model.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/indent_range_provider.dart';
-import 'package:donaco/src/editor/contrib/folding/browser/region_provider.dart';
 
 import 'measure.dart';
 

@@ -55,7 +55,9 @@ class FoldingController(final CodeEditor _editor)
   );
 
   void _start() {
-    _folding.value = null;
+    _folding.clearAndLeak()?.dispose();
+    // Who has heard of the end of the old one can have started it again.
+    if (_folding.value != null) return;
     if (!_editor.getOption(.folding)) {
       _textListener.value = null;
       return;
@@ -124,7 +126,8 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
       _editor.onDidChangeLanguage.listen((_) => _changeProvider()),
       _editor.onDidChangeLanguageConfiguration.listen((_) => _changeProvider()),
       _editor.languageFeatures.foldingRange.onDidChange.listen((_) {
-        if (!_findLanguageProviders().equals(_languageProviders)) {
+        if (_languageProviders case final asked?
+            when !_findLanguageProviders().equals(asked)) {
           _changeProvider();
         }
       }),
@@ -158,6 +161,7 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     super.dispose();
     if (_isShown) _setHiddenAreas(const []);
     _isOver = true;
+    _answerCommands();
   }
 
   // region Finding the regions
@@ -173,18 +177,29 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
   /// The next look at the text. Null if none is needed.
   final _next = MutableDisposable<IDisposable>();
 
-  /// An answer that is waited for.
-  ({Future<void> end, CancellationTokenSource source})? _pending;
+  /// The question that is asked now, or whose answer is waited for.
+  CancellationTokenSource? _pending;
 
-  late List<IFoldingRangeProvider> _languageProviders;
+  /// Ends when the regions are those of the text, or when nobody can have them any more.
+  Completer<void>? _commands;
+
+  /// Those that were asked last, or null if none was asked yet.
+  List<IFoldingRangeProvider>? _languageProviders;
   late final _provider = registerDisposable(
     MutableDisposable<IRegionProvider>(),
   );
 
   void _cancel() {
     _next.value = null;
-    _pending?.source.cancel();
+    final pending = _pending;
     _pending = null;
+    pending?.cancel();
+  }
+
+  void _answerCommands() {
+    final commands = _commands;
+    _commands = null;
+    commands?.complete();
   }
 
   void _updateSoon() {
@@ -214,12 +229,12 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
       _editor.services.languageConfigurations,
       _limit,
     );
-    _languageProviders = _findLanguageProviders();
-    return _languageProviders.isEmpty
+    final providers = _languageProviders = _findLanguageProviders();
+    return providers.isEmpty
         ? indentation
         : SyntaxRangeProvider(
             _text,
-            _languageProviders,
+            providers,
             _limit,
             fallback: indentation,
             onDidChange: _updateSoon,
@@ -232,44 +247,44 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
   }
 
   /// Looks at the text now, unless an answer about it is waited for already.
-  Future<void>? _update() {
-    if (_pending case (:final end, source: _)?) return end;
+  ///
+  /// Who is asked can do anything meanwhile, also cancel the question.
+  void _update() {
+    if (_pending != null) return;
     _next.value = null;
     final stopwatch = Stopwatch()..start();
-    final source = CancellationTokenSource();
-    final version = _text.versionId;
-    void show(FoldingRegions? regions) {
-      if (regions == null || !_isShown || version != _text.versionId) return;
-      _delay = _average(_delay, stopwatch.elapsed);
-      _show(regions);
+    final source = _pending = CancellationTokenSource();
+
+    void end([FoldingRegions? regions]) {
+      if (!identical(_pending, source)) return;
+      _pending = null;
+      if (regions != null && _isShown) {
+        _delay = _average(_delay, stopwatch.elapsed);
+        _show(regions);
+      }
+      if (_isCurrent) _answerCommands();
     }
 
-    final FutureOr<FoldingRegions?> answer;
-    try {
-      answer = (_provider.value ??= _createProvider()).compute(source.token);
-    } catch (error, stackTrace) {
+    void fail(Object error, StackTrace stackTrace) {
+      if (!identical(_pending, source)) return;
       onUnexpectedError(error, stackTrace);
-      return null;
+      end();
     }
-    if (answer is! Future<FoldingRegions?>) {
-      show(answer);
-      return null;
+
+    try {
+      final answer = (_provider.value ??= _createProvider()).compute(
+        source.token,
+      );
+      answer is Future<FoldingRegions?>
+          ? answer.then(end, onError: fail)
+          : end(answer);
+    } catch (error, stackTrace) {
+      fail(error, stackTrace);
     }
-    final end = answer.then(
-      (regions) {
-        if (source.token.isCancellationRequested) return;
-        _pending = null;
-        show(regions);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        if (source.token.isCancellationRequested) return;
-        _pending = null;
-        onUnexpectedError(error, stackTrace);
-      },
-    );
-    _pending = (end: end, source: source);
-    return end;
   }
+
+  /// Whether the regions are those of the text, and nobody is asked for others.
+  bool get _isCurrent => _next.value == null && _pending == null;
 
   static Duration _average(Duration last, Duration next) {
     final average = (last * 2 + next) ~/ 3;
@@ -293,16 +308,13 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
   }
 
   FutureOr<FoldingModel?> getModel() {
-    if (_next.value != null || _pending != null) {
-      final version = _text.versionId;
-      if (_update() case final end?) {
-        // Somebody can have cancelled it to ask again for the same text.
-        return end.then(
-          (_) => _isShown && _text.versionId == version ? getModel() : null,
-        );
-      }
-    }
-    return _model;
+    if (!_isCurrent) _update();
+    if (_isCurrent) return _model;
+    // Where the question is cancelled for another one, that is waited for.
+    final version = _text.versionId;
+    return (_commands ??= Completer()).future.then(
+      (_) => _isShown && _text.versionId == version ? _model : null,
+    );
   }
 
   // endregion
@@ -322,6 +334,8 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
   void _followEdit(ModelContentChangedEvent event) {
     _hidden.follow(event);
     _updateSoon();
+    // Who waits wanted the regions of the text before.
+    _answerCommands();
   }
 
   /// Runs while a cursor is where it may not be seen, and never at rest. Who goes from
