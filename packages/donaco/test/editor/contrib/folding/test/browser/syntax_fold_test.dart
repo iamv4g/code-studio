@@ -192,6 +192,18 @@ void main() {
       );
     });
 
+    test('of too many ranges those deeper than 30 levels go first', () {
+      // Each one lies in the one before.
+      List<(int, int)>? keep(int count, int limit) => linesOf(
+        createProvider(createText(80), [
+          () => [for (var i = 1; i <= count; i++) r(i, 81 - i)],
+        ], limit: limit).compute(CancellationToken.none) as FoldingRegions?,
+      );
+      expect(keep(33, 33), hasLength(33));
+      // Of the levels from 0 to 30 each has one, and there is room for one more.
+      expect(keep(33, 32), hasLength(31));
+    });
+
     test('an error of a provider is reported, the others count', () async {
       final errors = <Object>[];
       final previous = errorHandler.unexpectedErrorHandler;
