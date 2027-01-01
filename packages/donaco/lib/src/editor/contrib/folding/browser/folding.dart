@@ -1,0 +1,408 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
+import 'package:meta/meta.dart';
+
+import '../../../../base/common/async.dart';
+import '../../../../base/common/cancellation.dart';
+import '../../../../base/common/errors.dart';
+import '../../../../base/common/lifecycle.dart';
+import '../../../browser/editor_extensions.dart';
+import '../../../browser/stable_editor_scroll.dart';
+import '../../../browser/widget/code_editor/code_editor.dart';
+import '../../../common/config/editor_options.dart';
+import '../../../common/core/position.dart';
+import '../../../common/core/range.dart';
+import '../../../common/languages.dart';
+import '../../../common/model.dart';
+import '../../../common/text_model_events.dart';
+import 'folding_decorations.dart';
+import 'folding_model.dart';
+import 'folding_ranges.dart';
+import 'hidden_range_model.dart';
+import 'indent_range_provider.dart';
+import 'region_provider.dart';
+import 'syntax_range_provider.dart';
+
+/// What is folded in an editor, for its [EditorViewState].
+@immutable
+class const FoldingViewState(
+  final List<FoldMemento> regions, {
+
+  /// They are not folded again when the user has unfolded them.
+  required final bool hasFoldedImports,
+});
+
+/// Folds the lines of the text in one editor.
+class FoldingController(final CodeEditor _editor)
+    extends Disposable
+    implements IEditorContributionWithState<FoldingViewState> {
+  static const contribution = EditorContribution(FoldingController.new);
+
+  this {
+    registerDisposable(_editor.onDidChangeOptions.listen(_followOptions));
+    _start();
+  }
+
+  late final _textListener = registerDisposable(
+    MutableDisposable<IDisposable>(),
+  );
+  late final _folding = registerDisposable(MutableDisposable<_TextFolding>());
+
+  /// How many regions there may be and were found, for an application that says so.
+  late final FoldingLimit limit = registerDisposable(
+    FoldingLimit(() => _editor.getOption(.foldingMaximumRegions)),
+  );
+
+  void _start() {
+    _folding.value = null;
+    if (!_editor.getOption(.folding)) {
+      _textListener.value = null;
+      return;
+    }
+    _textListener.value ??= _editor.onDidChangeText.listen((_) => _start());
+    if (_editor.hasOpenText && !_editor.text.isTooLargeForTokenization) {
+      _folding.value = _TextFolding(_editor, limit);
+    }
+  }
+
+  void _followOptions(ConfigurationChangedEvent event) {
+    if (event.hasChanged(.folding)) {
+      _start();
+    } else {
+      _folding.value?.followOptions(event);
+    }
+  }
+
+  /// The regions of the text as it is now.
+  ///
+  /// It is a future if somebody has to be waited for, such as a provider of the language.
+  /// Null if the text cannot be folded, or if it has changed while it was waited for.
+  FutureOr<FoldingModel?> getModel() => _folding.value?.getModel();
+
+  /// Gives the regions to [change] and shows where the first selection starts then. It is
+  /// a future if [getModel] is one.
+  FutureOr<void> change(void Function(FoldingModel model) change) {
+    void run(FoldingModel? model) {
+      if (model == null) return;
+      change(model);
+      if (_editor.hasOpenText) reveal(_editor.selection.startPosition);
+    }
+
+    final model = getModel();
+    if (model is Future<FoldingModel?>) return model.then(run);
+    run(model);
+  }
+
+  /// Looks at the text again, after regions of the user that were in the way of others have
+  /// gone.
+  void refresh() => _folding.value?.refresh();
+
+  /// Shows [position] if it is not in view.
+  void reveal(Position position) => _editor.reveal(
+    Range.fromPositions(position),
+    place: .centerIfOutsideViewport,
+  );
+
+  @override
+  FoldingViewState? saveViewState() => _folding.value?.save();
+
+  @override
+  void restoreViewState(FoldingViewState state) =>
+      _folding.value?.restore(state);
+}
+
+/// The regions of one text, as long as the editor shows it and folds.
+class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
+    extends Disposable {
+  this {
+    for (final listener in [
+      _text.onDidChangeContent.listen(_followEdit),
+      _editor.onDidChangeTextOptions.listen((event) {
+        if (event.tabSize) updateWhenIdle();
+      }),
+      _editor.onDidChangeLanguage.listen((_) => _changeProvider()),
+      _editor.onDidChangeLanguageConfiguration.listen((_) => _changeProvider()),
+      _editor.languageFeatures.foldingRange.onDidChange.listen((_) {
+        if (!_findLanguageProviders().equals(_languageProviders)) {
+          _changeProvider();
+        }
+      }),
+      _editor.onDidChangeCursor.listen((_) => _followCursor()),
+      _hidden.onDidChange.listen(_hide),
+    ]) {
+      registerDisposable(listener);
+    }
+    updateWhenIdle();
+  }
+
+  final ITextModel _text = _editor.text;
+
+  late final _decorations = FoldingDecorations(_editor, _text);
+  late final _model = registerDisposable(FoldingModel(_text, _decorations));
+  late final _hidden = registerDisposable(HiddenRangeModel(_model));
+
+  /// Whether the imports were folded because of the option `foldingImportsByDefault`.
+  bool _hasFoldedImports = false;
+  bool _isRestoring = false;
+
+  bool _isOver = false;
+
+  /// False when something has come too late.
+  bool get _isShown =>
+      !_isOver && _editor.hasOpenText && identical(_editor.text, _text);
+
+  @override
+  void dispose() {
+    _cancel();
+    super.dispose();
+    if (_isShown) _setHiddenAreas(const []);
+    _isOver = true;
+  }
+
+  // region Finding the regions
+
+  /// While the user types, the text is looked at after a pause.
+  static const _minDelay = Duration(milliseconds: 200);
+  static const _maxDelay = Duration(seconds: 40);
+
+  /// As long as it took to find the regions lately, so that a slow provider is not asked
+  /// more often than it can answer.
+  Duration _delay = _minDelay;
+
+  /// The next look at the text. Null if none is needed.
+  final _next = MutableDisposable<IDisposable>();
+
+  /// An answer that is waited for.
+  ({Future<void> end, CancellationTokenSource source})? _pending;
+
+  late List<IFoldingRangeProvider> _languageProviders;
+  late final _provider = registerDisposable(
+    MutableDisposable<IRegionProvider>(),
+  );
+
+  void _cancel() {
+    _next.value = null;
+    _pending?.source.cancel();
+    _pending = null;
+  }
+
+  void _updateSoon() {
+    _cancel();
+    final timer = Timer(_delay, _update);
+    _next.value = toDisposable(timer.cancel);
+  }
+
+  void updateWhenIdle() {
+    _cancel();
+    _next.value = runWhenGlobalIdle((_) => _update());
+  }
+
+  void _changeProvider() {
+    _provider.value = null;
+    updateWhenIdle();
+  }
+
+  List<IFoldingRangeProvider> _findLanguageProviders() =>
+      _editor.getOption(.foldingStrategy) == .auto
+      ? _editor.languageFeatures.foldingRange.ordered(_text)
+      : const [];
+
+  IRegionProvider _createProvider() {
+    final indentation = IndentRangeProvider(
+      _text,
+      _editor.services.languageConfigurations,
+      _limit,
+    );
+    _languageProviders = _findLanguageProviders();
+    return _languageProviders.isEmpty
+        ? indentation
+        : SyntaxRangeProvider(
+            _text,
+            _languageProviders,
+            _limit,
+            fallback: indentation,
+            onDidChange: _updateSoon,
+          );
+  }
+
+  void refresh() {
+    _cancel();
+    _update();
+  }
+
+  /// Looks at the text now, unless an answer about it is waited for already.
+  Future<void>? _update() {
+    if (_pending case (:final end, source: _)?) return end;
+    _next.value = null;
+    final stopwatch = Stopwatch()..start();
+    final source = CancellationTokenSource();
+    final version = _text.versionId;
+    void show(FoldingRegions? regions) {
+      if (regions == null || !_isShown || version != _text.versionId) return;
+      _delay = _average(_delay, stopwatch.elapsed);
+      _show(regions);
+    }
+
+    final FutureOr<FoldingRegions?> answer;
+    try {
+      answer = (_provider.value ??= _createProvider()).compute(source.token);
+    } catch (error, stackTrace) {
+      onUnexpectedError(error, stackTrace);
+      return null;
+    }
+    if (answer is! Future<FoldingRegions?>) {
+      show(answer);
+      return null;
+    }
+    final end = answer.then(
+      (regions) {
+        if (source.token.isCancellationRequested) return;
+        _pending = null;
+        show(regions);
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (source.token.isCancellationRequested) return;
+        _pending = null;
+        onUnexpectedError(error, stackTrace);
+      },
+    );
+    _pending = (end: end, source: source);
+    return end;
+  }
+
+  static Duration _average(Duration last, Duration next) {
+    final average = (last * 2 + next) ~/ 3;
+    return average < _minDelay
+        ? _minDelay
+        : average > _maxDelay
+        ? _maxDelay
+        : average;
+  }
+
+  void _show(FoldingRegions regions) {
+    StableEditorScroll? scroll;
+    if (!_hasFoldedImports &&
+        _editor.getOption(.foldingImportsByDefault) &&
+        regions.setCollapsedAllOfKind(.imports, isCollapsed: true)) {
+      _hasFoldedImports = true;
+      scroll = StableEditorScroll(_editor);
+    }
+    _model.update(regions, SelectedLines(_editor.selections));
+    scroll?.restore();
+  }
+
+  FutureOr<FoldingModel?> getModel() {
+    if (_next.value != null || _pending != null) {
+      final version = _text.versionId;
+      if (_update() case final end?) {
+        // Somebody can have cancelled it to ask again for the same text.
+        return end.then(
+          (_) => _isShown && _text.versionId == version ? getModel() : null,
+        );
+      }
+    }
+    return _model;
+  }
+
+  // endregion
+
+  // region What the user does
+
+  void followOptions(ConfigurationChangedEvent event) {
+    if (event.hasChanged(.foldingStrategy)) _changeProvider();
+    if (event.hasChanged(.showFoldingControls) ||
+        event.hasChanged(.foldingHighlight)) {
+      _decorations.readOptions();
+      updateWhenIdle();
+    }
+    if (event.hasChanged(.foldingMaximumRegions)) updateWhenIdle();
+  }
+
+  void _followEdit(ModelContentChangedEvent event) {
+    _hidden.follow(event);
+    _updateSoon();
+  }
+
+  /// Runs while a cursor is where it may not be seen, and never at rest. Who goes from
+  /// place to place, as with "Find Next", does not unfold all of them.
+  late final _revealSoon = registerDisposable(
+    RunOnceScheduler(_revealCursors, const Duration(milliseconds: 200)),
+  );
+
+  void _followCursor() {
+    final HiddenRangeModel(:hiddenRanges, :isOutdated, :isHidden) = _hidden;
+    if (hiddenRanges.isNotEmpty &&
+        (isOutdated ||
+            _editor.selections.any(
+              (selection) => isHidden(selection.selectionStartLineNumber),
+            ))) {
+      _revealSoon.schedule();
+    } else if (_revealSoon.isScheduled) {
+      _revealSoon.cancel();
+    }
+  }
+
+  void _revealCursors() {
+    void reveal(FoldingModel? model) {
+      if (model == null || !_isShown) return;
+      final selections = _editor.selections;
+      final hiding = [
+        for (final selection in selections)
+          if (selection.selectionStartLineNumber case final line
+              when _hidden.isHidden(line))
+            ...model.getAllRegionsAtLine(
+              line,
+              (region, _) =>
+                  region.isCollapsed && region.startLineNumber < line,
+            ),
+      ];
+      if (hiding.isEmpty) return;
+      model.toggleCollapseState(hiding);
+      if (!_isShown) return;
+      _editor.reveal(
+        Range.fromPositions(selections.first.position),
+        place: .centerIfOutsideViewport,
+      );
+    }
+
+    final model = getModel();
+    model is Future<FoldingModel?> ? model.then(reveal) : reveal(model);
+  }
+
+  /// Hides the lines in [ranges], and takes the cursors out of them.
+  void _hide(List<Range> ranges) {
+    if (!_isShown) return;
+    if (!_isRestoring) {
+      final selections = _hidden.adjustSelections(_editor.selections);
+      if (selections != null) _editor.selections = selections;
+      // Who has heard of it can have folded something else.
+      if (!_isShown || !identical(ranges, _hidden.hiddenRanges)) return;
+    }
+    _setHiddenAreas(ranges);
+  }
+
+  void _setHiddenAreas(List<Range> ranges) => _editor.viewModel.setHiddenAreas(
+    ranges,
+    source: FoldingController.contribution,
+  );
+
+  // endregion
+
+  FoldingViewState save() => FoldingViewState(
+    _model.getMemento(),
+    hasFoldedImports: _hasFoldedImports,
+  );
+
+  void restore(FoldingViewState state) {
+    _hasFoldedImports = state.hasFoldedImports;
+    if (state.regions.isEmpty) return;
+    _isRestoring = true;
+    try {
+      _model.applyMemento(state.regions);
+    } finally {
+      _isRestoring = false;
+    }
+    _followCursor();
+  }
+}

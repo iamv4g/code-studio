@@ -155,6 +155,19 @@ class PendingWork() {
       _timers.removeAt(0).fire();
     }
   }
+
+  /// Runs all that waits, also what comes to wait meanwhile.
+  void finish() {
+    runMicrotasks();
+    while (_timers.isNotEmpty) {
+      final timers = _timers.toList();
+      _timers.clear();
+      for (final timer in timers) {
+        timer.fire();
+        runMicrotasks();
+      }
+    }
+  }
 }
 
 T runWithTimers<T>(T Function(PendingWork work) run) {

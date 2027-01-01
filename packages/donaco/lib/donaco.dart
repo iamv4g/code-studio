@@ -147,6 +147,12 @@ export 'src/editor/contrib/find/browser/find_controller.dart'
     show FindArguments, FindCommands, FindController, FindField, FindSeed;
 export 'src/editor/contrib/find/browser/find_services.dart';
 export 'src/editor/contrib/find/browser/find_state.dart';
+export 'src/editor/contrib/folding/browser/folding.dart'
+    show FoldingController, FoldingViewState;
+export 'src/editor/contrib/folding/browser/folding_commands.dart'
+    show FoldingArguments, FoldingCommands;
+export 'src/editor/contrib/folding/browser/folding_decorations.dart'
+    show kEditorFoldBackground, kEditorFoldPlaceholderForeground;
 export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
     show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'

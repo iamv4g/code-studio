@@ -35,3 +35,15 @@ Which lines of a text can be folded, and which are.
 
 - **`follow` is upstream's `notifyChangeModelContent`.** The lines are told again after an edit that can have moved them, also when they are the same, as the view model has moved them by itself.
 - **`adjustSelections` gives the new selections or null,** upstream changes the list and says whether it did.
+
+## The controller and its commands (`folding.ts`, `foldingDecorations.ts`)
+
+- **When the text is looked at.** At the opening and after a change of the language or an option it is as soon as nothing else is to be done; upstream waits 300 ms there too. While the user types it is 200 ms after the last key, and longer only for a provider that takes longer; upstream begins with 300 ms. A command right after an edit does not wait for the pause.
+- **A command that waits for a provider is dropped when the text changes,** as in upstream. When only the provider changes it waits for the new one; upstream drops it then too.
+- **Another `foldingMaximumRegions` leaves folded what is folded.** Upstream begins anew and unfolds all.
+- **Another size of a tab is another indentation,** and the regions are found again. Upstream does so only after the next edit.
+- **No timer runs for a cursor that can be seen.** Upstream starts one after each move while anything is folded.
+- **A state that is restored with a cursor in a folded region unfolds it** after 200 ms, as a cursor does that gets there. Upstream does so after the next move or edit.
+- **`IEditorContributionWithState` is a part of an editor whose state is in `EditorViewState`.** Upstream asks each contribution for `saveViewState`.
+- **`FoldingController.setFoldingRangeProviderSelector` is not there.** With it VS Code has the setting `editor.defaultFoldingRangeProvider`. An application that wants one provider registers only that one.
+- **Hidden lines:** the scenario `folding` sets them in upstream even when the regions are the same, see `setHiddenAreas` in [view_model.md](view_model.md).
