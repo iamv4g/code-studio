@@ -127,7 +127,7 @@ class TransformRunner({
   var int _stepsLeft = 2000000,
 
   /// A long text takes more, 8 for each character, but not again for each transform.
-  var int _moreSteps = 16000000,
+  var int _moreSteps = 8000000,
   var int _charactersLeft = 1 << 24,
 }) {
   /// At many cursors it is often the same.

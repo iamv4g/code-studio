@@ -18,7 +18,7 @@ void main() {
             ..resolve(_Always(value)))
           .text;
 
-  /// Far more than it takes, also on a slow machine.
+  /// What one action of the user does takes far less, also on a slow machine.
   void expectSoon(void Function() body) {
     final watch = Stopwatch()..start();
     body();
@@ -99,12 +99,17 @@ void main() {
     });
 
     test('has an expression that takes for ever', () {
+      final text = '${'a' * 50}!';
+      for (final (value, pattern, format) in [
+        (text, '(a+)+b', 'x'),
+        (text, '(a+)+b', r'${1:else}'),
+        ('a' * 100000, '(a*)*(a*)*b', 'x'),
+        ('a' * 2000000, '(a+)+b', 'x'),
+      ]) {
+        expectSoon(() => expect(transform(value, pattern, format), value));
+      }
+      // At many cursors.
       expectSoon(() {
-        final text = '${'a' * 50}!';
-        expect(transform(text, '(a+)+b', 'x'), text);
-        expect(transform(text, '(a+)+b', r'${1:else}'), text);
-        expect(transform('a' * 100000, '(a*)*(a*)*b', 'x'), 'a' * 100000);
-        // The same at many cursors.
         final runner = TransformRunner();
         final endless = Transform.of('(a+)+b', const [])!;
         for (var i = 0; i < 1000; i++) {
