@@ -599,6 +599,18 @@ src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		Th
 src/vs/editor/contrib/find/browser/findWidget.ts	IFindController	merged	FindController	The box gets the only class that has it.
 src/vs/editor/contrib/find/browser/findWidget.ts	ISimpleButtonOpts	omitted		What makes one button of a page. FindBoxButton has the name and the key of each, and FindBoxView shows it.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
+src/vs/editor/contrib/folding/browser/folding.ts	FoldingArguments	value	FoldingArguments	
+src/vs/editor/contrib/folding/browser/folding.ts	FoldingLimitReporter	merged	FoldingLimit	The class RangesLimitReporter and two object literals are one, and all only tell a number.
+src/vs/editor/contrib/folding/browser/folding.ts	FoldingStateMemento	value	FoldingViewState	Without lineCount and provider, which nobody reads.
+src/vs/editor/contrib/folding/browser/folding.ts	RangeProvider	contract	IRegionProvider	
+src/vs/editor/contrib/folding/browser/folding.ts	SelectedLines	value	SelectedLines	Only toSelectedLines makes one, of the selections of an editor.
+src/vs/editor/contrib/folding/browser/foldingModel.ts	FoldingModelChangeEvent	omitted		The event says nothing. No file of upstream that we have reads collapseStateChanged.
+src/vs/editor/contrib/folding/browser/foldingModel.ts	IDecorationProvider	contract	IDecorationProvider	
+src/vs/editor/contrib/folding/browser/foldingModel.ts	ILineMemento	value	FoldMemento	
+src/vs/editor/contrib/folding/browser/foldingRanges.ts	FoldRange	value	FoldRange	
+src/vs/editor/contrib/folding/browser/foldingRanges.ts	ILineRange	omitted		Two numbers. A FoldRange or a FoldingRegion has them.
+src/vs/editor/contrib/folding/browser/indentRangeProvider.ts	PreviousRegion	omitted		A record inside of the function that looks for the regions.
+src/vs/editor/contrib/folding/browser/syntaxRangeProvider.ts	IFoldingRangeData	omitted		A FoldingRange with the rank of its provider. The ranges are sorted without changing the order of equal ones, so the rank is not needed.
 src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.

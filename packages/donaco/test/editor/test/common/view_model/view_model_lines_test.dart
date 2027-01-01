@@ -217,6 +217,32 @@ void main() {
     expect(lines.viewLineCount, 6);
   });
 
+  test('beside hidden lines, decorations of one place are in the order of the numbers in their ids', () {
+    final model = _createModel('1\n2\n3');
+    final lines = _createLines(model)
+      ..setHiddenAreas(const [Range(2, 1, 2, 1)]);
+    // So many that their ids get another digit
+    final ids = model.deltaDecorations(const [], [
+      for (var i = 0; i < 120; i++)
+        ModelDeltaDecoration(
+          range: const Range(1, 1, 1, 2),
+          options: ModelDecorationOptions.empty,
+        ),
+    ]);
+    final found = lines.getDecorationsInRange(
+      const Range(1, 1, 2, 2),
+      ownerId: 0,
+      filterOutValidation: false,
+      filterFontDecorations: false,
+      onlyMinimapDecorations: false,
+      onlyMarginDecorations: false,
+    );
+    expect([
+      for (final ModelDecoration(:id, :range) in found)
+        if (range.startLineNumber == 1) id,
+    ], ids);
+  });
+
   test('all lines cannot be hidden', () {
     final model = _createModel('1\n2\n3');
     final lines = _createLines(model);

@@ -49,6 +49,10 @@ class MouseHandler(
 
   /// The time in milliseconds, from any start.
   required final int Function() _now,
+
+  /// Who uses the editor can hear of the mouse before there is a view, and after it. Without
+  /// them the handler has events of its own.
+  final EditorMouseEvents? _eventsOfEditor,
 }) extends ViewEventHandler {
   final _ClickCounter _clicks = _ClickCounter();
   _Drag? _drag;
@@ -61,7 +65,7 @@ class MouseHandler(
   @override
   void dispose() {
     stop();
-    events.dispose();
+    if (_eventsOfEditor == null) events.dispose();
     _context.removeEventHandler(this);
     super.dispose();
   }
@@ -85,7 +89,7 @@ class MouseHandler(
   }
 
   /// What the mouse does, for who uses the editor.
-  final EditorMouseEvents events = EditorMouseEvents();
+  late final EditorMouseEvents events = _eventsOfEditor ?? EditorMouseEvents();
 
   /// Whether the mouse is over the editor, and nothing else covers it there.
   bool _isOver = false;

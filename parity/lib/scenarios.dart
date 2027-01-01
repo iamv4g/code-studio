@@ -41,6 +41,10 @@ import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
 import 'scenarios/find_controller.dart';
 import 'scenarios/find_model.dart';
+import 'scenarios/folding.dart';
+import 'scenarios/folding_model.dart';
+import 'scenarios/folding_regions.dart';
+import 'scenarios/folding_syntax.dart';
 import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indent_guides.dart';
@@ -224,6 +228,10 @@ const scenarios = <Scenario>[
   RegexSyntaxScenario(),
   FindControllerScenario(),
   FindModelScenario(),
+  FoldingScenario(),
+  FoldingModelScenario(),
+  FoldingRegionsScenario(),
+  FoldingSyntaxScenario(),
   ReplacePatternScenario(),
   TextmateColorsScenario(),
   TextmateLinesScenario(),

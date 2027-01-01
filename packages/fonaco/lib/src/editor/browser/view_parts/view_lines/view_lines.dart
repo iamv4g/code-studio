@@ -391,6 +391,14 @@ class ViewLines(
     return (left: left, right: left + line.width);
   }
 
+  /// Whether what stands for something hidden is there, behind the text of a line.
+  bool hasPlaceholderAt(int lineNumber, double left) =>
+      switch (_lines[lineNumber]) {
+        final line? =>
+          line.text?.hasPlaceholderAt(left - _leftOf(line)) ?? false,
+        null => false,
+      };
+
   /// The column whose cursor is nearest to [left], or null if the line is not in
   /// view.
   int? getColumnAt(int lineNumber, double left) => switch (_lines[lineNumber]) {

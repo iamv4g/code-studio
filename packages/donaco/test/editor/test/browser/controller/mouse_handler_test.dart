@@ -40,7 +40,10 @@ class const _Text(final ViewContext _context) implements IPaintedText {
 }
 
 /// An editor with a mouse, whose frames come when a test asks for them.
-class _Mouse(final TestCodeEditor editor) {
+class _Mouse(
+  final TestCodeEditor editor, {
+  final EditorMouseEvents? _eventsOfEditor,
+}) {
   final List<void Function()> frames = [];
   int now = 1000;
   int frameCount = 0;
@@ -85,6 +88,7 @@ class _Mouse(final TestCodeEditor editor) {
         return toDisposable(() => frames.remove(callback));
       },
       now: () => now,
+      eventsOfEditor: _eventsOfEditor,
     );
   }
 
@@ -174,8 +178,9 @@ void _withMouse(
   String text,
   void Function(_Mouse mouse, TestCodeEditor editor) body, {
   EditorOptions? options,
+  EditorMouseEvents? eventsOfEditor,
 }) => withTestCodeEditor(text, options: options, (editor) {
-  final mouse = _Mouse(editor);
+  final mouse = _Mouse(editor, eventsOfEditor: eventsOfEditor);
   try {
     body(mouse, editor);
   } finally {
@@ -929,6 +934,19 @@ void main() {
           ..tellLeave(input);
         expect(log, isEmpty);
       });
+    });
+
+    test('after the end of the view with the events of the editor', () {
+      final ofEditor = EditorMouseEvents();
+      addTearDown(ofEditor.dispose);
+      for (final given in [null, ofEditor]) {
+        _withMouse('one', eventsOfEditor: given, (mouse, editor) {
+          final log = listen(mouse);
+          mouse.handler.dispose();
+          mouse.handler.events.tellLeave(mouse.at(1, 1));
+          expect(log, given == null ? isEmpty : ['leave']);
+        });
+      }
     });
 
     test('when a menu opens, as each system does it', () {

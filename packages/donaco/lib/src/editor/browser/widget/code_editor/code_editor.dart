@@ -27,6 +27,7 @@ import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
+import '../../view/view_user_input_events.dart';
 import '../../view_parts/content_widgets/content_widgets.dart';
 import '../../view_parts/glyph_margin/glyph_margin.dart';
 import '../../view_parts/overlay_widgets/overlay_widgets.dart';
@@ -51,6 +52,9 @@ class const PasteEvent({
 class const EditorViewState({
   required final List<Selection> selections,
   required final ViewState view,
+
+  /// What the parts of the editor have saved, such as which lines are folded.
+  final Map<EditorContribution<IDisposable>, Object> contributions = const {},
 });
 
 /// A text in an editor.
@@ -168,6 +172,7 @@ class CodeEditor(
     contentWidgets.dispose();
     overlayWidgets.dispose();
     glyphMarginWidgets.dispose();
+    mouseEvents.dispose();
     _shown.detach();
     _forget(_shown);
     _isComposing = false;
@@ -558,6 +563,9 @@ class CodeEditor(
   /// the same numbers of lines.
   final GlyphMarginWidgets glyphMarginWidgets = GlyphMarginWidgets();
 
+  /// What the mouse does on the editor, whatever shows it.
+  final EditorMouseEvents mouseEvents = EditorMouseEvents();
+
   // endregion
 
   // region Options
@@ -677,13 +685,28 @@ class CodeEditor(
 
   /// The cursors and the place that is shown, for [restoreViewState]. A text that
   /// is shown again starts at its top without it.
-  EditorViewState saveViewState() =>
-      EditorViewState(selections: selections, view: viewModel.saveState());
+  EditorViewState saveViewState() => EditorViewState(
+    selections: selections,
+    view: viewModel.saveState(),
+    contributions: {
+      for (final MapEntry(key: contribution, value: part)
+          in _contributions.entries)
+        if (part is IEditorContributionWithState)
+          contribution: ?part.saveViewState(),
+    },
+  );
 
   void restoreViewState(EditorViewState state) {
-    final EditorViewState(:selections, :view) = state;
+    final EditorViewState(:selections, :view, :contributions) = state;
     if (selections.isNotEmpty) {
       viewModel.restoreSelections(selections);
+    }
+    for (final MapEntry(key: contribution, value: saved)
+        in contributions.entries) {
+      if (_contributions[contribution]
+          case final IEditorContributionWithState part) {
+        part.restoreViewState(saved);
+      }
     }
     final (:scrollTop, :scrollLeft) = viewModel.reduceRestoreState(view);
     scrollTo(top: scrollTop.toDouble(), left: scrollLeft.toDouble());

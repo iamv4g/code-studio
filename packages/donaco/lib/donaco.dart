@@ -84,7 +84,11 @@ export 'src/editor/common/languages.dart'
     show
         DocumentHighlight,
         DocumentHighlightKind,
+        FoldingRange,
+        FoldingRangeKind,
+        FoldingRangeProviderDefaults,
         IDocumentHighlightProvider,
+        IFoldingRangeProvider,
         IMultiDocumentHighlightProvider,
         ISelectionRangeProvider,
         ProviderResult,
@@ -147,6 +151,18 @@ export 'src/editor/contrib/find/browser/find_controller.dart'
     show FindArguments, FindCommands, FindController, FindField, FindSeed;
 export 'src/editor/contrib/find/browser/find_services.dart';
 export 'src/editor/contrib/find/browser/find_state.dart';
+export 'src/editor/contrib/folding/browser/folding.dart'
+    show FoldingController, FoldingViewState;
+export 'src/editor/contrib/folding/browser/folding_commands.dart'
+    show FoldingArguments, FoldingCommands;
+export 'src/editor/contrib/folding/browser/folding_decorations.dart'
+    show kEditorFoldBackground, kEditorFoldPlaceholderForeground;
+export 'src/editor/contrib/folding/browser/folding_model.dart'
+    show FoldMemento, FoldingModel;
+export 'src/editor/contrib/folding/browser/folding_ranges.dart'
+    show FoldRange, FoldSource, FoldingRegion, FoldingRegions;
+export 'src/editor/contrib/folding/browser/region_provider.dart'
+    show FoldingLimit;
 export 'src/editor/contrib/indentation/browser/auto_indent_on_paste.dart'
     show AutoIndentOnPaste;
 export 'src/editor/contrib/indentation/browser/indentation.dart'

@@ -50,6 +50,8 @@ Dart 3.14.3 and Node 26.5 on an Apple M1 Pro.
 - **Myers alone, where little has changed in a very long sequence:** 1.3 times as long ahead of time and 1.5 times on the web with 100 changes in 100000 elements, 63 to 97 µs more. It goes along the equal elements once more at the end, because it keeps only the steps, which takes much less memory and is 2.6 to 4.8 times as fast where much has changed. A whole diff of 50000 lines, of which this is a small part, takes less than half as long as upstream.
 - **To make the expressions of a grammar, for its first lines:** a scanner of 25 expressions that sees one line takes 1.11 times as long as upstream ahead of time and 2.09 times on the web, 40 and 390 µs more. With 21 lines it is 0.81 and 1.39 times. Oniguruma compiles in C. Here an expression is compiled when it is first tried, and what is known of it beforehand saves the tries later. See "Which of many expressions matches first". With a pack nothing is compiled, see the next line.
 - **A new grammar with its first line, only when it comes from its JSON:** 1.24 times as long on the web, 0.14 ms more, for the same reason. Of the grammars of VS Code 10 of 26 take longer ahead of time and 16 on the web. With packs none does by more than 0.01 ms. An app that brings its grammars packed has this always, and a grammar that a user adds has it after the first time. See "A grammar from a pack".
+- **To find the regions of a text for the first time, by its indentation:** ahead of time 1.1 times as long in 100,000 lines and 1.6 times in 1000, 0.6 ms and 23 µs more, and on the web 1.3 times in 1000 lines. It also keeps the indentation of each line, which makes each look after an edit 2 to 7000 times as fast. With markers, as in a language that has `#region`, it is 3.6 to 4.1 times ahead of time, 33 ms instead of 9 ms for 100,000 lines, because an expression is asked at each line, see "Regular expressions of the VM". It happens once for a text, and no key waits for all of it: 10,000 lines are read at once, and the others in parts when nothing else is to be done. Only a command that folds right after the opening waits for the rest.
+- **To fold one region and unfold it, with few regions in a large text:** 0.3 µs instead of 0.1 ahead of time and 0.9 on the web. With as many regions as the text has it is 0.8 times as long. Nobody can feel it.
 
 Slower than it was in the port, but not than upstream: `getCharCode` takes 161 ns instead of 67 ns for a character among those typed since the last read, because it joins them. Only the part typed last is read as it is. Upstream takes about 1300 ns.
 - **To make the HTML of a very long line for a copy, ahead of time:** 0.70 ms instead of 0.53 ms for 20000 characters with a token at every fifth. `StringBuffer` takes longer than `+=` of V8 for each part. Ordinary code, in lines of 40 to 80 characters, takes 0.59 ms instead of 0.62 ms for 20000 characters and 2.04 instead of 2.00 ms for 65536, which is the most that a copy makes without being asked for it. With the hard spaces that only Windows needs it takes 0.67 instead of 0.63 ms and 2.7 instead of 2.0 ms. The smallest of 600 times each, in turns with upstream in Node, on an M1 Pro where others worked.
@@ -1873,6 +1875,47 @@ With 1000 cursors, and to type or delete, nothing changed: there the work for ea
 
 - **Convert Indentation to Tabs and a paste that indents what is pasted** were behind in a large text until 2026-12-31, see "Many places changed by one command". The rows of these two are from that day, the others from before.
 - **The indentation of a text that is right** needs an answer of four regular expressions for each line, which is what most of the time goes into. They are slower on the VM than in V8, see "Which of many expressions matches first". So each line is looked at once, and a rule is only asked when its answer counts. The first version, which asked as upstream does, was at 1.35 for the selected lines of a text that is right, and now is at 0.40.
+
+### Regions that can be folded
+
+`folding`, on the second Mac, an Apple M1, 3 runs in turn on 2027-01-01, load 2 to 5, in nanoseconds. The rows without "at most" are the provider by indentation alone: "anew" reads the whole text, the others follow one edit. "At most 5000" and "65000" are the option `foldingMaximumRegions`, and "update" finds the regions after an edit and brings the model and its decorations up to date. "With markers" is a language that has `#region`.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 1000 lines: anew | 39845.1 | 63113.7 | 52118.0 | 1.58 | 1.31 |
+| 1000 lines: after a letter | 41873.5 | 801.5 | 781.2 | 0.02 | 0.02 |
+| 1000 lines: after a line | 43903.1 | 18860.6 | 15258.1 | 0.43 | 0.35 |
+| 1000 lines, at most 5000: update after a letter | 148598.6 | 29394.7 | 23336.1 | 0.20 | 0.16 |
+| 1000 lines, at most 5000: update after a line | 149269.0 | 47430.8 | 37642.3 | 0.32 | 0.25 |
+| 1000 lines, at most 5000: fold all and unfold | 39921.7 | 24489.4 | 19893.4 | 0.61 | 0.50 |
+| 1000 lines, at most 5000: fold one and unfold | 1698.6 | 1419.0 | 1848.3 | 0.84 | 1.09 |
+| 1000 lines, at most 5000, all folded: update after a letter | 224285.3 | 49983.3 | 40984.6 | 0.22 | 0.18 |
+| 1000 lines, at most 5000, all folded: update after a line | 219589.8 | 67109.4 | 53528.4 | 0.31 | 0.24 |
+| 100000 lines: anew | 5958291.8 | 6589000.0 | 5564500.0 | 1.11 | 0.93 |
+| 100000 lines: after a letter | 5973055.5 | 786.2 | 852.4 | 0.00 | 0.00 |
+| 100000 lines: after a line | 5831000.0 | 1885687.5 | 1417136.4 | 0.32 | 0.24 |
+| 100000 lines, at most 5000: update after a letter | 7944406.2 | 470687.5 | 329195.7 | 0.06 | 0.04 |
+| 100000 lines, at most 5000: update after a line | 7962958.3 | 2350642.9 | 1749388.9 | 0.30 | 0.22 |
+| 100000 lines, at most 5000: fold all and unfold | 710807.5 | 448455.9 | 318840.4 | 0.63 | 0.45 |
+| 100000 lines, at most 5000: fold one and unfold | 99.3 | 290.9 | 858.9 | 2.93 | 8.65 |
+| 100000 lines, at most 5000, all folded: update after a letter | 10349458.5 | 877527.8 | 657136.4 | 0.08 | 0.06 |
+| 100000 lines, at most 5000, all folded: update after a line | 10344750.0 | 2757750.0 | 2006562.5 | 0.27 | 0.19 |
+| 100000 lines, at most 65000: update after a letter | 21972187.5 | 2795666.7 | 2357714.3 | 0.13 | 0.11 |
+| 100000 lines, at most 65000: update after a line | 21702729.0 | 5109000.0 | 4050500.0 | 0.24 | 0.19 |
+| 100000 lines, at most 65000: fold all and unfold | 5588500.0 | 3006400.0 | 2486333.3 | 0.54 | 0.44 |
+| 100000 lines, at most 65000: fold one and unfold | 143599.0 | 112708.3 | 122442.1 | 0.78 | 0.85 |
+| 100000 lines, at most 65000, all folded: update after a letter | 38207187.5 | 5817500.0 | 3956125.0 | 0.15 | 0.10 |
+| 100000 lines, at most 65000, all folded: update after a line | 37848500.0 | 7894500.0 | 5321666.7 | 0.21 | 0.14 |
+| 1000 lines with markers: anew | 80595.5 | 333236.0 | 96621.0 | 4.13 | 1.20 |
+| 1000 lines with markers: after a letter | 80831.4 | 1248.1 | 1034.4 | 0.02 | 0.01 |
+| 1000 lines with markers: after a line | 82991.2 | 19193.5 | 15309.5 | 0.23 | 0.18 |
+| 100000 lines with markers: anew | 9089448.0 | 32962000.0 | 9573250.0 | 3.63 | 1.05 |
+| 100000 lines with markers: after a letter | 9136573.0 | 1236.7 | 1033.7 | 0.00 | 0.00 |
+| 100000 lines with markers: after a line | 9185906.2 | 1884625.0 | 1427863.6 | 0.21 | 0.16 |
+
+- **After a letter in 100,000 lines** the regions are right in 0.5 ms instead of 7.9 ms, and in 0.9 instead of 10.3 ms when all is folded. Only the edited lines are read, and only the decorations that are wrong are replaced. See [folding.md](folding.md).
+- **After a new line** each region below it is at another line, so all of them are made again. The indentation of the other lines is known.
+- **The first reading, and folding one region,** see "Behind upstream for a reason".
 
 ### Providers for a text
 

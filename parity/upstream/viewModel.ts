@@ -26,7 +26,7 @@ import './cutCursors.js';
 import { describeViewLine } from './lineProjection.js';
 import { deleteLines, recompute, useWidthOfSpaces } from './linesLayout.js';
 import { useRuleOfLastLine } from './guideRules.js';
-import { asIfOthersWereHidden, withoutHidingAll } from './viewModelLines.js';
+import { asIfOthersWereHidden, sortByIds, withoutHidingAll } from './viewModelLines.js';
 import { tokenizer } from './viewDecorations.js';
 
 // VS Code takes a line for one of ASCII when the file has nothing else, also when
@@ -371,6 +371,8 @@ export function correct(viewModel: ViewModel): void {
 		mappingChanged = false;
 		onDidChangeContentOrInjectedText.call(viewModel, e);
 	};
+
+	sortByIds(lines);
 
 	// When all lines of the view are gone, it shows the first of the text again, but tells nobody.
 	const { acceptVersionId } = lines;

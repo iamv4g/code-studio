@@ -77,4 +77,32 @@ void main() {
       expect(styleOf('wordHighlight', type)!.withoutFocus, isNull);
     }
   });
+
+  test('the signs of folding have the colors of the theme', () {
+    for (final (className, isCollapsed, isAlways) in const [
+      ('codicon-folding-expanded', false, false),
+      ('codicon-folding-manual-expanded', false, false),
+      ('codicon-folding-collapsed', true, true),
+      ('codicon-folding-manual-collapsed', true, true),
+    ]) {
+      final style = styleOf(className, .dark)!;
+      expect(style.arrow!.isCollapsed, isCollapsed, reason: className);
+      expect(style.arrow!.color?.toARGB32(), 0xFFC5C5C5, reason: className);
+      expect(style.showsArrowAlways, isAlways, reason: className);
+    }
+    final always = styleOf('alwaysShowFoldIcons', .dark)!;
+    final merged = always.merge(styleOf('codicon-folding-expanded', .dark)!);
+    expect(merged.arrow!.isCollapsed, isFalse);
+    expect(merged.showsArrowAlways, isTrue);
+    expect(
+      styleOf('folded-background', .dark)!.background!.a,
+      closeTo(0.3, 0.01),
+    );
+
+    final theme = DefaultColorTheme(colorRegistry, .dark);
+    final dots = contributedTextStyle('inline-folded', theme)!;
+    expect(dots.color?.toARGB32(), 0xFF808080);
+    expect(dots.placeholder, (text: '\u22EF', margin: 0.2));
+    expect(contributedTextStyle('other', theme), isNull);
+  });
 }
