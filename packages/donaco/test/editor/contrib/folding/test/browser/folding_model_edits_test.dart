@@ -167,11 +167,105 @@ void main() {
     edit(.insert(const Position(2, 4), 'x'));
     expect(changes, 0);
     expect(provider.shown, provider.expectedFor(model.regions));
+    // Another first line, as long as before
+    edit(const SingleEditOperation(range: Range(4, 1, 4, 2), text: 'y'));
+    expect(changes, 0);
     // Its decoration begins in front of the letter now, and the region behind it.
     edit(const SingleEditOperation(range: Range(1, 2, 1, 2), text: 'x'));
     expect(changes, 1);
     expect(provider.shown, provider.expectedFor(model.regions));
   });
+
+  group('The model asks for no decoration', () {
+    late TextModel text;
+    late _CountingText counting;
+    late FoldingModel model;
+
+    /// How often it has asked to find its regions again.
+    int asked() {
+      counting.asked = 0;
+      model.update(regionsOf(text));
+      return counting.asked;
+    }
+
+    void start() {
+      text = open('a\n  b\n  c\n  d\ne\n  f');
+      counting = _CountingText(text);
+      model = createModel(counting, _OwnDecorations(text))
+        ..update(regionsOf(text));
+    }
+
+    setUp(start);
+
+    /// Each in another line than the one before.
+    void edit(int times) {
+      for (var i = 0; i < times; i++) {
+        text.applyEdits([.insert(Position(2 + i % 2, 4), 'x')]);
+      }
+    }
+
+    test('up to a number of edits', () {
+      edit(1);
+      expect(asked(), 0);
+      edit(16);
+      expect(asked(), 0);
+      edit(17);
+      expect(asked(), greaterThan(0));
+      // And again when all was found anew
+      edit(1);
+      expect(asked(), 0);
+    });
+
+    test('however many letters come in one line', () {
+      for (var i = 0; i < 40; i++) {
+        text.applyEdits([.insert(const Position(2, 1), ' ')]);
+      }
+      expect(asked(), 0);
+    });
+
+    test('because of another end of the lines', () {
+      edit(16);
+      text.pushEol(.crlf);
+      expect(asked(), 0);
+    });
+
+    test('when it was asked for regions before it heard of the edit', () {
+      text = open('a\n  b\n  c\n  d\ne\n  f');
+      counting = _CountingText(text);
+      late final listener = text.onDidChangeContent.listen((_) {
+        model.update(regionsOf(text));
+      });
+      addTearDown(() => listener.dispose());
+      listener;
+      model = createModel(counting, _OwnDecorations(text))
+        ..update(regionsOf(text));
+      edit(1);
+      listener.dispose();
+      edit(1);
+      expect(asked(), 0);
+    });
+  });
+
+  test(
+    'regions that were found between two edits move with the second only',
+    () {
+      final text = open('a\n  b\nc\n  d');
+      final model = createModel(text)..update(regionsOf(text));
+      text.pushEditOperations(null, [.insert(const Position(1, 1), 'x\n')], (
+        _,
+      ) {
+        // Nobody has heard of the first edit yet.
+        model
+          ..update(regionsOf(text))
+          ..toggleCollapseState([model.regions.toRegion(1)]);
+        text.applyEdits([.insert(const Position(1, 1), 'y\n')]);
+        return null;
+      });
+      expect(text.getLinesContent(), ['y', 'x', 'a', '  b', 'c', '  d']);
+      final state = model.getMemento().single;
+      expect((state.startLineNumber, state.endLineNumber), (5, 6));
+    },
+  );
 
   group('A state', () {
     test('has the checksum of VS Code', () {
@@ -345,6 +439,21 @@ class _OwnDecorations(final TextModel _text) implements IDecorationProvider {
       if (regions.isCollapsed(i)) hiddenEnd = max(hiddenEnd, end);
     }
     return result..sort();
+  }
+}
+
+/// Counts how often somebody asks where a decoration is.
+class _CountingText(super._text) extends _SilentText {
+  int asked = 0;
+
+  @override
+  Event<ModelContentChangedEvent> get onDidChangeContent =>
+      _text.onDidChangeContent;
+
+  @override
+  Range? getDecorationRange(String id) {
+    asked++;
+    return super.getDecorationRange(id);
   }
 }
 
