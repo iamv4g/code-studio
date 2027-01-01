@@ -1,0 +1,24 @@
+# contrib/snippet
+
+A snippet is text from outside: from a user, an extension or a language server. Nothing in it may hang the editor or throw.
+
+## What a snippet is read as (`snippetParser.ts`)
+
+- **`Marker` is sealed**, and only `Placeholder`, `Variable` and `TextmateSnippet` have children. A `Choice` has its texts as strings. `Transform` and `FormatString` are no markers, because they never lie in the text: a transform is a constant with its parts, in `snippet_transform.dart`. `text` is what `toString` is upstream.
+- **What is deeper than 100 placeholders is text.** Upstream goes one call deeper for each and ends with an error at some thousands.
+- **Placeholders with the same number take over at most 100,000 parts and 16 million characters from each other.** `${1:$2$2}${2:$3$3}` and so on doubles with each one: upstream takes all memory with a snippet of 300 characters. What is beyond the limit stays empty, and can still be typed in.
+- **With five tokens read for each that is there, `/` begins no transform anymore.** A snippet that begins thousands of transforms without an end was read from each of them to the end.
+- **A number above 2^53 - 1 is that number.** Upstream rounds it, and some become the same.
+- **A fragment (`parseFragment`) is not joined with the text before it.** Upstream joins them, and then does not find its first text among what was added, so that its second line is not indented.
+- **`toTextmateString` keeps all flags of a transform**, and writes `\` before what would end it. Upstream writes only `i` and `g`. As upstream it joins a placeholder with a digit behind it: `${1}2` becomes `$12`.
+
+## Transforms
+
+- **An expression ends before a user has to wait.** A `RegExp` cannot be stopped. So `BoundedExpression` finds the match itself, with its groups, one step after another, and gives up when there are too many. A `RegExp` is asked only for a single character or place. All transforms of one action have 2 million steps together, and up to 8 million more for long texts, 8 for each character; what they write is at most 16 million characters. Beyond that a text stays as it is. An expression that takes for ever ends after 30 ms. The worst that we know takes 0.2 s, and 0.8 s on the web, with a text of 1 MB.
+- The budget of the find box is not enough here: it looks at the expression alone and takes the worst text, and would refuse `^(\s*)(.*)$` for a selection of 50 lines.
+- It is slower than a `RegExp` where that does not go back, but not so that a user notices: a transform of a file name takes 1 µs, one of 20,000 lines with `^(\s*)(.*)$` 23 ms, on an M1 Pro.
+- `BoundedExpression` knows all that Dart's `RegExp` does, also flags for a part, `(?i:a)`. Its test compares the match and the groups of 4000 random expressions. One difference is left: `\B` with `u` between the two halves of a character. Something new that it does not know leaves the text as it is.
+- **`kebabcase` loses no letter.** VS Code makes `5-parser` of `HTML5Parser` and `foo-x` of `foo.BAR.x`, and leaves out letters without case beside others. Where it loses none the result is that of VS Code, with the signs that it keeps: `c#`, `c++`, `readme.`.
+- **A transform of a mirrored placeholder keeps its flags.** Upstream's copy has only `i` and `g`, so that `m`, `s` and `u` are gone at the second place. With `y` each text is searched from its beginning; upstream goes on where the last one ended.
+- **`v` is taken for `u`,** because Dart has no `v`.
+- Case does not depend on the language of the system: `i` becomes `I` in Turkish too.

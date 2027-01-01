@@ -180,6 +180,8 @@ export 'src/editor/contrib/multicursor/browser/multicursor.dart'
 export 'src/editor/contrib/multicursor/browser/selection_highlighter.dart';
 export 'src/editor/contrib/smart_select/browser/smart_select.dart'
     show SmartSelectCommands;
+export 'src/editor/contrib/snippet/browser/snippet_parser.dart'
+    show Choice, SnippetParser;
 export 'src/editor/contrib/word_highlighter/browser/word_highlighter.dart';
 export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
     show WordPartCommands;
