@@ -206,11 +206,7 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
       search: search,
       wordSeparators: wordSeparators,
       finder: finder,
-      places: finder.findNear(
-        getPartsInView(_editor),
-        _editor.position,
-        hasMore: isMoreInView,
-      ),
+      places: finder.findNear(getPartsInView(_editor), _editor.position),
     );
   }
 

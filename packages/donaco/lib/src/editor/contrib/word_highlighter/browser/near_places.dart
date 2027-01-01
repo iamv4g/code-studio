@@ -81,14 +81,7 @@ class PlaceSearch(
   /// [view] has the parts of the text that an editor shows, with nothing between them but
   /// what it does not show. If there are too many places in these parts alone, those
   /// nearest to [cursor] count.
-  ///
-  /// With [hasMore] there are most likely more than [kMaxPlaces], so that they are not
-  /// counted first.
-  NearPlaces findNear(
-    List<Range> view,
-    Position cursor, {
-    bool hasMore = false,
-  }) {
+  NearPlaces findNear(List<Range> view, Position cursor) {
     final start = view.first.startPosition;
     final end = view.last.endPosition;
     final textEnd = _text.fullModelRange.endPosition;
@@ -101,7 +94,7 @@ class PlaceSearch(
     }
 
     var places = _needsWholeText ? _all : _find(from, to);
-    var canBeFew = !hasMore;
+    var canBeFew = true;
     while (places.length <= kMaxPlaces &&
         (from != _textStart || to != textEnd)) {
       final length = _lengthOf(from, to);
@@ -201,7 +194,7 @@ class PlaceSearch(
   Range? findNext(Position position) {
     final textEnd = _text.fullModelRange.endPosition;
     var from = _startAt(position);
-    for (var length = _firstLength; from != textEnd; length *= 2) {
+    for (var length = _firstLength; from != textEnd; length += length) {
       final to = _endAt(_text.modifyPosition(from, length));
       final next = _find(
         from,
@@ -237,8 +230,8 @@ class PlaceSearch(
     Range? Function(List<Range> places) pick,
   ) {
     // With a place that begins at the position
-    var to = _endAt(_text.modifyPosition(position, 1));
-    for (var length = _firstLength; to != _textStart; length *= 2) {
+    var to = _endAt(_text.modifyPosition(position, _searchString.length));
+    for (var length = _firstLength; to != _textStart; length += length) {
       final from = _startAt(_text.modifyPosition(to, -length));
       final place = pick(_find(from, to));
       if (place != null) return place;
@@ -270,7 +263,7 @@ class PlaceSearch(
     }
     // Two letters can be the same in more ways than [String.toLowerCase] knows.
     if (!_matchCase && _searchString.codeUnits.any((char) => char > 0x7f)) {
-      return _searchString.length == 1;
+      return false;
     }
     final text = _matchCase ? _searchString : _searchString.toLowerCase();
     for (var i = 1; i < text.length; i++) {
@@ -279,10 +272,12 @@ class PlaceSearch(
     return true;
   }();
 
-  /// Where a place can begin that goes on behind [position]. The end of a line can have
-  /// two characters.
+  /// As far as a place can reach, as the end of a line can have two characters.
+  late final int _maxPlaceLength = 2 * _searchString.length;
+
+  /// Where a place can begin that goes on behind [position].
   Position _startAbove(Position position) =>
-      _startAt(_text.modifyPosition(position, -2 * _searchString.length));
+      _startAt(_text.modifyPosition(position, -_maxPlaceLength));
 
   Position _startAt(Position position) {
     final Position(:lineNumber, :column) = position;
@@ -300,17 +295,16 @@ class PlaceSearch(
   }
 
   /// The places that begin from [from] on and before [to].
-  List<Range> _find(Position from, Position to, {int limit = _noLimit}) {
+  List<Range> _find(Position from, Position to, {int? limit}) {
     if (!from.isBefore(to)) return const [];
     return [
       for (final FindMatch(:range) in _text.findMatches(
         _searchString,
         searchScope: [
-          // With the characters beside them, to see what is a whole word. The end of a
-          // line can have two.
+          // With the characters beside them, to see what is a whole word.
           .fromPositions(
             _text.modifyPosition(from, -1),
-            _text.modifyPosition(to, 2 * _searchString.length),
+            _text.modifyPosition(to, _maxPlaceLength),
           ),
         ],
         isRegex: false,
@@ -318,15 +312,13 @@ class PlaceSearch(
         wordSeparators: _wordSeparators,
         captureMatches: false,
         // One more can begin at the character before.
-        limitResultCount: limit + 1,
+        limitResultCount: (limit ?? _text.getValueLength()) + 1,
       ))
         if (from.isBeforeOrEqual(range.startPosition) &&
             range.startPosition.isBefore(to))
           range,
     ];
   }
-
-  static const _noLimit = 1 << 30;
 }
 
 /// The parts of the text in which an editor shows something.
@@ -341,45 +333,40 @@ List<Range> getPartsInView(CodeEditor editor) {
   if (parts.every((part) => lengthOf(part) <= kMaxColumnsInView)) return parts;
 
   final result = <Range>[];
-  for (final Range(
-        :startPosition,
-        :endPosition,
-        :startLineNumber,
-        :startColumn,
-        :endLineNumber,
-        :endColumn,
-      )
-      in parts) {
-    var start = startPosition;
-    for (var line = startLineNumber; line <= endLineNumber; line++) {
-      final from = line == startLineNumber ? startColumn : 1;
-      final to = line == endLineNumber
-          ? endColumn
-          : text.getLineMaxColumn(line);
-      if (to - from <= kMaxColumnsInView) continue;
+  final converter = editor.viewModel.coordinatesConverter;
+  for (final part in parts) {
+    var start = part.startPosition;
+    for (var line = start.lineNumber; line <= part.endLineNumber; line++) {
+      final end = text.getLineMaxColumn(line);
+      // Of a line that is wrapped only what is shown is in the part.
+      if (end <= kMaxColumnsInView ||
+          converter.getModelLineViewLineCount(line) > 1) {
+        continue;
+      }
       // It stays the same for most moves of the cursor.
       final center = cursor.lineNumber == line
-          ? max(from, cursor.column - cursor.column % _kColumnsAround)
-          : from;
-      final shownFrom = max(from, center - _kColumnsAround);
-      final shownTo = Position(line, min(to, center + 2 * _kColumnsAround));
-      if (shownFrom == from) {
-        result.add(.fromPositions(start, shownTo));
-      } else {
-        if (start.lineNumber < line) {
-          result.add(
-            .fromPositions(
-              start,
-              Position(line - 1, text.getLineMaxColumn(line - 1)),
-            ),
-          );
-        }
-        result.add(.fromPositions(Position(line, shownFrom), shownTo));
+          ? cursor.column - cursor.column % _kColumnsAround
+          : 0;
+      if (start.lineNumber < line) {
+        result.add(
+          .fromPositions(
+            start,
+            Position(line - 1, text.getLineMaxColumn(line - 1)),
+          ),
+        );
       }
+      result.add(
+        Range(
+          line,
+          max(1, center - _kColumnsAround),
+          line,
+          min(end, center + 2 * _kColumnsAround),
+        ),
+      );
       start = Position(line + 1, 1);
     }
-    if (start.lineNumber <= endLineNumber) {
-      result.add(.fromPositions(start, endPosition));
+    if (start.lineNumber <= part.endLineNumber) {
+      result.add(.fromPositions(start, part.endPosition));
     }
   }
   return result;

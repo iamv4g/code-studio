@@ -196,9 +196,6 @@ class _Search(
   Set<ITextModel> _textsWithWord = const {};
   late String _wordText;
 
-  /// Whether the text that was looked through last has more places than can be marked.
-  bool _isCutOff = false;
-
   void lookForWord(List<ITextModel> texts) {
     _textsWithWord = {...texts};
     _wordText = this.texts.first.getValueInRange(word);
@@ -264,12 +261,7 @@ class _Search(
       matchCase: true,
       wordSeparators: kUsualWordSeparators,
     );
-    final places = search.findNear(
-      getPartsInView(editor),
-      editor.position,
-      hasMore: _isCutOff,
-    );
-    _isCutOff = !places.isComplete;
+    final places = search.findNear(getPartsInView(editor), editor.position);
     final decorations = [
       for (final range in places.ranges)
         ModelDeltaDecoration(
@@ -480,7 +472,9 @@ class WordHighlighter(
   late final _watcher = registerDisposable(
     NearPlacesWatcher(_editor, () {
       // In a text that has changed they stay where they are, as all others.
-      if (_shared.search?.isFor(_editor.text) ?? false) _show();
+      if (_shared.search case final search? when search.isFor(_editor.text)) {
+        _show();
+      }
     }),
   );
   bool _isMoving = false;
