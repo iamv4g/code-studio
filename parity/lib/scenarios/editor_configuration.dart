@@ -380,6 +380,13 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'doubleClickSelectsBlock': boolean,
     'scrollOnMiddleClick': boolean,
     'selectionClipboard': boolean,
+    'selectionHighlight': boolean,
+    'selectionHighlightMaxLength': () =>
+        _oneOf(rng, [-1, 0, 1, 200, '30', 'x']),
+    'selectionHighlightMultiline': boolean,
+    'occurrencesHighlight': () => _oneOf(rng, [
+      ...['off', 'singleFile', 'multiFile', 'x', true, false],
+    ]),
     'selectOnLineNumbers': boolean,
     'selectedTextMatchMode': () => _oneOf(rng, [
       ...['findOptions', 'caseSensitive', 'caseInsensitive', 'x'],

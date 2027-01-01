@@ -44,6 +44,36 @@ DecorationStyle? contributedBoxStyle(String className, IColorTheme theme) =>
         border: kEditorRangeHighlightBorder,
         styleInHighContrast: .dotted,
       ),
+      'selectionHighlight' => _frame(
+        theme,
+        background: kEditorSelectionHighlight,
+        border: kEditorSelectionHighlightBorder,
+        styleInHighContrast: .dotted,
+        withoutFocus: DecorationStyle(
+          background: theme
+              .getColor(kEditorSelectionHighlight)
+              ?.fade(0.5)
+              .toUi(),
+        ),
+      ),
+      'wordHighlight' => _frame(
+        theme,
+        background: kEditorWordHighlightBackground,
+        border: kEditorWordHighlightBorder,
+        styleInHighContrast: .dotted,
+      ),
+      'wordHighlightStrong' => _frame(
+        theme,
+        background: kEditorWordHighlightStrongBackground,
+        border: kEditorWordHighlightStrongBorder,
+        styleInHighContrast: .dotted,
+      ),
+      'wordHighlightText' => _frame(
+        theme,
+        background: kEditorWordHighlightTextBackground,
+        border: kEditorWordHighlightTextBorder,
+        styleInHighContrast: .dotted,
+      ),
       _ => null,
     };
 
@@ -54,6 +84,7 @@ DecorationStyle _frame(
   double borderWidth = 1,
   DecorationLineStyle styleInHighContrast = .solid,
   bool hasLinesOutside = false,
+  DecorationStyle? withoutFocus,
 }) {
   final line = switch (theme.getColor(border)) {
     final color? => DecorationLine(
@@ -70,5 +101,6 @@ DecorationStyle _frame(
     right: line,
     bottom: line,
     hasLinesOutside: hasLinesOutside,
+    withoutFocus: withoutFocus,
   );
 }

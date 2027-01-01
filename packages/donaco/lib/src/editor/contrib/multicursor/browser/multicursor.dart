@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 
+import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
 import '../../../../base/common/uint.dart';
 import '../../../browser/editor_extensions.dart';
@@ -53,14 +54,41 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
 
   _Session? _session;
 
+  final _onDidEndSession = Emitter<void>();
+
+  /// [selectedText] can be another one now.
+  Event<void> get onDidEndSession => _onDidEndSession.event;
+
   /// What it listens to while there is a session.
   late final _listeners = registerDisposable(DisposableStore());
 
   bool _isSelecting = false;
 
+  this {
+    // From the beginning on: who listens later than this does not find a session that is
+    // over.
+    registerDisposable(
+      _editor.onDidChangeCursor.listen((_) {
+        if (!_isSelecting) _end();
+      }),
+    );
+    registerDisposable(_editor.onDidChangeText.listen((_) => _end()));
+    registerDisposable(
+      _editor.onDidChangeTextFocus.listen((hasFocus) {
+        if (!hasFocus || !_usesFindOptions) _end();
+      }),
+    );
+    registerDisposable(
+      _editor.onDidChangeOptions.listen((event) {
+        if (event.hasChanged(.selectedTextMatchMode)) _end();
+      }),
+    );
+  }
+
   @override
   void dispose() {
     _end();
+    _onDidEndSession.dispose();
     super.dispose();
   }
 
@@ -96,6 +124,7 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
         ? const _BoxSession()
         : _sessionFromText(state);
     if (session == null) return null;
+    _session = session;
     if (session case _TextSession(:final search, :final isolatesOptions)) {
       state.change(
         searchString: state.isRegex && !isolatesOptions
@@ -106,28 +135,13 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
         isRegexOverride: isolatesOptions ? false : null,
         moveCursor: false,
       );
-      // Who hears of it can show another text.
-      if (!_editor.hasOpenText) return null;
+      // Who hears of it can move the cursors or show another text.
+      if (_session != session) return null;
     }
-    _listeners
-      ..add(
-        _editor.onDidChangeCursor.listen((_) {
-          if (!_isSelecting) _end();
-        }),
-      )
-      ..add(_editor.onDidChangeText.listen((_) => _end()))
-      ..add(
-        _editor.onDidChangeTextFocus.listen((hasFocus) {
-          if (!hasFocus || !_usesFindOptions) _end();
-        }),
-      )
-      ..add(
-        _editor.onDidChangeOptions.listen((event) {
-          if (event.hasChanged(.selectedTextMatchMode)) _end();
-        }),
-      )
-      ..add(state.onDidChange.listen((event) => _onFindChanged(state, event)));
-    return _session = session;
+    _listeners.add(
+      state.onDidChange.listen((event) => _onFindChanged(state, event)),
+    );
+    return session;
   }
 
   _TextSession? _sessionFromText(FindReplaceState state) {
@@ -153,6 +167,36 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
       word: word,
       followsBox: _usesFindOptions,
     );
+  }
+
+  /// What the next match would be looked for with, if something is selected and the find
+  /// box does not have its own text for it. Null also if that is longer than [maxLength].
+  SelectedTextSearch? selectedText({int? maxLength}) {
+    bool isTooLong(int length) => maxLength != null && length > maxLength;
+
+    switch (_session) {
+      case _BoxSession():
+        return null;
+      case _TextSession(:final search, :final word):
+        return word != null || isTooLong(search.text.length) ? null : search;
+      case null:
+    }
+    final state = _find?.state;
+    if (state == null || _isInBox(_editor, state)) return null;
+    final selections = _editor.selections;
+    final selection = selections.first;
+    if (selection.isEmpty ||
+        isTooLong(_text.getValueLengthInRange(selection, .lf))) {
+      return null;
+    }
+    final (:wholeWord, :matchCase) = _optionsForSelection(state);
+    return selectSameText(_text, selections, matchCase: matchCase)
+        ? (
+            text: _text.getValueInRange(selection, .lf),
+            wholeWord: wholeWord,
+            matchCase: matchCase,
+          )
+        : null;
   }
 
   Range? _wordAt(Position position) => switch (getConfiguredWordAtPosition(
@@ -183,6 +227,7 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
             wholeWord: state.wholeWord,
             matchCase: state.matchCase,
           ), followsBox: true);
+          _onDidEndSession.fire(null);
         } else if (event.has(.isRevealed) ||
             event.has(.searchString) ||
             event.has(.isRegex) ||
@@ -199,12 +244,14 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
 
   void _end() {
     final session = _session;
+    if (session == null) return;
     // Before the find box hears of it, and with it who shows the matches.
     _session = null;
     _listeners.clear();
     if (session case _TextSession(isolatesOptions: true)) {
       _find?.state.change(moveCursor: false);
     }
+    _onDidEndSession.fire(null);
   }
 
   // endregion

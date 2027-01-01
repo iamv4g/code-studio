@@ -999,3 +999,4 @@ packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	_fin
 packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	_findMatches: matches.length > _limit => matches.length >= _limit #1	With exactly as many, these are all matches. One at the place is among them then, and is not added.
 packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	_findMatches: 0 => 1 #1	_selectAll puts the match at the place first, wherever it stands in the list.
 packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	_selectAll: 1 => 2 #1	Then there is one match more than it takes to tell the user of the limit. The editor cuts both off.
+packages/donaco/lib/src/editor/contrib/multicursor/browser/selection_highlighter.dart	_find: false => true #2	captureMatches: only the ranges of the matches are read.

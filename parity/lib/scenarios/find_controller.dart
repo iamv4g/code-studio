@@ -127,17 +127,20 @@ class _Clipboard(var String _text) implements IFindClipboard {
 
 /// An editor with the commands of the find box, and what happens to it.
 class FindControllerRun(
-  final Map<String, Object?> _input,
+  final Map<String, Object?> input,
   final PendingWork _work,
 ) {
   final _store = DisposableStore();
   final List<Object?> _log = [];
-  late final _clipboard = _Clipboard(_input['clipboard']! as String);
+  late final _clipboard = _Clipboard(input['clipboard']! as String);
   final _memory = FindMemory();
 
   /// What [step] is for a scenario with more than the find box. Returns whether it is one.
   bool doStep(CodeEditor editor, FindController find, List<Object?> step) =>
       false;
+
+  /// Before the first step.
+  void prepare(CodeEditor editor) {}
 
   /// The keyboard goes to a [field] of the box or, without one, to the text.
   void onFocus(CodeEditor editor, FindField? field) {}
@@ -149,7 +152,7 @@ class FindControllerRun(
 
   Object? run() {
     final [isRegex, wholeWord, matchCase, preserveCase] =
-        (_input['choices']! as List<Object?>).cast<bool>();
+        (input['choices']! as List<Object?>).cast<bool>();
     _memory.choices = (
       isRegex: isRegex,
       wholeWord: wholeWord,
@@ -165,14 +168,14 @@ class FindControllerRun(
       ),
     );
     final texts = [
-      for (final text in _input['texts']! as List<Object?>)
+      for (final text in input['texts']! as List<Object?>)
         services.createText(text! as String, options: editorTextOptions),
     ];
-    if (_input['isWindows']! as bool) texts.first.setEol(.crlf);
+    if (input['isWindows']! as bool) texts.first.setEol(.crlf);
     final editor = CodeEditor(
       services,
       text: texts.first,
-      options: .fromJson(_input['settings']! as Map<String, Object?>),
+      options: .fromJson(input['settings']! as Map<String, Object?>),
     );
     editor.configuration.environment = const EditorEnvironment(
       width: 100,
@@ -180,6 +183,7 @@ class FindControllerRun(
     );
     editor.viewModel.hasFocus = true;
     final controller = FindController.of(editor)!;
+    prepare(editor);
     _store
       ..add(logChanges(controller.state, _log))
       ..add(
@@ -236,7 +240,7 @@ class FindControllerRun(
 
     final result = [
       describe(),
-      for (final json in _input['steps']! as List<Object?>) ...[
+      for (final json in input['steps']! as List<Object?>) ...[
         () {
           step(json! as List<Object?>);
           return describe();

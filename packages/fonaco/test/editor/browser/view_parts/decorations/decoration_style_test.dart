@@ -28,6 +28,27 @@ void main() {
     expect(const DecorationIcon(star).size, 16);
   });
 
+  test('a look without the focus takes part in all of it', () {
+    const red = DecorationStyle(background: _kRed);
+    const both = DecorationStyle(
+      background: _kRed,
+      withoutFocus: DecorationStyle(background: _kBlue),
+    );
+    expect(both, isNot(red));
+    expect(both.hashCode, isNot(red.hashCode));
+    const line = DecorationStyle(left: _kLine);
+    expect(red.merge(line).withoutFocus, isNull);
+    // One that has none looks the same.
+    expect(
+      both.merge(line).withoutFocus,
+      const DecorationStyle(background: _kBlue, left: _kLine),
+    );
+    expect(
+      line.merge(both).withoutFocus,
+      const DecorationStyle(background: _kBlue, left: _kLine),
+    );
+  });
+
   /// What [style] paints on a box, as rows of letters: `r` and `b` for the
   /// colors, `?` for a mixed one. Box and size are in pixels of the screen.
   Future<List<String>> paint(

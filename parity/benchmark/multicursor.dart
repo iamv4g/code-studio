@@ -94,5 +94,32 @@ void main() {
     MultiCursorCommands.addNextMatch,
     words(1000),
   );
+  // What the marks of the other places cost with each move: one of 999 matches, one that is
+  // there once, and without a selection.
+  void moves(String name, List<Selection> places) {
+    var i = 0;
+    measure(name, 1, (_) => editor.selection = places[i++ % places.length]);
+    editor.selection = places.first;
+    check(
+      name,
+      text
+          .getAllDecorations()
+          .where((it) => it.options.className == 'selectionHighlight')
+          .length,
+    );
+  }
+
+  moves('select a frequent word', const [
+    Selection(middle, 28, middle, 35),
+    Selection(middle, 9, middle, 14),
+  ]);
+  moves('select a word that is there once', const [
+    Selection(middle, 15, middle, 25),
+    Selection(middle, 15, middle, 24),
+  ]);
+  moves('move without a selection', const [
+    Selection(middle, 15, middle, 15),
+    Selection(middle, 16, middle, 16),
+  ]);
   store.dispose();
 }

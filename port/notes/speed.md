@@ -1763,6 +1763,36 @@ A command that changes 100,000 places, with its step to undo, which is taken bac
 
 With one cursor the commands that only move it or select take 0.6 to 1.7 µs longer than upstream on the web, and to select a line 0.07 µs longer on the VM. With 1000 cursors, where the work for each cursor counts, they are faster or level. A profile of the web build shows where: to select a line takes 2.19 µs there and 1.22 upstream, and three quarters of the difference are the events of a cursor that has moved. To send them takes 0.48 µs and 0.10, to compare the cursors with those before 0.34 and 0.12, and to show the cursor 0.23 and 0.06. Every key that moves a cursor pays that, not only these commands. To move by a part of a word has another 0.24 µs in the search for the end of a word, which asks for the class of each character. To move selected text takes 1.06 and 1.13 times as long on the web; the port also takes whole characters and touching selections into account.
 
+### Several cursors
+
+`multicursor`, in a text of 100,000 lines: the commands of `contrib/multicursor` and the marks on the other places with the selected text, in nanoseconds. A row with a command sets the cursors first. The medians of three runs on 2027-01-01 on an M1 Pro:
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| set 10000 cursors | 6753025.0 | 4871571.4 | 7150250.0 | 0.72 | 1.06 |
+| 1 cursors: one below | 5186.5 | 3803.2 | 7603.2 | 0.73 | 1.47 |
+| 1000 cursors: one below | 11853736.3 | 2625833.3 | 4641000.0 | 0.22 | 0.39 |
+| 5000 cursors: one below | 240709458.0 | 16249000.0 | 25907000.0 | 0.07 | 0.11 |
+| a cursor below, 200 times | 69824583.0 | 41201000.0 | 74947000.0 | 0.59 | 1.07 |
+| 10000 lines: cursors at the ends | 21890375.0 | 14722333.3 | 24622000.0 | 0.67 | 1.12 |
+| the next match | 559758.0 | 60049.6 | 45434.9 | 0.11 | 0.08 |
+| the word, then 200 matches | 83924583.0 | 19872500.0 | 32861000.0 | 0.24 | 0.39 |
+| the match before | 566199.5 | 61245.2 | 46460.9 | 0.11 | 0.08 |
+| skip a match | 561226.1 | 58121.4 | 42491.4 | 0.10 | 0.08 |
+| all 10000 matches | 27114729.0 | 21453500.0 | 34945000.0 | 0.79 | 1.29 |
+| the word at 1000 cursors | 7897239.7 | 2129200.0 | 3645000.0 | 0.27 | 0.46 |
+| select a frequent word | 532910.0 | 529736.8 | 421333.3 | 0.99 | 0.79 |
+| select a word that is there once | 195291.9 | 1316652.2 | 199906.0 | 6.74 | 1.02 |
+| move without a selection | 1332.9 | 897.3 | 1837.2 | 0.67 | 1.38 |
+
+- **A cursor added to many** no longer takes longer with the square of their number: upstream sorts the cursors and lets each one look for its like again, 241 ms for one more line under 5000 cursors.
+- **The next match** is looked for from the cursor on. In the profile of upstream three quarters of the time go into all 10,000 marks, which it takes away and sets again. Here one of them goes.
+- **A word that is there once** takes 1.3 ms ahead of time to select, against 0.2: the whole text is searched, and V8 looks for a text with `indexOf` many characters at a time, which Dart on the VM does not. It is a sixth of a frame with 120 Hz, in a text of this size, and is done once for each selection. Upstream does the same at the same moment.
+- **A selected text of more than about 32,700 letters** has no next match at all: a `RegExp` of that length throws, on the VM as in V8. VS Code needs none for a text within one line whose case counts, and finds it. Not repaired, because it takes a search of our own beside the `RegExp`.
+- **All 10000 matches on the web** take 8 ms longer. In the profile nine tenths of it set the 10,000 cursors, and more than half of that are their ranges, which follow the text; the search is below a tenth.
+- **One cursor below** and **a move without a selection** take 2.4 and 0.5 µs longer on the web.
+- **At rest** there is no timer and no list of matches without a selection. Upstream starts a timer after each move by the user.
+
 ### Frames around brackets
 
 `bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.

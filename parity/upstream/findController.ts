@@ -122,7 +122,7 @@ export interface Extension {
 	dispose(): void;
 }
 
-export async function findController(input: Input, extend?: (editor: TestCodeEditor, controller: any, focus: (field: string | null) => void) => Extension): Promise<unknown> {
+export async function findController(input: Input, extend?: (editor: TestCodeEditor, controller: any, focus: (field: string | null) => void, services: any) => Extension): Promise<unknown> {
 	const store = new DisposableStore();
 	const log: unknown[] = [];
 	let clipboard = input.clipboard;
@@ -178,7 +178,7 @@ export async function findController(input: Input, extend?: (editor: TestCodeEdi
 		editor.focus = () => { log.push('focus text'); focus(null); extension?.onFocus(null); };
 		const state: FindReplaceState = controller.getState();
 		correctController(controller, state);
-		extension = extend?.(editor, controller, focus);
+		extension = extend?.(editor, controller, focus, services);
 		store.add(logChanges(state, log));
 
 		const commands = new Map<string, EditorAction | EditorCommand>();

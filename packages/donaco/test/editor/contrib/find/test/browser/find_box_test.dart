@@ -117,6 +117,8 @@ void main() {
 
   test('is there only while it is open', () {
     final (editor, find) = create('foo foo');
+    // What is found stays selected, and has its own marks.
+    editor.updateOptions(EditorOptions(selectionHighlight: false));
     int decorations() => editor.text.getAllDecorations().length;
     final before = decorations();
     expect((find.box, editor.overlayWidgets.isEmpty), (null, true));

@@ -80,6 +80,10 @@ class const DecorationStyle({
   /// How wide the box is, however wide the range is.
   final double? width,
   final DecorationIcon? icon,
+
+  /// The look while what the user types does not come to the text, for a box behind the
+  /// text. Without one it is always the same.
+  final DecorationStyle? withoutFocus,
 }) {
   /// With the same line at all sides.
   const new bordered(
@@ -118,6 +122,9 @@ class const DecorationStyle({
     minWidth: math.max(minWidth, other.minWidth),
     width: other.width ?? width,
     icon: other.icon ?? icon,
+    withoutFocus: withoutFocus == null && other.withoutFocus == null
+        ? null
+        : (withoutFocus ?? this).merge(other.withoutFocus ?? other),
   );
 
   /// How wide the box is on a range that takes [rangeWidth].
@@ -250,7 +257,8 @@ class const DecorationStyle({
       cover == other.cover &&
       minWidth == other.minWidth &&
       width == other.width &&
-      icon == other.icon;
+      icon == other.icon &&
+      withoutFocus == other.withoutFocus;
 
   @override
   int get hashCode => Object.hash(
@@ -267,6 +275,7 @@ class const DecorationStyle({
     minWidth,
     width,
     icon,
+    withoutFocus,
   );
 }
 

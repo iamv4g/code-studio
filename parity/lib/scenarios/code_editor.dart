@@ -131,7 +131,7 @@ class CodeEditorScenario extends Scenario {
             const ['', 'ab', 'ab cd ef gh'][rng.below(3)],
         ].join('\n'),
     ],
-    'settings': const <String, Object?>{},
+    'settings': const {'selectionHighlight': false},
     'reactions': const <String, Object?>{},
     'steps': [
       ['text', 0],
@@ -178,6 +178,8 @@ class CodeEditorScenario extends Scenario {
   ];
 
   static Map<String, Object?> _settings(Rng rng) => {
+    // Upstream has no contributions here. The scenario `multicursor` has these marks.
+    'selectionHighlight': false,
     if (rng.below(4) == 0) 'readOnly': rng.below(2) == 0,
     if (rng.below(3) == 0) ...{
       'wordWrap': rng.below(2) == 0 ? 'off' : 'wordWrapColumn',

@@ -104,6 +104,17 @@ enum RenderValidationDecorations {
 /// when the text ends with a line break.
 enum RenderFinalNewline { off, on, dimmed }
 
+/// Where the other places with the symbol at the cursor are marked.
+enum OccurrencesHighlight {
+  off,
+
+  /// In the file of the editor.
+  singleFile,
+
+  /// In all files that are open.
+  multiFile,
+}
+
 /// How the other places with the selected text are looked for.
 enum SelectedTextMatchMode {
   /// As the find box looks for its text.
@@ -1334,6 +1345,9 @@ enum EditorOption<T> {
     _EnumOption(.spread, MultiCursorPaste.values),
   ),
   multiCursorLimit<int>(_IntOption(10000, minimum: 1, maximum: 100000)),
+  occurrencesHighlight<OccurrencesHighlight>(
+    _EnumOption(.singleFile, OccurrencesHighlight.values),
+  ),
   multiCursorModifier<MultiCursorModifier>(
     _EnumOption(.alt, MultiCursorModifier.values),
   ),
@@ -1348,6 +1362,17 @@ enum EditorOption<T> {
   /// Whether the middle button pastes what is selected, as usual on Linux. The
   /// other systems have no such clipboard.
   selectionClipboard<bool>(_BoolOption(true)),
+
+  /// Whether the other places with the text that is selected are marked.
+  selectionHighlight<bool>(_BoolOption(true)),
+
+  /// With a longer text they are not. With 0 any length is right.
+  selectionHighlightMaxLength<int>(
+    _IntOption(200, minimum: 0, maximum: kMaxSafeSmallInteger),
+  ),
+
+  /// Whether they are also for a text of several lines.
+  selectionHighlightMultiline<bool>(_BoolOption(false)),
 
   /// Whether a click on the number of a line selects the line.
   selectOnLineNumbers<bool>(_BoolOption(true)),
@@ -2175,10 +2200,14 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? multiCursorMergeOverlapping,
     MultiCursorPaste? multiCursorPaste,
     int? multiCursorLimit,
+    OccurrencesHighlight? occurrencesHighlight,
     MultiCursorModifier? multiCursorModifier,
     bool? doubleClickSelectsBlock,
     bool? scrollOnMiddleClick,
     bool? selectionClipboard,
+    bool? selectionHighlight,
+    int? selectionHighlightMaxLength,
+    bool? selectionHighlightMultiline,
     bool? selectOnLineNumbers,
     SelectedTextMatchMode? selectedTextMatchMode,
     bool? overtypeOnPaste,
@@ -2282,10 +2311,14 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .multiCursorMergeOverlapping: ?multiCursorMergeOverlapping,
          .multiCursorPaste: ?multiCursorPaste,
          .multiCursorLimit: ?multiCursorLimit,
+         .occurrencesHighlight: ?occurrencesHighlight,
          .multiCursorModifier: ?multiCursorModifier,
          .doubleClickSelectsBlock: ?doubleClickSelectsBlock,
          .scrollOnMiddleClick: ?scrollOnMiddleClick,
          .selectionClipboard: ?selectionClipboard,
+         .selectionHighlight: ?selectionHighlight,
+         .selectionHighlightMaxLength: ?selectionHighlightMaxLength,
+         .selectionHighlightMultiline: ?selectionHighlightMultiline,
          .selectOnLineNumbers: ?selectOnLineNumbers,
          .selectedTextMatchMode: ?selectedTextMatchMode,
          .overtypeOnPaste: ?overtypeOnPaste,

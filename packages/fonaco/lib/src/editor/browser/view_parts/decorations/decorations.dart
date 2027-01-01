@@ -29,11 +29,14 @@ class DecorationsOverlay(
   /// The boxes of the lines in view.
   Map<int, List<_Box>> _boxes = const {};
 
+  /// Whether one of them looks different without the focus.
+  bool _followsFocus = false;
+
   @override
   @protected
   bool concerns(ViewEvent event) {
     if (event is ViewFocusChangedEvent) {
-      return false;
+      return _followsFocus;
     }
     return super.concerns(event) ||
         switch (event) {
@@ -59,6 +62,15 @@ class DecorationsOverlay(
 
   Map<int, List<_Box>> _findBoxes(RenderingContext context) {
     final styles = <String, DecorationStyle?>{};
+    _followsFocus = false;
+    DecorationStyle? styleNow(String className) {
+      final style = findStyle(className);
+      final withoutFocus = style?.withoutFocus;
+      if (withoutFocus == null) return style;
+      _followsFocus = true;
+      return this.context.viewModel.hasFocus ? style : withoutFocus;
+    }
+
     final decorations = [
       for (final decoration in context.viewport.getDecorationsInViewport())
         if (decoration.options.className case final className?)
@@ -67,7 +79,7 @@ class DecorationsOverlay(
             range: decoration.range,
             options: decoration.options,
             // One without a look still keeps those beside it apart.
-            style: styles.putIfAbsent(className, () => findStyle(className)),
+            style: styles.putIfAbsent(className, () => styleNow(className)),
           ),
     ];
     if (styles.values.nonNulls.isEmpty) {

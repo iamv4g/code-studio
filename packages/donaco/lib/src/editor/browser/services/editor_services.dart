@@ -35,6 +35,7 @@ import '../../contrib/line_selection/browser/line_selection.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
 import '../../contrib/multicursor/browser/add_cursors.dart';
 import '../../contrib/multicursor/browser/multicursor.dart';
+import '../../contrib/multicursor/browser/selection_highlighter.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../../contrib/word_part_operations/browser/word_part_operations.dart';
@@ -181,6 +182,7 @@ class EditorServices({
     AutoIndentOnPaste.contribution,
     FindController.contribution,
     MultiCursorController.contribution,
+    SelectionHighlighter.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a
