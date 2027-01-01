@@ -28,6 +28,13 @@ import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { IModelDecorationOptions, ITextModel } from '../../upstream/src/vs/editor/common/model.js';
+import { BracketMatchingController } from '../../upstream/src/vs/editor/contrib/bracketMatching/browser/bracketMatching.js';
+import { EditorExtensionsRegistry } from '../../upstream/src/vs/editor/browser/editorExtensions.js';
+import { KeybindingsRegistry } from '../../upstream/src/vs/platform/keybinding/common/keybindingsRegistry.js';
+import { MicrotaskDelay } from '../../upstream/src/vs/base/common/symbols.js';
+import { FoldingController } from '../../upstream/src/vs/editor/contrib/folding/browser/folding.js';
+import { SelectionHighlighter } from '../../upstream/src/vs/editor/contrib/multicursor/browser/multicursor.js';
+import { WordHighlighterContribution } from '../../upstream/src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js';
 import '../../upstream/src/vs/editor/contrib/wordOperations/browser/wordOperations.js';
 import { IStandaloneCodeEditor } from '../../upstream/src/vs/editor/standalone/browser/standaloneCodeEditor.js';
 import { ScrollType } from '../../upstream/src/vs/editor/common/editorCommon.js';
@@ -44,6 +51,7 @@ import { followBeforeTelling, holdWhileFollowing } from '../upstream/editsWithin
 import '../upstream/composition.js';
 import { useRuleOfLastLine, useRuleOfWrappedLines } from '../upstream/guideRules.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
+import { sortByIds } from '../upstream/viewModelLines.js';
 import { BuiltinTheme } from '../../upstream/src/vs/editor/standalone/common/standaloneTheme.js';
 // The pointers of the option mouseStyle
 import '../../upstream/src/vs/editor/contrib/dnd/browser/dnd.css';
@@ -75,6 +83,8 @@ interface Step {
 	insert?: { at: [line: number, column: number]; text: string };
 	remove?: [startLine: number, startColumn: number, endLine: number, endColumn: number];
 	options?: object;
+	/** A command that folds lines. */
+	fold?: string;
 	/** Where each selection begins, and where its cursor is. */
 	select?: [startLine: number, startColumn: number, line: number, column: number][];
 	focus?: boolean;
@@ -390,6 +400,13 @@ reveals._computeScrollTopToRevealRange = function (viewport, ...rest) {
 	return top === -1 && (range || topIn(-1e6) !== -1) ? 0 : top;
 };
 
+// When all lines are made anew, as by folding or a change of the layout, VS Code forgets how wide the text is. It tells
+// the layout so if room between lines changes then, and the text goes back to its left side. The port waits for the next picture, see port/notes/view.md.
+const { onZonesChanged } = ViewLines.prototype;
+ViewLines.prototype.onZonesChanged = function (event) {
+	return (this as unknown as Columns)._maxLineWidth === 0 || onZonesChanged.call(this, event);
+};
+
 // With another `scrollBeyondLastColumn` VS Code scrolls as far as before until something
 // else makes it compute the width of the content again. The port does that with the next
 // picture, but not before it has scrolled to what it has to show; see port/notes/view.md.
@@ -577,6 +594,12 @@ const wideEnough = document.createElement('style');
 wideEnough.textContent = '.monaco-editor.hc-black .has-selection .cursor, .monaco-editor.hc-light .has-selection .cursor { min-width: 3px; }';
 document.head.appendChild(wideEnough);
 
+// The mouse of the browser can be in the corner of the page, as it seems to be on Linux, and so over the margin of an
+// editor. Then all arrows that fold lines are seen. The port has no mouse there, and what it changes is not compared.
+const withoutMouse = document.createElement('style');
+withoutMouse.textContent = '.monaco-editor .margin-view-overlays:hover .codicon:is(.codicon-folding-expanded, .codicon-folding-manual-expanded):not(.alwaysShowFoldIcons) { opacity: 0; }';
+document.head.append(withoutMouse);
+
 // When the text scrolls while VS Code makes a frame, what is behind the lines was
 // prepared for those in view before, and is painted at others. The port prepares
 // it again, see port/notes/view.md.
@@ -598,9 +621,11 @@ guides.prepareRender = function (context) {
 };
 
 // With `interval` VS Code shows the number of the last line only if the text has as
-// many lines as the view. In the port it is always there, see port/notes/view.md.
+// many lines as the view, and that of another line with folded ones. In the port the last
+// line always has its number, and no other because of it, see port/notes/view.md.
 interface Numbers {
 	_renderLineNumbers: RenderLineNumbersType;
+	readonly _lastCursorModelPosition: Position;
 	_context: { viewModel: { model: { getLineCount(): number }; coordinatesConverter: { convertViewPositionToModelPosition(position: Position): Position } } };
 	_getLineRenderLineNumber(viewLineNumber: number): string;
 }
@@ -609,9 +634,12 @@ const getLineNumber = numbers._getLineRenderLineNumber;
 numbers._getLineRenderLineNumber = function (viewLineNumber) {
 	const { model, coordinatesConverter } = this._context.viewModel;
 	const { lineNumber, column } = coordinatesConverter.convertViewPositionToModelPosition(new Position(viewLineNumber, 1));
-	return this._renderLineNumbers === RenderLineNumbersType.Interval && column === 1 && lineNumber === model.getLineCount()
+	if (this._renderLineNumbers !== RenderLineNumbersType.Interval || column !== 1) {
+		return getLineNumber.call(this, viewLineNumber);
+	}
+	return lineNumber === model.getLineCount() || lineNumber % 10 === 0 || lineNumber === this._lastCursorModelPosition.lineNumber
 		? String(lineNumber)
-		: getLineNumber.call(this, viewLineNumber);
+		: '';
 };
 
 // VS Code takes a line for one of ASCII when the file has nothing else, also when
@@ -879,6 +907,9 @@ const isSeen = (cursor: HTMLElement) => getComputedStyle(cursor).visibility === 
 let seenBeforePress: Set<HTMLElement> | undefined;
 const findSeen = () => new Set([...document.querySelectorAll<HTMLElement>('.cursors-layer > .cursor')].filter(isSeen));
 
+/** The arrows that fold lines. */
+const arrowSelector = '.margin-view-overlays .cldr:is([class*=folding-collapsed], [class*=folding-expanded], [class*=folding-manual])';
+
 const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]');
 /**
  * What is at a place, from the front to the back, as the port has it. If a widget begins less
@@ -887,6 +918,14 @@ const widgetOf = (element: Element) => element.closest<HTMLElement>('[widgetId]'
 function elementsAt(x: number, y: number): HTMLElement[] {
 	// Chrome takes the nearest whole pixel, which can be in the scrollbar below.
 	return (document.elementsFromPoint(Math.floor(x), Math.floor(y)) as HTMLElement[]).filter(element => {
+		if (element.matches(arrowSelector)) {
+			// As wide as what takes the clicks, see folding.css.
+			const { left, right } = element.getBoundingClientRect();
+			const offset = x - (left + right) / 2;
+			const half = 0.625 / 2 * parseFloat(getComputedStyle(element).fontSize);
+			// What is nearer to the numbers belongs to the signs of changed lines: a click folds nothing there.
+			return Math.max(-half, left + 4 - (left + right) / 2) <= offset && offset < half;
+		}
 		const place = widgetOf(element)?.getBoundingClientRect();
 		return !place || place.left <= x && place.top <= y;
 	});
@@ -1127,12 +1166,109 @@ function useMouse(editor: IStandaloneCodeEditor, box: DOMRect, steps: MouseStep[
 	return results;
 }
 
+// The editor of the port has only the keys of `kTestKeyBindings` here. Those of the contributions are left out: each of
+// them brings actions, which the core has not.
+const actions = new Set(EditorExtensionsRegistry.getEditorActions().map(it => it.id));
+const { getDefaultKeybindings } = KeybindingsRegistry;
+KeybindingsRegistry.getDefaultKeybindings = function () {
+	return getDefaultKeybindings.call(this).filter(({ command }) => command === null || !actions.has(command));
+};
+
 const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+/**
+ * The contributions that mark places in the text of an editor by themselves: the brackets at a cursor, the text that
+ * is selected and the symbol at the cursor. All of them wait for a pause in what the user does. None comes here by
+ * itself: `finishPause` ends it.
+ */
+class Marks {
+	private readonly frames: any;
+	private readonly selection: any;
+	private readonly symbol: any;
+	private readonly folding: any;
+	/** What the symbol at the cursor waits with. */
+	private waiting: (() => void) | undefined;
+
+	constructor(editor: IStandaloneCodeEditor) {
+		this.frames = editor.getContribution(BracketMatchingController.ID);
+		this.selection = editor.getContribution(SelectionHighlighter.ID);
+		this.symbol = (editor.getContribution(WordHighlighterContribution.ID) as any).wordHighlighter;
+		for (const it of [this.frames._updateBracketsSoon, this.selection.updateSoon]) {
+			it.cancel();
+			it.schedule = () => { };
+		}
+		this.symbol.runDelayer.cancel();
+		this.symbol.runDelayer = {
+			trigger: async (task: () => void) => { this.waiting = task; },
+			cancel: () => this.waiting = undefined,
+			dispose: () => { },
+		};
+		this.symbol.occurrencesHighlightDelay = 0;
+		this.folding = editor.getContribution(FoldingController.ID);
+		// The text is looked at as soon as it has changed.
+		this.folding.updateDebounceInfo = { get: () => MicrotaskDelay, update: () => MicrotaskDelay };
+		if (this.folding.updateScheduler) {
+			this.folding.updateScheduler.defaultDelay = MicrotaskDelay;
+			this.folding.triggerFoldingModelChanged();
+		}
+		// VS Code looks only whether the regions are others, not whether they are what is hidden, see
+		// port/notes/view_model.md.
+		const viewModel = editor._getViewModel() as any;
+		const { setHiddenAreas: setAreasOf } = viewModel;
+		viewModel.setHiddenAreas = (ranges: Range[], source: unknown) => setAreasOf.call(viewModel, ranges, source, true);
+		const lines = viewModel._lines;
+		sortByIds(lines);
+		const { setHiddenAreas } = lines;
+		lines.setHiddenAreas = (ranges: Range[]) => {
+			const findVisible = () => lines.modelLineProjections.map((it: { isVisible(): boolean }) => it.isVisible()).join();
+			const before = findVisible();
+			const areOthers = setHiddenAreas.call(lines, ranges);
+			setHiddenAreas.call(lines, []);
+			setHiddenAreas.call(lines, ranges);
+			return areOthers || findVisible() !== before;
+		};
+		// The differences that are meant, see port/notes/cursor.md. Without the focus nothing is looked for.
+		const { _run } = this.symbol;
+		this.symbol._run = async (...args: unknown[]) => editor.hasTextFocus() && _run.apply(this.symbol, args);
+		// No mark shares some text with a selection.
+		const { _decorations: places } = this.selection;
+		const { set } = places;
+		places.set = (all: { range: Range }[]) => set.call(places, all.filter(({ range }) =>
+			!editor.getSelections()!.some(it => !it.isEmpty() && Range.areIntersecting(it, range))));
+	}
+
+	/**
+	 * What waits is looked for in the next turn of the event loop. Returns whether something waited, as more can
+	 * follow then.
+	 */
+	finishPause(): boolean {
+		const { waiting } = this;
+		const { cursorChangedScheduler } = this.folding;
+		const isCursorHidden = cursorChangedScheduler?.isScheduled();
+		if (isCursorHidden) {
+			cursorChangedScheduler.cancel();
+			this.folding.revealCursor();
+		}
+		this.waiting = undefined;
+		waiting?.();
+		return !!waiting || isCursorHidden;
+	}
+
+	/** Shows what needs nobody to answer, for the text and the cursors as they are now. */
+	update(): void {
+		this.frames._updateBrackets();
+		this.selection._update();
+	}
+}
+
+const nextTurn = () => new Promise(resolve => setTimeout(resolve));
 
 /** What a line shows, without the button behind a line that is too long. */
 function textOf(line: HTMLElement): string {
 	const copy = line.cloneNode(true) as HTMLElement;
 	copy.querySelector('.mtkoverflow')?.remove();
+	// What stands for folded lines is a place without a text in the port, see `dotsOf`.
+	copy.querySelector('.inline-folded')?.append(' ');
 	return copy.textContent!.replace(/[\s·→￫‌]+/g, ' ');
 }
 
@@ -1178,6 +1314,44 @@ function cursorsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: number; 
 	return result.map(({ from, to, runs }) => [from, to, runs]);
 }
 
+/**
+ * The color of a box or of a line around one. One that shines through, and that of dots, have an opaque one here that
+ * nothing else has: what they make with what is under them cannot be read from the page. `_opaque` of
+ * view_comparison_test.dart does the same.
+ */
+function opaque(color: string, lineStyle?: string): string {
+	const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g)!.map(Number);
+	return lineStyle === 'dotted' ? `rgb(${255 - red}, ${255 - green}, ${255 - blue})`
+		: alpha > 0 && alpha < 1 ? `rgb(${[red, green, blue].map(it => Math.round(it * alpha)).join(', ')})`
+			: color;
+}
+
+/** The arrows that fold lines, where they are seen: the middle of each and its size. `_marginOf` does the same. */
+function arrowsOf(boxes: HTMLElement[], origin: DOMRect, height: number): unknown {
+	const round = (value: number) => Math.round(value * 100) / 100;
+	return inOrder(boxes).flatMap(box => {
+		const { opacity, color, fontSize } = getComputedStyle(box);
+		const { left, top, right, bottom } = box.getBoundingClientRect();
+		const size = parseFloat(fontSize);
+		const [x, y] = [(left + right) / 2 - origin.left, (top + bottom) / 2 - origin.top];
+		return opacity === '0' || y + size / 2 <= 0 || y - size / 2 >= height ? []
+			: [[/collapsed/.test(box.className), round(x), round(y), round(size), color]];
+	});
+}
+
+/** The dots behind a line that stand for folded ones, see `_dotsOf`. */
+function dotsOf(element: HTMLElement, origin: DOMRect, { left, right }: { left: number; right: number }): unknown {
+	return [...element.querySelectorAll('.view-lines > .view-line')].flatMap(line => {
+		const box = line.querySelector('.inline-folded')?.getBoundingClientRect();
+		const { top, bottom } = line.getBoundingClientRect();
+		if (!box || bottom <= origin.top) {
+			return [];
+		}
+		const [from, to] = [Math.max(left, Math.round(box.left - origin.left)), Math.min(right, Math.round(box.right - origin.left))];
+		return from < to ? [[Math.round(top - origin.top), from, to]] : [];
+	}).sort((a, b) => a[0] - b[0]);
+}
+
 /** A class for each look, stronger than what VS Code has for it. */
 function styleOf(looks: Record<string, Look>): string {
 	return Object.entries(looks).map(([name, look]) => {
@@ -1192,7 +1366,9 @@ function styleOf(looks: Record<string, Look>): string {
 			// A sign in the margin is always as wide as its lane.
 			`.monaco-editor :is(.cdr, .cldr, .cmdr).${name} { ${look.minWidth ? `min-width: ${look.minWidth}px !important; ` : ''}${look.width ? `width: ${look.width}px !important; ` : ''}}`,
 		].join('\n');
-	}).join('\n');
+	}).join('\n') + `
+/* That of the find box has lines in high contrast. */
+.monaco-editor .overflow-guard .findMatch { border: none; box-sizing: content-box; }`;
 }
 
 /**
@@ -1216,11 +1392,11 @@ function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: numb
 		const rect = box.getBoundingClientRect();
 		const [left, top, right, bottom] = [rect.left - origin.left, rect.top - origin.top, rect.right - origin.left, rect.bottom - origin.top];
 		const style = getComputedStyle(box);
-		fill(left, top, right, bottom, style.backgroundColor);
-		fill(left, top, right, top + parseFloat(style.borderTopWidth), style.borderTopColor);
-		fill(left, bottom - parseFloat(style.borderBottomWidth), right, bottom, style.borderBottomColor);
-		fill(left, top, left + parseFloat(style.borderLeftWidth), bottom, style.borderLeftColor);
-		fill(right - parseFloat(style.borderRightWidth), top, right, bottom, style.borderRightColor);
+		fill(left, top, right, bottom, opaque(style.backgroundColor));
+		fill(left, top, right, top + parseFloat(style.borderTopWidth), opaque(style.borderTopColor, style.borderTopStyle));
+		fill(left, bottom - parseFloat(style.borderBottomWidth), right, bottom, opaque(style.borderBottomColor, style.borderBottomStyle));
+		fill(left, top, left + parseFloat(style.borderLeftWidth), bottom, opaque(style.borderLeftColor, style.borderLeftStyle));
+		fill(right - parseFloat(style.borderRightWidth), top, right, bottom, opaque(style.borderRightColor, style.borderRightStyle));
 	}
 	const result: [number, number, [number, number, string][]][] = [];
 	rows.forEach((row, y) => {
@@ -1244,10 +1420,13 @@ function decorationsOf(boxes: HTMLElement[], origin: DOMRect, view: { left: numb
 	return result;
 }
 
+/** From the top. VS Code puts a line that comes back from a fold behind the others in the document. */
+const inOrder = (boxes: HTMLElement[]) => [...boxes].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+
 /** The numbers of the lines: the text of each, where it begins, and its color. */
 function numbersOf(boxes: HTMLElement[], origin: DOMRect): unknown {
 	const round = (value: number) => Math.round(value * 100) / 100;
-	return boxes
+	return inOrder(boxes)
 		// Not that of a line above the view either, see `lines`
 		.filter(box => box.textContent && box.getBoundingClientRect().bottom > origin.top)
 		.map(box => {
@@ -1351,8 +1530,11 @@ function colorsOf(boxes: HTMLElement[], origin: DOMRect, editorBackground: strin
 		const numbers = (...names: string[]) => names.map(name => parseFloat(style.getPropertyValue(name)));
 		return {
 			left: left - origin.left, top: top - origin.top, right: right - origin.left, bottom: bottom - origin.top,
-			background: style.backgroundColor,
-			borders: [style.borderLeftColor, style.borderTopColor, style.borderRightColor, style.borderBottomColor],
+			background: opaque(style.backgroundColor),
+			borders: [
+				opaque(style.borderLeftColor, style.borderLeftStyle), opaque(style.borderTopColor, style.borderTopStyle),
+				opaque(style.borderRightColor, style.borderRightStyle), opaque(style.borderBottomColor, style.borderBottomStyle),
+			],
 			widths: numbers('border-left-width', 'border-top-width', 'border-right-width', 'border-bottom-width'),
 			radii: numbers('border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'),
 		};
@@ -1494,10 +1676,20 @@ function targetsOf(editor: IStandaloneCodeEditor, box: DOMRect, points: [number,
 		// The whole text has one pointer here, see port/notes/view.md: also the cursor,
 		// and the button behind a line that is too long.
 		const isOnText = element.matches('.mtkoverflow, .cursors-layer .cursor');
-		const { cursor } = getComputedStyle(isOnText ? editor.getDomNode()!.querySelector('.view-lines')! : element);
+		// On an arrow that folds lines also where another sign covers it, and on the dots that stand for folded
+		// lines in the whole height of the line: a click does the same there, see port/notes/folding.md.
+		const places = elementsAt(place.clientX, place.clientY);
+		const line = type === MouseTargetType.CONTENT_TEXT || type === MouseTargetType.CONTENT_EMPTY
+			? places.find(it => it.matches('.view-line')) ?? null
+			: null;
+		const dots = line?.querySelector('.inline-folded');
+		const isOnDots = !!dots && (({ left, right }) => left <= place.clientX && place.clientX < right)(dots.getBoundingClientRect());
+		const arrow = type === MouseTargetType.GUTTER_LINE_DECORATIONS ? places.find(it => it.matches(arrowSelector)) : undefined;
+		const { cursor } = isOnDots ? getComputedStyle(dots, ':after')
+			: getComputedStyle(isOnText ? editor.getDomNode()!.querySelector('.view-lines')! : arrow ?? element);
 		// Elsewhere it is the arrow or, without a word of the editor, that of what is
 		// around it, which is the arrow here.
-		const pointer = cursor === 'text' || cursor === 'copy' ? cursor : 'default';
+		const pointer = cursor === 'text' || cursor === 'copy' || cursor === 'pointer' ? cursor : 'default';
 		const toNumbers = (it: Position | null) => it && [it.lineNumber, it.column];
 		const injected = type === MouseTargetType.CONTENT_TEXT ? target.detail.injectedText?.options.content ?? null
 			: type === MouseTargetType.CONTENT_VIEW_ZONE || type === MouseTargetType.GUTTER_VIEW_ZONE ? [zoneIds.indexOf(target.detail.viewZoneId), toNumbers(target.detail.positionBefore), toNumbers(target.detail.positionAfter)]
@@ -1592,13 +1784,23 @@ async function answer(input: Input): Promise<unknown> {
 	}
 	useRuleOfLastLine(model as unknown as TextModel);
 	[editor, other].forEach(it => it && useRuleOfWrappedLines(it._getViewModel()!));
+	const marks = (other ? [editor, other] : [editor]).map(it => new Marks(it));
 	const results: unknown[] = [];
 	let decorations: string[] = [];
 	let zones: { id: string; domNode: HTMLElement; marginDomNode: HTMLElement }[] = [];
 	const widgets = input.steps.some(it => it.widgets) ? new Widgets(editor) : undefined;
 	let mouse: unknown[] | undefined;
 	let overview: Overview | undefined;
+	const finishPauses = async () => {
+		// An editor hears a turn later that it has lost the focus.
+		await nextTurn();
+		while (marks.map(it => it.finishPause()).includes(true)) {
+			await nextTurn();
+		}
+		marks.forEach(it => it.update());
+	};
 	const read = async () => {
+		await finishPauses();
 		await nextFrame();
 		widgets?.followWidth();
 		// Everything again: a change of the scroll position while VS Code renders is
@@ -1648,6 +1850,8 @@ async function answer(input: Input): Promise<unknown> {
 				? null
 				: decorationsOf([...element.querySelectorAll<HTMLElement>('.blockDecorations-block')], box, { left: 0, right: input.width, height: layout.height }),
 			numbers: numbersOf([...element.querySelectorAll<HTMLElement>('.margin-view-overlays .line-numbers')], box),
+			arrows: arrowsOf([...element.querySelectorAll<HTMLElement>(arrowSelector)], box, layout.height),
+			dots: dotsOf(element, box, { left: layout.contentLeft, right: layout.contentLeft + layout.contentWidth }),
 			margin: decorationsOf(
 				[...element.querySelectorAll<HTMLElement>('.margin, .margin-view-overlays :is(.current-line, .cmdr, .cldr, .line-numbers), .glyph-margin-widgets .cgmr')],
 				box,
@@ -1753,19 +1957,23 @@ async function answer(input: Input): Promise<unknown> {
 		if (step.place) {
 			widgets!.place(step.place);
 		}
+		if (step.fold) {
+			await editor.getAction(step.fold)!.run();
+		}
 		if (step.focus) {
 			editor.focus();
 		} else if (step.focus === false) {
 			(document.activeElement as HTMLElement | null)?.blur();
 		}
 		if (step.keys) {
-			// With a frame after each, as at the speed of a person.
+			// With a pause and a frame after each, as at the speed of a person.
 			for (const key of step.keys) {
 				if ('clipboard' in key) {
 					clipboard.use(key);
 				} else {
 					await pressKeys([key]);
 				}
+				await finishPauses();
 				await nextFrame();
 				editor.render(true);
 			}
