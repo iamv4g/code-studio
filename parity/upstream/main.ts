@@ -52,6 +52,7 @@ import { lineProjection } from './lineProjection.js';
 import { linesLayout } from './linesLayout.js';
 import { smartSelect } from './smartSelect.js';
 import { snippetParser } from './snippetParser.js';
+import { snippetSession } from './snippetSession.js';
 import { bracketCommands } from './bracketCommands.js';
 import { bracketFrames } from './bracketFrames.js';
 import { caretCommands } from './caretCommands.js';
@@ -199,6 +200,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	addCursors,
 	smartSelect,
 	snippetParser,
+	snippetSession,
 	comments,
 	lineRange,
 	lineRangeMapping,

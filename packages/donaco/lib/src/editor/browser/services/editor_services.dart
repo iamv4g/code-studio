@@ -40,6 +40,7 @@ import '../../contrib/multicursor/browser/add_cursors.dart';
 import '../../contrib/multicursor/browser/multicursor.dart';
 import '../../contrib/multicursor/browser/selection_highlighter.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
+import '../../contrib/snippet/browser/snippet_environment.dart';
 import '../../contrib/word_highlighter/browser/textual_highlight_provider.dart';
 import '../../contrib/word_highlighter/browser/word_highlighter.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
@@ -84,6 +85,9 @@ class EditorServices({
   /// Without it the choices of the find box are kept as long as this is there.
   IFindMemory? findMemory,
 
+  /// What the variables of a snippet ask for, such as the folder that is open.
+  SnippetEnvironment? snippetEnvironment,
+
   /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,
 
@@ -115,6 +119,9 @@ class EditorServices({
       languageFeatures ?? LanguageFeatures();
 
   final IFindMemory findMemory = findMemory ?? FindMemory();
+
+  final SnippetEnvironment snippetEnvironment =
+      snippetEnvironment ?? SnippetEnvironment();
 
   final LanguageService _languages = LanguageService();
   ILanguageService get languages => _languages;

@@ -26,6 +26,7 @@ EditorServices createTestServices({
   IQuickInputService? quickInput,
   INotificationService? notifications,
   LanguageFeatures? languageFeatures,
+  SnippetEnvironment? snippetEnvironment,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -42,6 +43,7 @@ EditorServices createTestServices({
     quickInput: quickInput,
     languageFeatures: languageFeatures,
     notifications: notifications ?? const _Notifications(),
+    snippetEnvironment: snippetEnvironment,
   );
   addTearDown(() {
     services.dispose();
