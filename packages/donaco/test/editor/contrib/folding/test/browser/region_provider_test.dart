@@ -31,6 +31,13 @@ void main() {
     expect(heard, hasLength(4));
   });
 
+  test('the regions stay in their order if nothing else is said', () {
+    final collector = RegionCollector(FoldingLimit(() => 5), levels: 30)
+      ..add(1, 2, level: 1)
+      ..add(3, 4, level: 1);
+    expect('${collector.finish()}', '[ -] 1/2, [ -] 3/4');
+  });
+
   RegionCollector collector(int most, {bool isReversed = false}) =>
       RegionCollector(
         createLimit(() => most).$1,
