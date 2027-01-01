@@ -1788,6 +1788,7 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 - **A cursor added to many** no longer takes longer with the square of their number: upstream sorts the cursors and lets each one look for its like again, 241 ms for one more line under 5000 cursors.
 - **The next match** is looked for from the cursor on. In the profile of upstream three quarters of the time go into all 10,000 marks, which it takes away and sets again. Here one of them goes.
 - **A word that is there once** takes 1.3 ms ahead of time to select, against 0.2: the whole text is searched, and V8 looks for a text with `indexOf` many characters at a time, which Dart on the VM does not. It is a sixth of a frame with 120 Hz, in a text of this size, and is done once for each selection. Upstream does the same at the same moment.
+- **A selected text of more than about 32,700 letters** has no next match at all: a `RegExp` of that length throws, on the VM as in V8. VS Code needs none for a text within one line whose case counts, and finds it. Not repaired, because it takes a search of our own beside the `RegExp`.
 - **All 10000 matches on the web** take 8 ms longer. In the profile nine tenths of it set the 10,000 cursors, and more than half of that are their ranges, which follow the text; the search is below a tenth.
 - **One cursor below** and **a move without a selection** take 2.4 and 0.5 µs longer on the web.
 - **At rest** there is no timer and no list of matches without a selection. Upstream starts a timer after each move by the user.
