@@ -284,8 +284,7 @@ class FoldingModelScenario extends Scenario {
   }
 }
 
-class _Decorations(final ITextModel _text)
-    implements IFoldingDecorationProvider {
+class _Decorations(final ITextModel _text) implements IDecorationProvider {
   final Map<String, ModelDecorationOptions> _looks = {};
 
   @override

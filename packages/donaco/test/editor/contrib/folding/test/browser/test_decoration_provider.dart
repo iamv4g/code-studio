@@ -4,7 +4,7 @@ import 'package:donaco/src/editor/contrib/folding/browser/folding_model.dart';
 
 /// Gives each region one of three decorations, which [getDecorations] finds again.
 class TestDecorationProvider(final ITextModel _text)
-    implements IFoldingDecorationProvider {
+    implements IDecorationProvider {
   static ModelDecorationOptions _options() => ModelDecorationOptions(
     description: 'test',
     stickiness: .neverGrowsWhenTypingAtEdges,

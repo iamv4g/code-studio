@@ -15,3 +15,17 @@ Which lines of a text can be folded, and which are.
 - **The provider keeps the indentation of each line,** and whether a marker stands there. An edit brings only its own lines up to date, and if none of them has another indentation or marker the same regions are given back as the same object. Upstream reads the whole text again after each change. It costs four bytes for a line, 400 KB for 100,000 lines, only while folding is on and no language gives the regions.
 - **A large text is read in parts of 10,000 lines,** the first at once and the others when nothing else is to be done. So the first reading holds up no key, also not with markers, which take longest.
 - **An edit that the provider has not heard of yet** is seen by the version of the text: it then reads the whole text anew. This happens when a listener of the same edit asks for the regions before the provider is told.
+
+## Which regions are folded (`foldingModel.ts`)
+
+- **The functions that fold are methods of `FoldingModel`.** Upstream has them beside the class.
+- **After an edit only the decorations that are wrong are replaced.** Upstream removes all of them and adds all anew, each time. The model follows the edits by their lines: a region whose first and last line were not touched is known to be in its place without a question to the tree of decorations. After more than 16 edits at once, or a new text, it asks for each one.
+- **"Go to Next Fold" in the last region of the text stays where it is.** Upstream reads behind the end of its list there and gets a line 0, which makes the first line of the text. The scenario `foldingModel` takes upstream's 0 as "no region".
+- **A region is toggled once, also when it is named twice.** The regions come in any order; upstream sorts the list that it is given.
+- **All regions but the ones around the cursor** are found in one pass. Upstream compares each region with each of these.
+- **A saved state names each region with a sum of its first and last hidden line,** counted as upstream does, so that it is the same on each platform and in each run. Ranges that are not in the text are left out.
+
+## Lines that are hidden (`hiddenRangeModel.ts`)
+
+- **`follow` is upstream's `notifyChangeModelContent`.** The lines are told again after an edit that can have moved them, also when they are the same, as the view model has moved them by itself.
+- **`adjustSelections` gives the new selections or null,** upstream changes the list and says whether it did.

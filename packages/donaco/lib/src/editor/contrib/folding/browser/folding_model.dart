@@ -16,7 +16,7 @@ import '../../../common/text_model_events.dart';
 import 'folding_ranges.dart';
 
 /// Gives the regions of a [FoldingModel] their look.
-abstract interface class IFoldingDecorationProvider {
+abstract interface class IDecorationProvider {
   /// [isHidden] says that a folded region is around it. [isManual] says that the region is
   /// not one that the text has by itself.
   ModelDecorationOptions getDecorationOptions({
@@ -66,7 +66,7 @@ class const FoldMemento({
 /// [update].
 class FoldingModel(
   final ITextModel text,
-  final IFoldingDecorationProvider _decorationProvider,
+  final IDecorationProvider _decorationProvider,
 ) extends Disposable {
   this {
     registerDisposable(text.onDidChangeContent.listen(_edits.follow));

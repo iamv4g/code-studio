@@ -599,6 +599,9 @@ src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		Th
 src/vs/editor/contrib/find/browser/findWidget.ts	IFindController	merged	FindController	The box gets the only class that has it.
 src/vs/editor/contrib/find/browser/findWidget.ts	ISimpleButtonOpts	omitted		What makes one button of a page. FindBoxButton has the name and the key of each, and FindBoxView shows it.
 src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
+src/vs/editor/contrib/folding/browser/foldingModel.ts	FoldingModelChangeEvent	omitted		The event says nothing. No file of upstream that we have reads collapseStateChanged.
+src/vs/editor/contrib/folding/browser/foldingModel.ts	IDecorationProvider	contract	IDecorationProvider	
+src/vs/editor/contrib/folding/browser/foldingModel.ts	ILineMemento	value	FoldMemento	
 src/vs/editor/contrib/folding/browser/foldingRanges.ts	FoldRange	value	FoldRange	
 src/vs/editor/contrib/folding/browser/foldingRanges.ts	ILineRange	omitted		Two numbers. A FoldRange or a FoldingRegion has them.
 src/vs/editor/contrib/folding/browser/indentRangeProvider.ts	PreviousRegion	omitted		A record inside of the function that looks for the regions.

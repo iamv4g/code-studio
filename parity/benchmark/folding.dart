@@ -136,8 +136,7 @@ void _measureModel(
   provider.dispose();
 }
 
-class _Decorations(final ITextModel _text)
-    implements IFoldingDecorationProvider {
+class _Decorations(final ITextModel _text) implements IDecorationProvider {
   static ModelDecorationOptions _options() => ModelDecorationOptions(
     description: 'folding',
     isWholeLine: true,

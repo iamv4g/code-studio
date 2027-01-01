@@ -257,7 +257,9 @@ void main() {
     assertRanges(foldingModel, [r1, r2, r3, r4, r5]);
     foldingModel.toggleCollapseState([foldingModel.getRegionAtLine(6)!]);
 
-    textModel.applyEdits([const SingleEditOperation.delete(Range(6, 11, 9, 0))]);
+    textModel.applyEdits([
+      const SingleEditOperation.delete(Range(6, 11, 9, 0)),
+    ]);
 
     foldingModel.update(
       computeRanges(textModel, offSide: true),
