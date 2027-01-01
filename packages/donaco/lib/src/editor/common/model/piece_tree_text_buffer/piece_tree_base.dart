@@ -822,7 +822,7 @@ class PieceTreeBase {
             ? length + 1
             : _beforePair(column, buffer.codeUnitAt(start + column - 2));
       } else if (lineFeedsLeft + piece.lineFeedCount + 1 == line) {
-        return _validateColumnFrom(x, column);
+        return _validateColumnFrom(x, lineNumber, column);
       } else {
         line -= lineFeedsLeft + piece.lineFeedCount;
         x = x.right;
@@ -833,13 +833,23 @@ class PieceTreeBase {
 
   /// As [validateColumn], for the line that starts behind the last line ending
   /// of [node] and goes on after it, or is the last one.
-  int _validateColumnFrom(TreeNode node, int column) {
+  int _validateColumnFrom(TreeNode node, int lineNumber, int column) {
     final lineStart = _accumulatedValue(node, node.piece.lineFeedCount - 1);
     var length = node.piece.length - lineStart;
     // The place of the character before the column, once the length is enough
     var nodeBefore = node;
     var offsetBefore = lineStart + column - 2;
+    var steps = 0;
     for (var x = node.next; column > length && x != kSentinel; x = x.next) {
+      if (++steps > _maxSteps) {
+        final start = getOffsetAt(lineNumber, 1);
+        final end =
+            _lineEndOffset(lineNumber) -
+            (lineNumber == lineCount ? 0 : _eol.length);
+        return column > end - start
+            ? end - start + 1
+            : _beforePair(column, getCharCode(start + column - 2));
+      }
       if (column - 2 >= length) {
         nodeBefore = x;
         offsetBefore = column - 2 - length;
@@ -1734,6 +1744,7 @@ class PieceTreeBase {
 
   /// Returns the node with a position, or null if that is after the end.
   _NodePosition? _nodeAtPosition(int lineNumber, int column) {
+    final position = (lineNumber, column);
     var x = _tree.root;
     while (x != kSentinel) {
       final index = lineNumber - 1 - x.lineFeedsLeft;
@@ -1759,7 +1770,16 @@ class PieceTreeBase {
     }
 
     // search in order, to find the node contains the column
+    var steps = 0;
     for (x = x.next; x != kSentinel; x = x.next) {
+      if (++steps > _maxSteps) {
+        final (lineNumber, column) = position;
+        final offset = getOffsetAt(lineNumber, column);
+        final end = _lineEndOffset(lineNumber);
+        return offset > end && lineNumber == lineCount
+            ? null
+            : _nodeBefore(math.min(offset, end));
+      }
       if (x.piece.lineFeedCount > 0) {
         return _NodePosition(x, math.min(column - 1, _accumulatedValue(x, 0)));
       }
@@ -1770,6 +1790,29 @@ class PieceTreeBase {
     }
 
     return null;
+  }
+
+  /// A line of a few pieces is walked through. One of thousands, as with many cursors in
+  /// it, would take long with each position.
+  static const _maxSteps = 16;
+
+  /// The offset behind a line and its ending.
+  int _lineEndOffset(int lineNumber) =>
+      lineNumber == lineCount ? length : getOffsetAt(lineNumber + 1, 1);
+
+  /// Returns the node with the character before [offset], which is greater than 0.
+  _NodePosition _nodeBefore(int offset) {
+    var x = _tree.root;
+    while (true) {
+      if (offset <= x.sizeLeft) {
+        x = x.left;
+        continue;
+      }
+      offset -= x.sizeLeft;
+      if (offset <= x.piece.length) return _NodePosition(x, offset);
+      offset -= x.piece.length;
+      x = x.right;
+    }
   }
 
   /// Returns the code unit at an offset in [node], or -1 if it has no line
