@@ -8,6 +8,7 @@ Which lines of a text can be folded, and which are.
 - **`mergeWith` is upstream's `sanitizeAndMerge`.** It works on the regions themselves, not on a list of objects made of them.
 - **One class collects the regions of both providers,** `RegionCollector`. Upstream has one in each, which differ in the order of the regions and in the number of levels.
 - **`FoldingLimit` stands for upstream's `FoldingLimitReporter` and `RangesLimitReporter`.** It tells its listeners only when something is new.
+- **Regions that are deeper than the highest level of all are left out when there are too many,** also if nothing else is there. Upstream then gives back empty regions at a line 0 in their place. It takes more than 1000 spaces in front of a line.
 
 ## Regions by indentation (`indentRangeProvider.ts`)
 

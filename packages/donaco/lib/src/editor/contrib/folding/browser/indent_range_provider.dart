@@ -26,7 +26,7 @@ class IndentRangeProvider(
   final FoldingLimit _limit,
 ) extends Disposable implements IRegionProvider {
   _LineIndents? _lines;
-  ({FoldingRegions regions, int limit, bool offSide})? _last;
+  ({FoldingRegions regions, int computed, int limit, bool offSide})? _last;
 
   /// A large text that it has not read yet is read in parts, while the user has nothing to
   /// wait for. Then it is a future, with null if [token] is cancelled before the end.
@@ -45,15 +45,24 @@ class IndentRangeProvider(
       lines = _lines = _LineIndents(_text, rules.markers);
     }
     if (!lines.readSome()) return _readLater(token);
-    if (_last case (:final regions, :final limit, :final offSide)
+    if (_last
+        case (:final regions, :final computed, :final limit, :final offSide)
         when !lines.hasChanged &&
             limit == _limit.limit &&
             offSide == rules.offSide) {
+      _limit.report(computed);
       return regions;
     }
-    final regions = _findRegions(lines, offSide: rules.offSide, limit: _limit);
+    final found = _findRegions(lines, offSide: rules.offSide, limit: _limit);
+    final regions = found.finish();
     lines.hasChanged = false;
-    _last = (regions: regions, limit: _limit.limit, offSide: rules.offSide);
+    _last = (
+      regions: regions,
+      computed: found.length,
+      limit: _limit.limit,
+      offSide: rules.offSide,
+    );
+    _limit.report(found.length);
     return regions;
   }
 
@@ -91,11 +100,17 @@ FoldingRegions computeRanges(
   required bool offSide,
   FoldingMarkers? markers,
   FoldingLimit? limit,
-}) => _findRegions(
-  _LineIndents(text, markers),
-  offSide: offSide,
-  limit: limit ?? FoldingLimit(() => 5000),
-);
+}) {
+  limit ??= FoldingLimit(() => 5000);
+  final found = _findRegions(
+    _LineIndents(text, markers),
+    offSide: offSide,
+    limit: limit,
+  );
+  final regions = found.finish();
+  limit.report(found.length);
+  return regions;
+}
 
 /// Lines that an open region can begin with, from below.
 class _Block(
@@ -111,7 +126,7 @@ class _Block(
 
 const _kEndMarker = -2;
 
-FoldingRegions _findRegions(
+RegionCollector _findRegions(
   _LineIndents lines, {
   required bool offSide,
   required FoldingLimit limit,
@@ -163,7 +178,7 @@ FoldingRegions _findRegions(
       blocks.add(_Block(indent, line, line));
     }
   }
-  return result.finish();
+  return result;
 }
 
 /// What is known of each line of a text: its indentation, whether it is blank and whether
@@ -279,6 +294,8 @@ class _LineIndents(final ITextModel _text, final FoldingMarkers? _markers) {
   void follow(ModelContentChangedEvent event) {
     // Each reason stands for one version. If some changes are known already, because
     // somebody has asked before this has heard of them, they do not count twice.
+    // Where that does not hold, as for a step back over an edit and other line ends, the text
+    // is read anew.
     final isNext = event.versionId - event.detailedReasons.length == _versionId;
     if (event.isFlush || !isNext) {
       _forget();

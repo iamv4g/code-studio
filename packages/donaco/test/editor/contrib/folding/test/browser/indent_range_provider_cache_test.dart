@@ -67,9 +67,14 @@ void main() {
     String content(int lines) => [
       for (var i = 0; i < lines; i++) _kLines[random.nextInt(_kLines.length)],
     ].join('\n');
+    var merged = 0;
     for (var round = 0; round < 60; round++) {
       final (:text, :provider, configurations: _) = _open(content(20));
       var found = 0;
+      final listener = text.onDidChangeContent.listen((event) {
+        if (event.detailedReasons.length > 1) merged++;
+      });
+      addTearDown(listener.dispose);
       for (var step = 0; step < 25; step++) {
         switch (random.nextInt(12)) {
           case 0:
@@ -79,14 +84,18 @@ void main() {
           case 2:
             text.redo();
           case 3:
-            // Two events in one.
-            text.changeDecorations((_) {});
-            text.pushEditOperations(null, [
-              const SingleEditOperation(
-                range: Range(1, 1, 1, 1),
-                text: '  x\n',
-              ),
-            ], null);
+            // To undo it tells of both in one event.
+            text
+              ..pushStackElement()
+              ..pushEditOperations(null, [
+                const SingleEditOperation(
+                  range: Range(1, 1, 1, 1),
+                  text: '  x\n',
+                ),
+              ], null)
+              ..pushEol(text.eol == '\n' ? .crlf : .lf);
+            if (random.nextBool()) read(provider);
+            text.undo();
           default:
             final edits = <SingleEditOperation>[];
             var line = 1 + random.nextInt(4);
@@ -115,6 +124,7 @@ void main() {
       }
       expect(found, greaterThan(0));
     }
+    expect(merged, greaterThan(0));
   });
 
   test('a large insertion and a deletion in front of it', () {
@@ -176,6 +186,39 @@ void main() {
     expect(read(provider), found.single);
   });
 
+  test('a listener that edits again gets the regions of its own text', () {
+    final random = Random(3);
+    for (var round = 0; round < 40; round++) {
+      final (:text, :provider, configurations: _) = _open(
+        'a\n  b\n    c\nd\n  e\n  f',
+      );
+      SingleEditOperation edit() {
+        final line = 1 + random.nextInt(text.lineCount);
+        final end = min(line + random.nextInt(2), text.lineCount);
+        return SingleEditOperation(
+          range: Range(line, 1, end, 1),
+          text: _kLines[random.nextInt(4)] + '\n' * random.nextInt(3),
+        );
+      }
+
+      var depth = 0;
+      // In front of the provider and behind it
+      for (final isFirst in [true, false]) {
+        if (!isFirst) read(provider);
+        final listener = text.onDidChangeContent.listen((_) {
+          if (depth++ == 0) text.applyEdits([edit()]);
+          expect(read(provider), readAnew(text));
+        });
+        addTearDown(listener.dispose);
+      }
+      for (var i = 0; i < 10; i++) {
+        depth = 0;
+        text.applyEdits([edit()]);
+        expect(read(provider), readAnew(text));
+      }
+    }
+  });
+
   test('after an edit it reads only the lines that have changed', () {
     final (:text, provider: _, :configurations) = _open('a\n  b\n' * 50);
     final counting = _CountingText(text);
@@ -230,6 +273,62 @@ void main() {
     expect(read(provider), '[ -] 1/2');
   });
 
+  test('another limit and another rule for empty lines count at once', () {
+    final configurations = TestLanguageConfigurationService();
+    addTearDown(configurations.dispose);
+    final text = createTextModel(
+      'a\n  b\n\nc\n  d',
+      languageId: 'a',
+      languageConfigurationService: configurations,
+    );
+    addTearDown(text.dispose);
+    var most = 5;
+    final limit = FoldingLimit(() => most);
+    final provider = IndentRangeProvider(text, configurations, limit);
+    addTearDown(provider.dispose);
+    expect(read(provider), '[ -] 1/3, [ -] 4/5');
+    most = 1;
+    expect(read(provider), '[ -] 1/3');
+    expect(limit.limited, 1);
+    most = 2;
+    expect(read(provider), '[ -] 1/3, [ -] 4/5');
+    final registration = configurations.register(
+      'a',
+      const LanguageConfiguration(folding: FoldingRules(offSide: true)),
+    );
+    addTearDown(registration.dispose);
+    expect(read(provider), '[ -] 1/2, [ -] 4/5');
+  });
+
+  test('tells the limit also of regions that it has found before', () {
+    final (:text, provider: _, :configurations) = _open('a\n  b\nc\n  d');
+    final limit = FoldingLimit(() => 10);
+    final provider = IndentRangeProvider(text, configurations, limit);
+    addTearDown(provider.dispose);
+    expect(read(provider), '[ -] 1/2, [ -] 3/4');
+    // Another provider of the same editor has found more.
+    limit.report(12);
+    expect(read(provider), '[ -] 1/2, [ -] 3/4');
+    expect((limit.computed, limit.limited), (2, null));
+  });
+
+  test('who hears of the number can change the text', () {
+    final (:text, provider: _, :configurations) = _open('a\n  b\nc\n  d');
+    final limit = FoldingLimit(() => 10);
+    final provider = IndentRangeProvider(text, configurations, limit);
+    addTearDown(provider.dispose);
+    final found = <String>[];
+    limit.onDidChange.listen((_) {
+      if (text.lineCount == 4) {
+        text.setValue('a\n  b\n  c\n  d\n');
+        found.add(read(provider));
+      }
+    });
+    read(provider);
+    expect(found, ['[ -] 1/5']);
+    expect(read(provider), '[ -] 1/5');
+  });
+
   test('a large text is read in parts', () async {
     final (:text, :provider, :configurations) = _open('a\n  b\n' * 12000);
     final found = provider.compute(CancellationToken.none);
@@ -274,6 +373,18 @@ void main() {
       ['a', '${' ' * 999}b', '${' ' * 1000}c', '${' ' * 1001}d'].join('\n'),
     );
     addTearDown(text.dispose);
+    // Of those at the level 1000 as many as there is room for, as in VS Code
+    final deep = createTextModel(
+      [
+        ...['a', '${' ' * 999}b'],
+        for (var i = 0; i < 3; i++) ...['${' ' * 1000}c', '${' ' * 1001}d'],
+      ].join('\n'),
+    );
+    addTearDown(deep.dispose);
+    expect(
+      '${computeRanges(deep, offSide: false, limit: FoldingLimit(() => 4))}',
+      '[ -] 1/8, [ -] 2/8, [ -] 3/4, [ -] 5/6',
+    );
     for (final (limit, expected) in [
       (3, '[ -] 1/4, [ -] 2/4, [ -] 3/4'),
       (2, '[ -] 1/4, [ -] 2/4'),

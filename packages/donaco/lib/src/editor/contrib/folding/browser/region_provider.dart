@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:meta/meta.dart';
+
 import '../../../../base/common/cancellation.dart';
 import '../../../../base/common/event.dart';
 import '../../../../base/common/lifecycle.dart';
@@ -31,7 +33,11 @@ class FoldingLimit(final int Function() _limit) extends Disposable {
   /// Another number was found, or another limit holds.
   Event<void> get onDidChange => _onDidChange.event;
 
-  void _report(int computed, int? limited) {
+  /// For each answer of a provider, also if it has found the regions before. Who hears of
+  /// it can change the text and ask the provider, so it is the last that one does.
+  @internal
+  void report(int computed) {
+    final limited = computed > limit ? limit : null;
     if (computed != _computed || limited != _limited) {
       _computed = computed;
       _limited = limited;
@@ -45,7 +51,7 @@ class FoldingLimit(final int Function() _limit) extends Disposable {
 class RegionCollector(
   final FoldingLimit _limit, {
 
-  /// Regions at this level and above are left out when there are too many.
+  /// Regions above this level are left out when there are too many.
   required final int levels,
 
   /// Whether they come from the last one to the first.
@@ -55,6 +61,9 @@ class RegionCollector(
   final List<int> _endLines = [];
   final List<int> _levels = [];
   final List<FoldingRangeKind?> _kinds = [];
+
+  /// As many as were added.
+  int get length => _levels.length;
 
   void add(
     int startLine,
@@ -68,11 +77,10 @@ class RegionCollector(
     _kinds.add(kind);
   }
 
+  /// Those that stay. Who asks tells the limit of [length].
   FoldingRegions finish() {
-    final length = _levels.length;
     final limit = _limit.limit;
     final isLimited = length > limit;
-    _limit._report(length, isLimited ? limit : null);
     final (:maxLevel, :count) = isLimited
         ? _findMaxLevel(limit)
         : (maxLevel: levels, count: length);
@@ -111,6 +119,6 @@ class RegionCollector(
       if (count + ofLevel > limit) return (maxLevel: level, count: count);
       count += ofLevel;
     }
-    return (maxLevel: levels, count: limit);
+    return (maxLevel: levels, count: count);
   }
 }
