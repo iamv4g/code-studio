@@ -45,6 +45,7 @@ class const SearchParams(
         multiline: multiline,
         unicode: true,
       );
+      if (searchString.length > 16000 && !_canSearch(regex)) return null;
     } on FormatException {
       return null;
     }
@@ -61,6 +62,20 @@ class const SearchParams(
       ),
       _ => null,
     }, canUseSimpleSearch ? searchString : null);
+  }
+}
+
+/// Whether [regex] is not too long, which it is from about 32700 letters on. It throws
+/// only when it searches.
+bool _canSearch(RegExp regex) {
+  try {
+    regex
+      ..hasMatch('')
+      ..hasMatch('\u0100');
+    return true;
+  } on Object {
+    // On the web this is an error of JavaScript.
+    return false;
   }
 }
 

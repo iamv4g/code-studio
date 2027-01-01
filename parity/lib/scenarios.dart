@@ -69,6 +69,7 @@ import 'scenarios/live_set.dart';
 import 'scenarios/margin_decorations.dart';
 import 'scenarios/model_utils.dart';
 import 'scenarios/mouse_target.dart';
+import 'scenarios/multicursor.dart';
 import 'scenarios/multiline_tokens.dart';
 import 'scenarios/observables.dart';
 import 'scenarios/offset_range.dart';
@@ -259,6 +260,7 @@ const scenarios = <Scenario>[
   MarginDecorationsScenario(),
   EditorWidgetsScenario(),
   MouseTargetScenario(),
+  MulticursorScenario(),
   WhitespaceScenario(),
   IndentGuidesScenario(),
   OverviewMarksScenario(),

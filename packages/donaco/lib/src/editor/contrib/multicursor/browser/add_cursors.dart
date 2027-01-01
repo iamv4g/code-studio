@@ -31,18 +31,20 @@ void announceNewCursors(
   ];
   if (others.isEmpty) return;
   final known = before.toSet();
-  final places = [
+  final added = [
     for (final selection in others)
-      if (!known.contains(selection))
-        'line ${selection.positionLineNumber} '
-            'column ${selection.positionColumn}',
+      if (!known.contains(selection)) selection,
   ];
-  if (places.isEmpty) return;
-  final all = places.length > _kMaxAnnounced
-      ? '${places.take(_kMaxAnnounced).join(', ')}, …'
-      : places.join(', ');
+  if (added.isEmpty) return;
+  final all = [
+    for (final Selection(:positionLineNumber, :positionColumn) in added.take(
+      _kMaxAnnounced,
+    ))
+      'line $positionLineNumber column $positionColumn',
+    if (added.length > _kMaxAnnounced) '…',
+  ].join(', ');
   editor.announce(
-    places.length == 1
+    added.length == 1
         ? _kNls.localize('cursorAdded', 'Cursor added: {0}', [all])
         : _kNls.localize('cursorsAdded', 'Cursors added: {0}', [all]),
   );

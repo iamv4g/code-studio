@@ -1757,6 +1757,27 @@ void main() {
     });
   });
 
+  test('a long text is found until it is too long for a RegExp', () {
+    for (final (length, isFound) in [(20000, true), (100000, false)]) {
+      final text = 'ab' * (length ~/ 2);
+      final model = createTextModel('x${text.toUpperCase()}');
+      for (final isRegex in [true, false]) {
+        final matches = model.findMatches(
+          text,
+          isRegex: isRegex,
+          matchCase: false,
+          wordSeparators: null,
+          captureMatches: false,
+        );
+        expect(
+          [for (final match in matches) match.range],
+          [if (isFound) Range(1, 2, 1, length + 2)],
+        );
+      }
+      model.dispose();
+    }
+  });
+
   group('createFindMatch', () {
     final match = RegExp('(a)|(b)').firstMatch('b')!;
     const range = Range(1, 1, 1, 2);

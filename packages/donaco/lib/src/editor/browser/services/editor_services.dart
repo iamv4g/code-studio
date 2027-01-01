@@ -34,6 +34,7 @@ import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
 import '../../contrib/line_selection/browser/line_selection.dart';
 import '../../contrib/lines_operations/browser/lines_operations.dart';
 import '../../contrib/multicursor/browser/add_cursors.dart';
+import '../../contrib/multicursor/browser/multicursor.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
 import '../../contrib/word_part_operations/browser/word_part_operations.dart';
@@ -145,6 +146,7 @@ class EditorServices({
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
     ...AddCursorCommands.all,
+    ...MultiCursorCommands.all,
     ...CursorUndoCommands.all,
     ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
@@ -164,6 +166,7 @@ class EditorServices({
     ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
     ...AddCursorCommands.keyBindings,
+    ...MultiCursorCommands.keyBindings,
     ...CursorUndoCommands.keyBindings,
     ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,
@@ -177,6 +180,7 @@ class EditorServices({
     SelectionAnchor.contribution,
     AutoIndentOnPaste.contribution,
     FindController.contribution,
+    MultiCursorController.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

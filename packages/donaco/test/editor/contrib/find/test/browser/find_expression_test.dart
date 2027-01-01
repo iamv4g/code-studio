@@ -585,6 +585,25 @@ void main() {
       });
     });
 
+    test('the next match becomes one more selection a moment later', () {
+      for (final goesOn in [false, true]) {
+        run(text: '$text\nab', (time) {
+          search();
+          const near = Selection(20000, 1, 20000, 3);
+          editor.selection = near;
+          MultiCursorCommands.addNextMatch.executeJson(editor);
+          expect(searcher.runningCount, 1);
+          // Then the user does not wait for it any more.
+          if (goesOn) box.type(.replace, 'x');
+          finish(time);
+          expect(editor.selections, [
+            near,
+            if (!goesOn) const Selection(20001, 1, 20001, 5002),
+          ]);
+        });
+      }
+    });
+
     test('only the last thing that is pressed is done', () {
       for (final first in <void Function()>[
         () => find.moveToPrevMatch(),

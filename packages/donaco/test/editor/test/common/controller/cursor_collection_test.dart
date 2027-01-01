@@ -382,6 +382,7 @@ void main() {
       .copyWithSyntaxHighlighting,
       .matchBrackets,
       .find,
+      .selectedTextMatchMode,
       .smartSelect,
       .tabFocusMode,
       // Only the mouse reads these.

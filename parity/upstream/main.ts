@@ -109,6 +109,7 @@ import { unicode } from './unicode.js';
 import { uri } from './uri.js';
 import { marginDecorations } from './marginDecorations.js';
 import { mouseTarget } from './mouseTarget.js';
+import { multicursor } from './multicursor.js';
 import { scrollCommands } from './scrollCommands.js';
 import { viewController } from './viewController.js';
 import { viewDecorations } from './viewDecorations.js';
@@ -259,6 +260,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	viewController,
 	marginDecorations,
 	mouseTarget,
+	multicursor,
 	viewDecorations,
 	viewLayout,
 	viewLines,

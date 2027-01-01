@@ -112,8 +112,9 @@ class FindControllerScenario extends Scenario {
   }
 
   @override
-  Object? run(Object? input) =>
-      runWithTimers((work) => _Run(input! as Map<String, Object?>, work).run());
+  Object? run(Object? input) => runWithTimers(
+    (work) => FindControllerRun(input! as Map<String, Object?>, work).run(),
+  );
 }
 
 class _Clipboard(var String _text) implements IFindClipboard {
@@ -124,11 +125,27 @@ class _Clipboard(var String _text) implements IFindClipboard {
   Future<void> write(String text) async => _text = text;
 }
 
-class _Run(final Map<String, Object?> _input, final PendingWork _work) {
+/// An editor with the commands of the find box, and what happens to it.
+class FindControllerRun(
+  final Map<String, Object?> _input,
+  final PendingWork _work,
+) {
   final _store = DisposableStore();
   final List<Object?> _log = [];
   late final _clipboard = _Clipboard(_input['clipboard']! as String);
   final _memory = FindMemory();
+
+  /// What [step] is for a scenario with more than the find box. Returns whether it is one.
+  bool doStep(CodeEditor editor, FindController find, List<Object?> step) =>
+      false;
+
+  /// The keyboard goes to a [field] of the box or, without one, to the text.
+  void onFocus(CodeEditor editor, FindField? field) {}
+
+  /// Another text is there, or none.
+  void onShow(CodeEditor editor) {}
+
+  Object? describeMore(CodeEditor editor) => null;
 
   Object? run() {
     final [isRegex, wholeWord, matchCase, preserveCase] =
@@ -169,17 +186,21 @@ class _Run(final Map<String, Object?> _input, final PendingWork _work) {
         controller.onDidAskForFocus.listen((field) {
           _log.add('focus ${field.name}');
           controller.focusedField = field;
+          onFocus(editor, field);
         }),
       )
       ..add(
         editor.onDidAskForFocus.listen((_) {
           _log.add('focus text');
           controller.focusedField = null;
+          onFocus(editor, null);
         }),
       );
 
     void step(List<Object?> step) {
       switch (step) {
+        case _ when doStep(editor, controller, step):
+          break;
         case ['run', final String id, ...final rest]:
           services.commands.execute(id, editor, rest.firstOrNull);
         case ['focus', final String? field]:
@@ -190,6 +211,7 @@ class _Run(final Map<String, Object?> _input, final PendingWork _work) {
           _clipboard._text = text;
         case ['show', final int? index]:
           editor.setText(index == null ? null : texts[index]);
+          onShow(editor);
         default:
           if (editor.hasOpenText) {
             doFindStep(editor, controller.state, _work, step);
@@ -208,6 +230,7 @@ class _Run(final Map<String, Object?> _input, final PendingWork _work) {
         [state.isRegex, state.wholeWord, state.matchCase, state.preserveCase],
         _clipboard._text,
         if (editor.hasOpenText) describeFind(editor, state, _log),
+        ?describeMore(editor),
       ];
     }
 

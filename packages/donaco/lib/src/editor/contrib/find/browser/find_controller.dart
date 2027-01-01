@@ -10,6 +10,7 @@ import '../../../browser/key_binding.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/editor_color_registry.dart';
+import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/cursor/cursor_word_operations.dart';
 import '../../../common/model.dart';
@@ -46,12 +47,11 @@ String? getSelectionSearchString(
         : null;
   }
   if (onlySelected) return null;
-  final config = editor.viewModel.cursorConfig;
-  final words = WordOperations(
-    .forSeparators(config.wordSeparators, config.wordSegmenterLocales),
+  return getConfiguredWordAtPosition(
+    editor.viewModel.cursorConfig,
     editor.text,
-  );
-  return words.getWordAtPosition(selection.startPosition)?.word;
+    selection.startPosition,
+  )?.word;
 }
 
 /// A field of the find box.
@@ -438,6 +438,23 @@ class FindController(final CodeEditor _editor) extends Disposable {
   }
 
   bool selectAllMatches() => _do((model) => model.selectAllMatches());
+
+  /// Does [action] with the next match behind [position], or with the one before it. When
+  /// the search goes on beside the editor, that is later, unless the user does something
+  /// else before.
+  void withMatchFrom(
+    Position position,
+    void Function(Range match) action, {
+    required bool isNext,
+  }) => _do((model) => model.withMatchFrom(position, action, isNext: isNext));
+
+  /// Does [action] with all matches in the order of the text, at the same time as
+  /// [withMatchFrom].
+  void withAllMatches(void Function(List<Range> matches) action) =>
+      _do((model) => model.withAllMatches(action));
+
+  /// The parts of the text to search in, where they are now. Empty means all of it.
+  List<Range> get scopes => _model?.scopes ?? state.searchScope;
 
   /// Searches again if the last time took too long.
   void searchAgain() => _do((model) => model.searchAgain());

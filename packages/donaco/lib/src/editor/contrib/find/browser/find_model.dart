@@ -553,11 +553,18 @@ class FindModel(
       }
       return;
     }
-    var match = _matchBefore(before, moveToPrevMatch);
-    if (match != null && match.isEmpty && match.startPosition == before) {
-      match = _matchBefore(_prevSearchPosition(before), moveToPrevMatch);
+    if (_prevMatch(before, moveToPrevMatch) case final match?) {
+      _setCurrentFindMatch(match);
     }
-    if (match != null) _setCurrentFindMatch(match);
+  }
+
+  /// The match before [before]. One that is empty is not where the search begins. See
+  /// [_matchBefore].
+  Range? _prevMatch(Position before, void Function() again) {
+    final match = _matchBefore(before, again);
+    return match != null && match.isEmpty && match.startPosition == before
+        ? _matchBefore(_prevSearchPosition(before), again)
+        : match;
   }
 
   /// Goes to the match after the cursor.
@@ -575,12 +582,40 @@ class FindModel(
       }
       return;
     }
-    void again() => _moveToNextMatch(after);
-    var match = _matchAfter(after, again, isJump: isJump);
-    if (match != null && match.isEmpty && match.startPosition == after) {
-      match = _matchAfter(_nextSearchPosition(after), again, isJump: isJump);
-    }
+    final match = _nextMatch(
+      after,
+      () => _moveToNextMatch(after),
+      isJump: isJump,
+    );
     if (match != null) _setCurrentFindMatch(match);
+  }
+
+  /// The match after [after]. One that is empty is not where the search begins. See
+  /// [_matchAfter].
+  Range? _nextMatch(
+    Position after,
+    void Function() again, {
+    bool isJump = false,
+  }) {
+    final match = _matchAfter(after, again, isJump: isJump);
+    return match != null && match.isEmpty && match.startPosition == after
+        ? _matchAfter(_nextSearchPosition(after), again, isJump: isJump)
+        : match;
+  }
+
+  /// See [FindController.withMatchFrom].
+  void withMatchFrom(
+    Position position,
+    void Function(Range match) action, {
+    required bool isNext,
+  }) {
+    searchNow();
+    void again() => withMatchFrom(position, action, isNext: isNext);
+    if (_waits(again)) return;
+    final match = isNext
+        ? _nextMatch(position, again)
+        : _prevMatch(position, again);
+    if (match != null) action(match);
   }
 
   /// The first match that begins at [position] or after it, else the first of all.
@@ -853,28 +888,33 @@ class FindModel(
 
   /// Selects all matches, also those without a mark, and gives the keyboard to the text.
   /// The first cursor stays if it is at one.
-  void selectAllMatches() {
-    searchNow();
-    if (_waits(selectAllMatches) || _state.status != .done) return;
-    if (_hasMatches) {
-      final List<Range> ranges;
-      if (_places case final places?) {
-        ranges = [for (var i = 0; i < places.length; i++) _rangeOf(places, i)];
-      } else if (_findAllInEditor() case final matches?) {
-        ranges = [for (final FindMatch(:range) in matches) range];
-      } else {
-        return _findPlaces(selectAllMatches);
-      }
+  void selectAllMatches() => withAllMatches((matches) {
+    if (matches.isNotEmpty) {
       final selection = _editor.selection;
-      final isAtMatch = ranges.any(selection.equalsRange);
+      final isAtMatch = matches.any(selection.equalsRange);
       _editor.selections = [
         if (isAtMatch) selection,
-        for (final range in ranges)
-          if (!isAtMatch || !selection.equalsRange(range))
-            .fromPositions(range.startPosition, range.endPosition),
+        for (final match in matches)
+          if (!isAtMatch || !selection.equalsRange(match))
+            .fromPositions(match.startPosition, match.endPosition),
       ];
     }
     _editor.focus();
+  });
+
+  /// See [FindController.withAllMatches].
+  void withAllMatches(void Function(List<Range> matches) action) {
+    searchNow();
+    void again() => withAllMatches(action);
+    if (_waits(again) || _state.status != .done) return;
+    if (!_hasMatches) return action(const []);
+    if (_places case final places?) {
+      action([for (var i = 0; i < places.length; i++) _rangeOf(places, i)]);
+    } else if (_findAllInEditor() case final matches?) {
+      action([for (final FindMatch(:range) in matches) range]);
+    } else {
+      _findPlaces(again);
+    }
   }
 
   void _execute(String source, ICommand command) {

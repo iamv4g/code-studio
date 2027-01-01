@@ -381,6 +381,9 @@ Map<String, Object?> _settings(Rng rng, int share) {
     'scrollOnMiddleClick': boolean,
     'selectionClipboard': boolean,
     'selectOnLineNumbers': boolean,
+    'selectedTextMatchMode': () => _oneOf(rng, [
+      ...['findOptions', 'caseSensitive', 'caseInsensitive', 'x'],
+    ]),
     'minimap': () => parts({
       'enabled': boolean,
       'size': () => _oneOf(rng, ['fill', 'fit']),

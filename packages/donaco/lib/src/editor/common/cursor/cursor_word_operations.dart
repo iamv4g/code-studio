@@ -713,3 +713,13 @@ class const WordPartOperations(super.wordSeparators, super.model)
     _movePartRight(position),
   ].reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
 }
+
+/// The word at [position], with the separators that the user has chosen.
+WordAtPosition? getConfiguredWordAtPosition(
+  CursorConfiguration config,
+  ICursorSimpleModel model,
+  Position position,
+) => WordOperations(
+  .forSeparators(config.wordSeparators, config.wordSegmenterLocales),
+  model,
+).getWordAtPosition(position);
