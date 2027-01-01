@@ -55,3 +55,20 @@ The scenario `findController` runs all commands but "Go to Match..." in VS Code'
 - **Without a text the box does not open, and no field gets the keyboard.** Upstream gives it to the field of the box that is not shown.
 - **"Go to Match..." needs an `IQuickInputWithText`.** Asking for a text is a part of its own, so that an application that can only show a list does not have to change. Without it the command is switched off.
 - **Arguments of the wrong type are refused**, where upstream takes them as they are and fails later.
+
+## The box (`findWidget.ts`, `findOptionsWidget.ts`, the two histories)
+
+Upstream's widget is one class that makes HTML. Here `FindBox` in donaco is what the box knows and does: its fields, its buttons with their names and keys, the count, the message about an expression, the histories, and the room above the text. `FindBoxView` in fonaco shows it. An application gives `CodeEditorView` a `findBoxBuilder` for one of its own, or for none, and a `findOptionsHintBuilder` for what is shown for a moment when an option changes with the box closed; the buttons can have other signs with `FindBoxView.iconBuilder`.
+
+- **With the box closed nothing of it is left:** no widget, no room above the text, no marks, and nobody listens to the text. Upstream keeps the hidden widget and its listeners for as long as the editor lives.
+- **It keeps the last 100 texts that were searched for, and 100 for the replacement**, those of up to 10,000 characters, in `IFindMemory`, for as long as the `EditorServices` live. Upstream has both in the storage of the workspace, without a limit for one text. A larger one stays in the box, but is not kept.
+- **The room above the text is as high as the box with the 4 pixels above it**, 37 pixels, or 66 with the field for the replacement. Upstream leaves these 4 out, so that the box stands on the first line.
+- **The box comes at once,** which is quicker and lighter, and meant so. Upstream lets it slide in from above in 200 ms.
+- **What is under the box is moved out of it.** When the user goes to a match that the box covers, also to the one where the cursor is already, the text goes down until it is below; beside the box it stays, and also when the user scrolls the match under the box. VS Code has only the room above the first line for that.
+- **A screen reader hears one sentence for a change**, the count or what is wrong with the expression. A line in it ends after 1000 characters.
+- **The names of the buttons have the keys of the system**, as upstream, from the keys that the editor has at the moment.
+- **The signs of the buttons are painted**, those for the options are letters. Upstream has them in the font of the codicons, which fonaco does not carry.
+- **The keys in a field are those of upstream on each system.** Ctrl+Enter puts a line break in, also on macOS. Up and Down go through the history, but in a text with several lines only from its start and its end; with Alt always. Ctrl+Down, or Cmd+Down, goes into the text. While an input method composes, all of them belong to it.
+- **The width that was set with the mouse stays for the editor**, also when the box is closed. A double click on the edge makes it as wide as the editor, or 419 pixels again.
+- **"Find in Selection" keeps its lines when others are selected** and the field gets the keyboard again. So does VS Code.
+- **Not ported:** the menus of the fields, which come with the context menu; the hint for help with a screen reader, which names a help that is not there; and which field had the keyboard last, which upstream keeps for a window that comes back. The view state of the box is left out too: it says whether the first line was moved down for the box, and the room is made anew here.

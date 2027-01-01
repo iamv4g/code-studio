@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../view.dart';
+import 'field_composition.dart';
 import 'key_press.dart';
 import 'system_text_input.dart';
 
@@ -31,6 +32,9 @@ class const EditorInput({
   /// Gets each key of the text before the editor, which only sees those that it
   /// ignores. A key of a widget inside of the editor does not come here.
   final FocusOnKeyEventCallback? onKeyEvent,
+
+  /// Asks for the focus of the text, as a command does that closes a widget.
+  final Event<void>? onDidAskForFocus,
 
   /// Hears of the keys of a command that waits for one more, and of null when it
   /// waits no more. After this widget is gone it hears nothing:
@@ -185,6 +189,8 @@ class _EditorInputState extends State<EditorInput> {
 
   late final _pendingKeys = PendingKeys(_tellOfKeys);
 
+  IDisposable? _askedForFocus;
+
   /// What had the focus when they began to wait.
   FocusNode? _focusOfKeys;
 
@@ -197,12 +203,17 @@ class _EditorInputState extends State<EditorInput> {
     super.initState();
     _node = widget.focusNode ?? FocusNode();
     _FocusWatch.add(this);
+    _listenForFocus();
     HardwareKeyboard.instance.addHandler(_control.hear);
   }
 
   @override
   void didUpdateWidget(EditorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.onDidAskForFocus != widget.onDidAskForFocus) {
+      _askedForFocus?.dispose();
+      _listenForFocus();
+    }
     if (oldWidget.editor != widget.editor) {
       // Not while Flutter builds: who hears of it may want to change a widget.
       scheduleMicrotask(_pendingKeys.end);
@@ -230,8 +241,13 @@ class _EditorInputState extends State<EditorInput> {
     _FocusWatch.checkLater();
   }
 
+  void _listenForFocus() => _askedForFocus = widget.onDidAskForFocus?.listen(
+    (_) => _node.requestFocus(),
+  );
+
   @override
   void dispose() {
+    _askedForFocus?.dispose();
     HardwareKeyboard.instance.removeHandler(_control.hear);
     _FocusWatch.remove(this);
     _leaveNode(widget);
@@ -327,7 +343,7 @@ class _EditorInputState extends State<EditorInput> {
     final isForInputMethod =
         textInput != null &&
         textInput.isComposing &&
-        _isForInputMethodFirst &&
+        isForInputMethodFirst &&
         _pendingKeys.keys == null;
     if (isForInputMethod) {
       final meaning = meaningOf(
@@ -375,10 +391,7 @@ class _EditorInputState extends State<EditorInput> {
     KeyEvent event, {
     required bool mayHaveControl,
   }) {
-    if (event is KeyUpEvent ||
-        _isFieldComposing &&
-            _isForInputMethodFirst &&
-            _pendingKeys.keys == null) {
+    if (event is KeyUpEvent || isFieldComposing && _pendingKeys.keys == null) {
       return .ignored;
     }
     final meaning = meaningOf(
@@ -437,27 +450,6 @@ class _EditorInputState extends State<EditorInput> {
       _pendingKeys.wait(keys);
     }
   }
-
-  /// Whether an input method composes a text in the field that has the focus. An
-  /// empty one, as macOS can leave it behind, is none.
-  static bool get _isFieldComposing => switch (FocusManager
-      .instance
-      .primaryFocus
-      ?.context
-      ?.findAncestorStateOfType<EditableTextState>()) {
-    EditableTextState(:final textEditingValue) =>
-      !textEditingValue.composing.isCollapsed,
-    null => false,
-  };
-
-  /// Whether an input method that composes gets the key that is pressed before any
-  /// command. On Windows it has had it already, and did not want it. On macOS a key
-  /// with Cmd is for the application first.
-  static bool get _isForInputMethodFirst => switch (operatingSystem) {
-    .windows => false,
-    .macintosh => !HardwareKeyboard.instance.isMetaPressed,
-    .linux => true,
-  };
 
   void _run(KeyBinding binding) {
     try {
