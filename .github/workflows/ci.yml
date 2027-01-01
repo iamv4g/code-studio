@@ -41,13 +41,9 @@ jobs:
       - run: dart run tools/check.dart static
 
   donaco:
-    name: donaco (${{ matrix.platform }})
+    name: donaco (vm)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [vm, web]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +55,49 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       # Tests of the diff read its fixtures from the sources.
       - run: dart run tools/fetch_upstream.dart
-      - run: dart run tools/check.dart ${{ matrix.platform }}
+      - run: dart run tools/check.dart vm
+
+  # On the web nearly all of the time goes into compiling each file with tests. In
+  # one job that took 13 to 17 minutes, and once more than its limit of 20.
+  web:
+    name: web (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runs its share of the files. The step below counts the parts itself,
+        # so that none can be missing.
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      # Tests of the diff read its fixtures from the sources.
+      - run: dart run tools/fetch_upstream.dart
+      - env:
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: dart run tools/check.dart web "--part=$((INDEX + 1))/$TOTAL"
+
+  # `main` requires a check with this name. GitHub takes a skipped check for a
+  # passed one, so this one always runs, and fails when a part failed, was
+  # cancelled or did not run.
+  donaco-web:
+    name: donaco (web)
+    needs: web
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          WEB: ${{ needs.web.result }}
+        run: test "$WEB" = success
 
   fonaco:
     runs-on: ubuntu-24.04
