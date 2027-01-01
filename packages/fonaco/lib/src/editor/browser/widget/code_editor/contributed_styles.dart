@@ -83,6 +83,18 @@ DecorationStyle? contributedBoxStyle(String className, IColorTheme theme) =>
       'codicon-folding-collapsed' ||
       'codicon-folding-manual-collapsed' => _arrow(theme, isCollapsed: true),
       'alwaysShowFoldIcons' => const DecorationStyle(showsArrowAlways: true),
+      // A placeholder can be empty.
+      'snippet-placeholder' => _outlined(
+        theme,
+        background: kSnippetTabstopHighlightBackground,
+        border: kSnippetTabstopHighlightBorder,
+        minWidth: 2,
+      ),
+      'finish-snippet-placeholder' => _outlined(
+        theme,
+        background: kSnippetFinalTabstopHighlightBackground,
+        border: kSnippetFinalTabstopHighlightBorder,
+      ),
       _ => null,
     };
 
@@ -106,6 +118,20 @@ DecorationStyle _arrow(IColorTheme theme, {required bool isCollapsed}) =>
       ),
       showsArrowAlways: isCollapsed,
     );
+
+DecorationStyle _outlined(
+  IColorTheme theme, {
+  required ThemeColor background,
+  required ThemeColor border,
+  double minWidth = 0,
+}) => DecorationStyle(
+  background: theme.getColor(background)?.toUi(),
+  outline: switch (theme.getColor(border)) {
+    final color? => DecorationLine(color.toUi()),
+    null => null,
+  },
+  minWidth: minWidth,
+);
 
 DecorationStyle _frame(
   IColorTheme theme, {

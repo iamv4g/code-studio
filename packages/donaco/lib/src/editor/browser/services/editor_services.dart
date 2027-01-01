@@ -40,6 +40,7 @@ import '../../contrib/multicursor/browser/add_cursors.dart';
 import '../../contrib/multicursor/browser/multicursor.dart';
 import '../../contrib/multicursor/browser/selection_highlighter.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
+import '../../contrib/snippet/browser/snippet_controller.dart';
 import '../../contrib/snippet/browser/snippet_environment.dart';
 import '../../contrib/word_highlighter/browser/textual_highlight_provider.dart';
 import '../../contrib/word_highlighter/browser/word_highlighter.dart';
@@ -174,6 +175,7 @@ class EditorServices({
     ...CursorUndoCommands.all,
     ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
+    ...SnippetCommands.all,
     ...WordHighlightCommands.all,
     ...WordPartCommands.all,
   ]);
@@ -196,6 +198,7 @@ class EditorServices({
     ...CursorUndoCommands.keyBindings,
     ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,
+    ...SnippetCommands.keyBindings,
     ...WordHighlightCommands.keyBindings,
     ...WordPartCommands.keyBindings,
   ];
@@ -207,6 +210,7 @@ class EditorServices({
     SelectionAnchor.contribution,
     AutoIndentOnPaste.contribution,
     FindController.contribution,
+    SnippetController.contribution,
     MultiCursorController.contribution,
     SelectionHighlighter.contribution,
     WordHighlighter.contribution,
