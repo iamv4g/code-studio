@@ -20,3 +20,16 @@ abstract interface class IQuickInputService {
     QuickPickItem<T>? active,
   });
 }
+
+/// What an application implements in place of [IQuickInputService] if it can also ask
+/// for a text. The commands that need that are switched off without it.
+abstract interface class IQuickInputWithText implements IQuickInputService {
+  /// Asks for a text, and returns it, or null if the user cancels, in whatever way.
+  ///
+  /// [check] is called with each change. What it returns says what is wrong, and then
+  /// the text is not taken; null is for one that is right.
+  Future<String?> input({
+    required String placeholder,
+    required String? Function(String text) check,
+  });
+}

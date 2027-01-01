@@ -865,6 +865,106 @@ class const EditorSmartSelectOptions({
   };
 }
 
+/// When the text beside the cursor becomes the text to search for.
+enum SeedSearchStringFromSelection {
+  never,
+
+  /// The selection, or the word at the cursor if nothing is selected.
+  always,
+
+  /// Only the selection.
+  selection,
+}
+
+/// When a search looks only at the selected text.
+enum AutoFindInSelection {
+  /// Only when the user asks for it.
+  never,
+  always,
+
+  /// When several lines are selected.
+  multiline,
+}
+
+/// Where the texts that were searched for are kept.
+enum FindHistory { never, workspace }
+
+/// The search in a text, and its box.
+class const EditorFindOptions({
+  /// Whether the cursor goes to a match while the user types what to search for.
+  final bool cursorMoveOnType = true,
+
+  /// Whether the search begins while the user types, and not with Enter.
+  final bool findOnType = true,
+  final SeedSearchStringFromSelection seedSearchStringFromSelection = .always,
+  final AutoFindInSelection autoFindInSelection = .never,
+
+  /// Whether the text to search for is shared with other applications, as macOS can do
+  /// it.
+  final bool globalFindClipboard = false,
+
+  /// Whether there is room above the first line for the box, so that it covers no text.
+  final bool addExtraSpaceOnTop = true,
+
+  /// Whether the search goes on at the other end of the text.
+  final bool loop = true,
+
+  /// Whether the box closes when the user goes to a match.
+  final bool closeOnResult = false,
+  final FindHistory history = .workspace,
+
+  /// The same for the replacements.
+  final FindHistory replaceHistory = .workspace,
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorFindOptions(
+    cursorMoveOnType: settings.getBool('cursorMoveOnType', true),
+    findOnType: settings.getBool('findOnType', true),
+    seedSearchStringFromSelection:
+        switch (settings._values['seedSearchStringFromSelection']) {
+          true => .always,
+          false => .never,
+          _ => settings.getEnum(
+            'seedSearchStringFromSelection',
+            SeedSearchStringFromSelection.values,
+            .always,
+          ),
+        },
+    autoFindInSelection: switch (settings._values['autoFindInSelection']) {
+      true => .always,
+      false => .never,
+      _ => settings.getEnum(
+        'autoFindInSelection',
+        AutoFindInSelection.values,
+        .never,
+      ),
+    },
+    globalFindClipboard: settings.getBool('globalFindClipboard', false),
+    addExtraSpaceOnTop: settings.getBool('addExtraSpaceOnTop', true),
+    loop: settings.getBool('loop', true),
+    closeOnResult: settings.getBool('closeOnResult', false),
+    history: settings.getEnum('history', FindHistory.values, .workspace),
+    replaceHistory: settings.getEnum(
+      'replaceHistory',
+      FindHistory.values,
+      .workspace,
+    ),
+  );
+
+  @override
+  Map<String, Object> get _parts => {
+    'cursorMoveOnType': cursorMoveOnType,
+    'findOnType': findOnType,
+    'seedSearchStringFromSelection': seedSearchStringFromSelection,
+    'autoFindInSelection': autoFindInSelection,
+    'globalFindClipboard': globalFindClipboard,
+    'addExtraSpaceOnTop': addExtraSpaceOnTop,
+    'loop': loop,
+    'closeOnResult': closeOnResult,
+    'history': history,
+    'replaceHistory': replaceHistory,
+  };
+}
+
 /// Whether suggestions are shown while typing.
 enum QuickSuggestionsValue {
   on,
@@ -1094,6 +1194,12 @@ enum EditorOption<T> {
     _ObjectOption(
       EditorCommentsOptions(),
       fromSettings: EditorCommentsOptions._fromSettings,
+    ),
+  ),
+  find<EditorFindOptions>(
+    _ObjectOption(
+      EditorFindOptions(),
+      fromSettings: EditorFindOptions._fromSettings,
     ),
   ),
   folding<bool>(_BoolOption(true)),
@@ -2011,6 +2117,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     EditorCommentsOptions? comments,
     EditorSmartSelectOptions? smartSelect,
     MatchBrackets? matchBrackets,
+    EditorFindOptions? find,
     bool? folding,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
@@ -2116,6 +2223,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .comments: ?comments,
          .smartSelect: ?smartSelect,
          .matchBrackets: ?matchBrackets,
+         .find: ?find,
          .folding: ?folding,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,

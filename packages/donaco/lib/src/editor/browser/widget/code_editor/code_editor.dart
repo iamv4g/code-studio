@@ -206,6 +206,13 @@ class CodeEditor(
   Event<EditorTextChangedEvent> get onDidChangeText => _onDidChangeText.event;
   late final _onDidChangeText = _emitter<EditorTextChangedEvent>();
 
+  /// The view should give the keyboard to the text.
+  Event<void> get onDidAskForFocus => _onDidAskForFocus.event;
+  late final _onDidAskForFocus = _emitter<void>();
+
+  /// Asks the view to give the keyboard to the text. Without one nothing happens.
+  void focus() => _onDidAskForFocus.fire(null);
+
   Event<ModelContentChangedEvent> get onDidChangeContent =>
       _onDidChangeContent.event;
   late final _onDidChangeContent = _emitter<ModelContentChangedEvent>();

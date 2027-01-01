@@ -1,3 +1,4 @@
+import '../../../../platform/theme/common/colors/editor_colors.dart';
 import '../../../../platform/theme/common/theme_service.dart';
 import '../../core/editor_color_registry.dart';
 import '../../core/range.dart';
@@ -161,6 +162,7 @@ void _addBracketStyles(IColorTheme theme, AddStyle addStyle) {
 final themingRegistry = ThemingRegistry(const [
   _addBracketStyles,
   _addBracketMatchStyle,
+  _addFindMatchStyles,
 ]);
 
 /// The brackets in frames have their own color before that of their level, if [theme]
@@ -168,5 +170,15 @@ final themingRegistry = ThemingRegistry(const [
 void _addBracketMatchStyle(IColorTheme theme, AddStyle addStyle) {
   if (theme.getColor(kEditorBracketMatchForeground) case final color?) {
     addStyle('bracket-match-inline', ClassStyle(color: color), priority: 1);
+  }
+}
+
+/// What was found has the colors of [theme] for it, if there are any.
+void _addFindMatchStyles(IColorTheme theme, AddStyle addStyle) {
+  if (theme.getColor(kEditorFindMatchHighlightForeground) case final color?) {
+    addStyle('findMatchInline', ClassStyle(color: color));
+  }
+  if (theme.getColor(kEditorFindMatchForeground) case final color?) {
+    addStyle('currentFindMatchInline', ClassStyle(color: color));
   }
 }

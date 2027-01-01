@@ -121,16 +121,19 @@ class ThemeColorsScenario extends Scenario {
 }
 
 /// Covers what the text model does with a theme: the colors of the brackets of
-/// each level, and those of the options of a decoration.
+/// each level, of the text that was found, and those of the options of a decoration.
 class ModelColorsScenario extends Scenario {
   const ModelColorsScenario();
 
   @override
   String get name => 'modelColors';
 
-  static final List<String> _brackets = [
+  static final List<String> _ofText = [
     for (final color in colorRegistry.colors)
-      if (color.id.startsWith('editorBracketHighlight.')) color.id,
+      if (color.id.startsWith('editorBracketHighlight.') ||
+          color.id.startsWith('editor.findMatch') &&
+              color.id.endsWith('Foreground'))
+        color.id,
   ];
 
   static Object? _color(Rng rng) => switch (rng.below(4)) {
@@ -147,7 +150,7 @@ class ModelColorsScenario extends Scenario {
     'theme': {
       'kind': rng.below(4),
       'colors': {
-        for (final id in _brackets)
+        for (final id in _ofText)
           // Without a color, or one that nobody sees
           if (rng.below(3) case final choice when choice > 0)
             id: choice == 1 ? '#ffffff00' : _hex(rng),

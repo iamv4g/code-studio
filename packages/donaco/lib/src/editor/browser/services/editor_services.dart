@@ -25,6 +25,9 @@ import '../../contrib/caret_operations/browser/caret_operations.dart';
 import '../../contrib/clipboard/browser/clipboard.dart';
 import '../../contrib/comment/browser/comment.dart';
 import '../../contrib/cursor_undo/browser/cursor_undo.dart';
+import '../../contrib/find/browser/expression_search.dart';
+import '../../contrib/find/browser/find_controller.dart';
+import '../../contrib/find/browser/find_services.dart';
 import '../../contrib/indentation/browser/auto_indent_on_paste.dart';
 import '../../contrib/indentation/browser/indentation.dart';
 import '../../contrib/insert_final_new_line/browser/insert_final_new_line.dart';
@@ -63,6 +66,16 @@ class EditorServices({
   /// Without it a command that needs the user to pick something does nothing.
   final IQuickInputService? quickInput,
 
+  /// Without it the option `find.globalFindClipboard` has no effect.
+  final IFindClipboard? findClipboard,
+
+  /// Without it a search for an expression that takes long holds up the editor, as in
+  /// VS Code.
+  final IExpressionSearcher? expressionSearcher,
+
+  /// Without it the choices of the find box are kept as long as this is there.
+  IFindMemory? findMemory,
+
   /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,
 
@@ -92,6 +105,8 @@ class EditorServices({
 
   final LanguageFeatures languageFeatures =
       languageFeatures ?? LanguageFeatures();
+
+  final IFindMemory findMemory = findMemory ?? FindMemory();
 
   final LanguageService _languages = LanguageService();
   ILanguageService get languages => _languages;
@@ -124,6 +139,7 @@ class EditorServices({
     ...CaretCommands.all,
     ...CommentCommands.all,
     ...FinalNewLineCommands.all,
+    ...FindCommands.all,
     ...IndentationCommands.all,
     ...LineSelectionCommands.all,
     ...LinesCommands.all,
@@ -142,6 +158,7 @@ class EditorServices({
     ...BracketCommands.keyBindings,
     ...CaretCommands.keyBindings,
     ...CommentCommands.keyBindings,
+    ...FindCommands.keyBindings,
     ...LineSelectionCommands.keyBindings,
     ...LinesCommands.keyBindings,
     ...CursorUndoCommands.keyBindings,
@@ -156,6 +173,7 @@ class EditorServices({
     CursorUndo.contribution,
     SelectionAnchor.contribution,
     AutoIndentOnPaste.contribution,
+    FindController.contribution,
   ];
 
   /// The options of a new text, as VS Code has them before a user changes a

@@ -165,6 +165,7 @@
   "IScrollableOptions": {"members":3,"methods":0,"anonymous":6,"implementers":[],"pair":{},"others":{}},
   "IAnimation": {"members":0,"methods":1,"anonymous":2,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/search.ts": {},
  "src/vs/base/common/strings.ts": {
   "RegExpOptions": {"members":5,"methods":0,"anonymous":3,"implementers":[],"pair":{},"others":{}}
  },
