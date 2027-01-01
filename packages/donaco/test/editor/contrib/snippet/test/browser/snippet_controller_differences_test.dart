@@ -204,6 +204,181 @@ void main() {
       }
     });
 
+    group('and a redo', () {
+      void undo() => editor.runCommand('undo');
+      void redo() => editor.runCommand('redo');
+
+      test('bring the snippet back with its places', () {
+        controller.insert(r'${1:a} b ${2:c} ${1/a/X/} d$0');
+        for (var i = 0; i < 2; i++) {
+          undo();
+          expect(controller.isInSnippet.get(), isFalse);
+          expect(places(), 0);
+          expect(commandFor(tab), 'tab');
+          redo();
+          expect(controller.isInSnippet.get(), isTrue);
+          expect(places(), 4);
+          expect(editor.selections, const [
+            Selection(1, 1, 1, 2),
+            Selection(1, 7, 1, 8),
+          ]);
+        }
+        press(tab);
+        expect(model.getValue(), 'a b c X d');
+        expect(editor.selection, const Selection(1, 5, 1, 6));
+        press(tab);
+        expect(editor.selection, const Selection(1, 10, 1, 10));
+        expect(controller.isInSnippet.get(), isFalse);
+      });
+
+      test('bring it back where the cursors do not move', () {
+        controller.insert(r'$1 ab $2$0');
+        undo();
+        redo();
+        press(tab);
+        expect(editor.selection, const Selection(1, 5, 1, 5));
+      });
+
+      test('bring back what was typed too', () {
+        controller.insert(r'${1:a} $1 ${2:b}$0');
+        editor.type('xy');
+        undo();
+        undo();
+        redo();
+        redo();
+        expect(model.getValue(), 'xy xy b');
+        press(tab);
+        expect(editor.selection, const Selection(1, 7, 1, 8));
+      });
+
+      test('bring it back from further behind', () {
+        editor.type('x');
+        editor.pushUndoStop();
+        controller.insert(r'(${1:a} ${2:b})$0');
+        undo();
+        undo();
+        expect(model.getValue(), '');
+        redo();
+        expect(controller.isInSnippet.get(), isFalse);
+        redo();
+        expect(model.getValue(), 'x(a b)');
+        press(tab);
+        expect(editor.selection, const Selection(1, 5, 1, 6));
+      });
+
+      test('bring back one into which another one went', () {
+        void insertInner() => controller.insert(r'<${1:x} ${2:y}>$0');
+        controller.insert(r'$1 ${2:b}$0');
+        insertInner();
+        for (var i = 0; i < 2; i++) {
+          undo();
+          undo();
+          expect(model.getValue(), '');
+          redo();
+          expect(model.getValue(), ' b');
+          expect(places(), 3);
+          press(tab);
+          expect(editor.selection, const Selection(1, 2, 1, 3));
+          press(back);
+          insertInner();
+          press(tab);
+          expect(model.getValue(), '<x y> b');
+          expect(editor.selection, const Selection(1, 4, 1, 5));
+          press(back);
+        }
+      });
+
+      test('bring back several edits', () {
+        model.setValue('a\nb');
+        controller.apply(const [
+          SnippetEdit(Range(1, 1, 1, 2), r'${1:x} ${2:y}'),
+          SnippetEdit(Range(2, 1, 2, 2), r'${1:x}'),
+        ]);
+        undo();
+        redo();
+        expect(editor.selections, const [
+          Selection(1, 1, 1, 2),
+          Selection(2, 1, 2, 2),
+        ]);
+        press(tab);
+        expect(editor.selection, const Selection(1, 3, 1, 4));
+      });
+
+      test('bring back nothing that the user had left', () {
+        controller.insert(r'${1:a} ${2:b}$0');
+        press(const KeyPress(.escape));
+        undo();
+        redo();
+        expect(model.getValue(), 'a b');
+        expect(controller.isInSnippet.get(), isFalse);
+      });
+
+      test('bring back nothing where somebody else has changed the text', () {
+        final listener = editor.onDidChangeContent.listen((event) {
+          if (!event.isUndoing &&
+              !event.isRedoing &&
+              model.getValue() == 'a b') {
+            editor.executeEdits('test', [
+              SingleEditOperation.insert(const Position(1, 1), '-'),
+            ]);
+          }
+        });
+        addTearDown(listener.dispose);
+        controller.insert(r'${1:a} ${2:b}$0', undoStopAfter: false);
+        undo();
+        expect(model.getValue(), '');
+        redo();
+        expect(model.getValue(), '-a b');
+        expect(controller.isInSnippet.get(), isFalse);
+      });
+
+      // Escape is for one that a redo would bring back.
+      bool isKept() => commandFor(const KeyPress(.escape)) == 'leaveSnippet';
+
+      test('bring nothing back after Escape', () {
+        controller.insert(r'${1:a} ${2:b}$0');
+        undo();
+        expect(isKept(), isTrue);
+        press(const KeyPress(.escape));
+        expect(isKept(), isFalse);
+        redo();
+        expect(model.getValue(), 'a b');
+        expect(controller.isInSnippet.get(), isFalse);
+      });
+
+      test('it is forgotten with the next edit, snippet or text', () {
+        final other = createTextModel('');
+        for (final change in <void Function()>[
+          () => editor.type('x'),
+          () => controller.insert('x'),
+          () => controller.insert(r'${1:x}$0'),
+          () => model.setValue('x'),
+          () => editor.setText(other),
+        ]) {
+          controller.insert(r'${1:a} ${2:b}$0');
+          undo();
+          expect(isKept(), isTrue);
+          change();
+          if (controller.isInSnippet.get()) press(const KeyPress(.escape));
+          expect(isKept(), isFalse);
+        }
+        // The old text no longer matters.
+        model.redo();
+        expect(controller.isInSnippet.get(), isFalse);
+      });
+
+      test('a move of the cursor does not matter', () {
+        model.setValue('\n');
+        editor.position = const Position(1, 1);
+        controller.insert(r'${1:a} ${2:b}$0');
+        undo();
+        editor.position = const Position(2, 1);
+        redo();
+        press(tab);
+        expect(editor.selection, const Selection(1, 3, 1, 4));
+      });
+    });
+
     test('without stops it is one with what was there before', () {
       editor.type('x');
       controller.insert('a', undoStopBefore: false, undoStopAfter: false);

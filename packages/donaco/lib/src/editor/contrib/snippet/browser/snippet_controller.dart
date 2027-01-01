@@ -18,7 +18,11 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
   /// That of the text before the session: who undoes until there has undone the snippet.
   int? _versionBefore;
 
-  /// What it listens to while there is a session.
+  /// The one that an undo has taken out of the text, until a redo brings it back or
+  /// something else is done.
+  SnippetSession? _resting;
+
+  /// What it listens to while there is one of the two.
   final DisposableStore _listeners = DisposableStore();
   bool _isMoving = false;
 
@@ -114,6 +118,7 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
     }
     // Not while the text is changed: it would look as if the user had gone elsewhere.
     _listeners.clear();
+    _resting = null;
     if (undoStopBefore) _editor.pushUndoStop();
     final old = _session;
     final session = old ?? next;
@@ -132,21 +137,61 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
     // Who heard of the change can have ended it or begun another one.
     if (!identical(session, _session)) return;
     if (undoStopAfter) _editor.pushUndoStop();
+    _listen();
+    _updateState();
+  }
+
+  void _listen() {
     _listeners
       ..clear()
       ..add(
         // Of the text and not of the editor, which tells of an undo before the text has
-        // its old version again, as it does when the cursors move.
+        // its old version again.
         _editor.text.onDidChangeContent.listen((event) {
-          if (event.isFlush || _isUndone) cancel();
+          if (event.isFlush) {
+            cancel();
+          } else if (_isUndone) {
+            _rest();
+          } else if (event.isUndoing || event.isRedoing) {
+            _updateState();
+          }
         }),
       )
       ..add(_editor.onDidChangeText.listen((_) => cancel()))
       ..add(
-        _editor.onDidChangeCursor.listen((_) {
+        _editor.onDidChangeCursor.listen((event) {
+          // These, too, come before the text has its old version, and then it tells.
+          if (event.reason case .undo || .redo) return;
           if (!_isMoving) _updateState();
         }),
       );
+  }
+
+  /// The snippet is not in the text any more. It ends, but comes back with a redo.
+  void _rest() {
+    final session = _resting = _session;
+    _session = null;
+    _listeners
+      ..clear()
+      ..add(
+        _editor.text.onDidChangeContent.listen((event) {
+          if (event.isRedoing && session!.isInsertedAgain) {
+            _wake();
+          } else if (!event.isUndoing && !event.isRedoing) {
+            cancel();
+          }
+        }),
+      )
+      ..add(_editor.onDidChangeText.listen((_) => cancel()));
+    _tell(isInSnippet: false, choice: null);
+    session!.dispose();
+  }
+
+  void _wake() {
+    final session = _session = _resting;
+    _resting = null;
+    _listen();
+    session!.restore();
     _updateState();
   }
 
@@ -155,6 +200,7 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
   void _updateState() {
     final session = _session;
     if (session == null) return;
+    // Undone is also one that could not be inserted.
     if (!session.isHere || _isUndone || !session.hasPlaceholder) {
       return cancel();
     }
@@ -206,6 +252,7 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
   void cancel({bool resetSelection = false}) {
     final session = _session;
     _session = null;
+    _resting = null;
     _versionBefore = null;
     _listeners.clear();
     // Before the decorations go: who hears of those can begin another one.
@@ -220,15 +267,16 @@ class SnippetController(final CodeEditor _editor) implements IDisposable {
 class const _SnippetCommand(
   super.id,
   final void Function(SnippetController controller) _run, {
-  final bool Function(SnippetController controller) _canRun = _always,
+  final bool Function(SnippetController controller) _canRun = _isIn,
 }) extends SimpleEditorCommand {
-  static bool _always(SnippetController controller) => true;
+  static bool _isIn(SnippetController controller) =>
+      controller.isInSnippet.get();
 
   @override
   bool isEnabled(ICommandEditor editor) =>
       switch (editor.getContribution(SnippetController.contribution)) {
         null => false,
-        final controller => controller.isInSnippet.get() && _canRun(controller),
+        final controller => _canRun(controller),
       };
 
   @override
@@ -255,12 +303,16 @@ abstract final class SnippetCommands {
   static const EditorCommand<void> leaveSnippet = _SnippetCommand(
     'leaveSnippet',
     _leave,
+    canRun: _isInOrResting,
   );
   static const EditorCommand<void> acceptSnippet = _SnippetCommand(
     'acceptSnippet',
     _accept,
   );
 
+  /// A redo does not bring back what the user has left.
+  static bool _isInOrResting(SnippetController it) =>
+      it.isInSnippet.get() || it._resting != null;
   static bool _hasNext(SnippetController it) => it.hasNextTabstop;
   static bool _hasPrevious(SnippetController it) => it.hasPreviousTabstop;
   static void _next(SnippetController it) => it.next();

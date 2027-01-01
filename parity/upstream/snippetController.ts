@@ -1,9 +1,10 @@
 import './browserStandIns.js';
-import { DisposableStore } from '../../upstream/src/vs/base/common/lifecycle.js';
+import { DisposableStore, MutableDisposable } from '../../upstream/src/vs/base/common/lifecycle.js';
 import { URI } from '../../upstream/src/vs/base/common/uri.js';
 import { IActiveCodeEditor } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
+import { IModelContentChangedEvent } from '../../upstream/src/vs/editor/common/textModelEvents.js';
 import { SnippetController2 } from '../../upstream/src/vs/editor/contrib/snippet/browser/snippetController2.js';
 import { createCodeEditorServices, instantiateTestCodeEditor, TestCodeEditor } from '../../upstream/src/vs/editor/test/browser/testCodeEditor.js';
 import { instantiateTextModel } from '../../upstream/src/vs/editor/test/common/testTextModel.js';
@@ -32,10 +33,11 @@ controllerType._handleChoice = function () {
 	this._inSnippetChoice.set(!!choice);
 };
 
-/** While the text is transformed the cursors are not yet where they belong. Upstream can end the snippet then. */
+/** While the text is transformed, or an undo is not complete, the cursors are not yet where they belong. Upstream can end the snippet then. */
 const updateState = controllerType._updateState;
 controllerType._updateState = function () {
-	if (!this._isMoving) {
+	const text = this._editor.getModel();
+	if (!this._isMoving && !text?._isUndoing && !text?._isRedoing) {
 		updateState.call(this);
 	}
 };
@@ -52,17 +54,48 @@ for (const name of ['next', 'prev']) {
 	};
 }
 
-/** Nobody tells upstream that the snippet is undone when the cursors stay where they are, as before an empty first placeholder. */
+/**
+ * Nobody tells upstream that the snippet is undone when the cursors stay where they are, as before an empty first placeholder.
+ * It goes on in it, and after a redo too, but its places are then no longer where the placeholders are.
+ */
+function endWhenUndone(controller: any): void {
+	const text = controller._editor.getModel();
+	controller._snippetListener.add(text.onDidChangeContent((event: IModelContentChangedEvent) => {
+		const session = controller._session;
+		if (session && controller._modelVersionId === text.getAlternativeVersionId()) {
+			const versionBefore = controller._modelVersionId;
+			controller.cancel();
+			controller._resting.value = text.onDidChangeContent((event: IModelContentChangedEvent) => {
+				if (event.isRedoing && session._versionInserted === text.getAlternativeVersionId()) {
+					controller._resting.clear();
+					controller._session = session;
+					session.restore();
+					controller._snippetListener.add(controller._editor.onDidChangeModelContent((e: IModelContentChangedEvent) => e.isFlush && controller.cancel()));
+					controller._snippetListener.add(controller._editor.onDidChangeCursorSelection(() => controller._updateState()));
+					controller._modelVersionId = versionBefore;
+					endWhenUndone(controller);
+					controller._updateState();
+				} else if (!event.isUndoing && !event.isRedoing) {
+					controller._resting.clear();
+				}
+			});
+		} else if (session && (event.isUndoing || event.isRedoing)) {
+			controller._updateState();
+		}
+	}));
+}
 const doInsert = controllerType._doInsert;
+const cancel = controllerType.cancel;
+controllerType.cancel = function (...args: unknown[]) {
+	this._resting?.clear();
+	cancel.apply(this, args);
+};
 controllerType._doInsert = function (template: unknown, options: unknown) {
+	this._resting ??= new MutableDisposable();
+	this._resting.clear();
 	doInsert.call(this, template, options);
 	if (this._session) {
-		const text = this._editor.getModel();
-		this._snippetListener.add(text.onDidChangeContent(() => {
-			if (this._session && this._modelVersionId === text.getAlternativeVersionId()) {
-				this.cancel();
-			}
-		}));
+		endWhenUndone(this);
 	}
 };
 
@@ -96,7 +129,7 @@ export function snippetController(input: Input): unknown {
 				case 'apply': controller.apply(first.map(([line, template]: [number, string]) => ({ range: text.validateRange(new Range(line, 2, line, 2)), template })), second); break;
 				case 'next': if (SnippetController2.HasNextTabstop.getValue(keys)) { controller.next(); } break;
 				case 'previous': if (SnippetController2.HasPrevTabstop.getValue(keys)) { controller.prev(); } break;
-				case 'leave': if (controller.isInSnippet()) { controller.cancel(true); } break;
+				case 'leave': if (controller.isInSnippet() || (controller as any)._resting?.value) { controller.cancel(true); } break;
 				case 'accept': if (controller.isInSnippet()) { controller.finish(); } break;
 			}
 			return [

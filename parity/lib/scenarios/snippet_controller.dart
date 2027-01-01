@@ -68,6 +68,19 @@ class SnippetControllerScenario extends Scenario {
             ],
             _ => insert(),
           },
+        // Back before the snippet, and into it again.
+        if (rng.below(3) == 0) ...[
+          for (var i = rng.below(4); i >= 0; i--) ['undo'],
+          for (var i = rng.below(5); i > 0; i--) ['redo'],
+          for (var i = 1 + rng.below(3); i > 0; i--)
+            switch (rng.below(6)) {
+              0 => ['type', 'y'],
+              1 => ['previous'],
+              2 => ['undo'],
+              3 => ['redo'],
+              _ => ['next'],
+            },
+        ],
       ],
     };
   }

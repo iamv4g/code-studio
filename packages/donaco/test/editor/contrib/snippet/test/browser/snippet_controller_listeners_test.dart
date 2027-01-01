@@ -68,6 +68,7 @@ void main() {
         // There is a message for an undo inside of another one.
         case _ when depth == 1:
           editor.text.undo();
+          if (random.nextBool()) editor.text.redo();
       }
       depth--;
     }

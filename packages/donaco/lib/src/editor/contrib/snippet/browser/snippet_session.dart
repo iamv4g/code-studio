@@ -47,11 +47,16 @@ typedef SnippetPart = ({int start, int firstPlaceholder, String indentation});
 
 /// The snippet of an insertion at one cursor, or that of several [SnippetEdit]s.
 class OneSnippet(
-  final TextmateSnippet snippet,
+  var TextmateSnippet _snippet,
 
   /// The edits that bring it into the text.
   final List<SnippetPart> _parts,
 ) {
+  TextmateSnippet get snippet => _snippet;
+
+  /// As it was before another one went into it, if one has.
+  TextmateSnippet? _withoutNested;
+
   /// Where the edits have put their texts, as offsets, and where these end.
   List<int> _offsets = const [];
   List<Position> _ends = const [];
@@ -75,6 +80,15 @@ class OneSnippet(
   void initialize(List<ValidEditOperation> undoEdits) {
     _offsets = [for (final edit in undoEdits) edit.textChange.newPosition];
     _ends = [for (final edit in undoEdits) edit.range.endPosition];
+  }
+
+  /// As it was after [initialize], when the text is again as it was then.
+  void _restore() {
+    _snippet = _withoutNested ?? _snippet;
+    _withoutNested = null;
+    _groups = _groupsOf(_snippet);
+    _groupIndex = -1;
+    _places.clear();
   }
 
   List<Placeholder> get _active =>
@@ -208,6 +222,7 @@ class OneSnippet(
         for (final placeholder in group) placeholder: (index, 0),
     };
     final wasFinal = _active.any((placeholder) => placeholder.isFinalTabstop);
+    _withoutNested ??= _snippet.clone();
     final newPlaces = <_NewPlace>[];
     nested.forEach((placeholder, other) {
       newPlaces.addAll(other._placesToAdd(text));
@@ -338,6 +353,22 @@ class SnippetSession._(
   /// Whether the editor still shows the text with the snippet.
   bool get isHere =>
       !_isDisposed && _editor.hasOpenText && identical(_editor.text, _text);
+
+  /// The version of the text with the snippet, before anybody else has changed it.
+  int? _versionInserted;
+
+  /// Whether the text is again as it was after [insert].
+  bool get isInsertedAgain => _text.alternativeVersionId == _versionInserted;
+
+  /// Goes back to the first placeholder after [dispose], when [isInsertedAgain]. The
+  /// cursors stay where they are.
+  void restore() {
+    _isDisposed = false;
+    for (final snippet in _snippets) {
+      snippet._restore();
+    }
+    _select(isForward: true);
+  }
 
   /// Removes what it has in the text.
   void dispose() {
@@ -666,6 +697,7 @@ class SnippetSession._(
       selections: (undoEdits) {
         _initialize(snippets, undoEdits);
         _snippets = snippets;
+        _versionInserted = _text.alternativeVersionId;
         return _select(isForward: true);
       },
     );
