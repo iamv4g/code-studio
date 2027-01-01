@@ -60,3 +60,17 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 - **The keys go to the details only if there are some.** Upstream gives them to an empty box, and the editor does not get them.
 - **Nothing waits for 100 ms after the list has opened.** Upstream needs that for the commit characters, which here ask for the item with the focus.
 - Whether the details are open is kept for all editors, with what the user took before, in `SuggestMemory`.
+
+## Taking an item (`suggestController.ts`)
+
+- **`SuggestController` is not yet in `EditorServices.defaultContributions`.** Enter and Tab would take items that nobody sees. The view of the list adds it.
+- **The keys ask when they are pressed.** Upstream keeps keys of its context up to date with each move of the focus and of the cursor, so that Enter goes by an option or a text that was there before.
+- **A key is for what was typed before it.** While a long list is still filtered the one before is shown, so the conditions of the keys finish that first. Typing alone never waits.
+- **A commit character takes only the item with the focus.** If the list goes on without a focus, upstream takes the one that had it last.
+- **What came behind the cursor is a number that follows the changes.** Upstream has a decoration for it, and setting one tells of moves of the cursor that are still held back: a second list then begins within the first.
+- **Tab without a list leaves nothing behind.** If nothing fits and the user has typed on, upstream shows "Loading..." until something else happens.
+- **The next item after Tab is for the text as it was.** Upstream takes back the last step even if somebody else made it, and measures with the list that came since. Here such a change ends it. If there is no other item, nothing is done.
+- **The late edits of an item end when Tab puts another one there.** Upstream ends only those of the first one.
+- **Edits that come late hold on to nothing.** When the text goes, or is set anew, the provider is told that nobody waits, and its answer is dropped.
+- **"Show More" is offered only if there is more,** or if the provider can be asked. Upstream offers it for each item without a detail.
+- The scenario `suggestController` lets a user take items with snippets, other edits, commands and commit characters, with several cursors, and compares text, cursors and the place in the list.

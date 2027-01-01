@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/common/languages.dart' show Command;
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_model.dart';
 
 import '../scenario.dart';
@@ -36,8 +37,9 @@ T _oneOf<T>(Rng rng, List<T> values) => values[rng.below(values.length)];
 /// that gives one.
 Map<String, Object?> generateSuggestSession(
   Rng rng,
-  List<Object?>? Function(Rng rng) other,
-) {
+  List<Object?>? Function(Rng rng) other, {
+  bool isRich = false,
+}) {
   const letters = ['f', 'o', 'b', 'a', 'r', 'fo', 'ba'];
   const signs = ['.', ' ', '-', '1', '@', '\n', '😀'];
   const labels = [
@@ -72,6 +74,7 @@ Map<String, Object?> generateSuggestSession(
   return {
     'text': text,
     'column': 1 + rng.below(text.split('\n').first.length + 1),
+    if (isRich) 'isRich': true,
     'settings': settings(),
     'providers': [
       for (var i = 1 + rng.below(3); i >= 0; i--)
@@ -184,7 +187,10 @@ class SuggestSession(
   }
 
   /// Runs all steps, with [other] for those that do not only need the editor.
-  Object? run(void Function(List<Object?> step) other) {
+  Object? run(
+    void Function(List<Object?> step) other, {
+    List<Object?> Function()? more,
+  }) {
     final previous = errorHandler.unexpectedErrorHandler;
     errorHandler.unexpectedErrorHandler = (_, _) {};
     try {
@@ -195,7 +201,13 @@ class SuggestSession(
             final events = [...log];
             log.clear();
             final Position(:lineNumber, :column) = editor.position;
-            return [events, text.getValue(), lineNumber, column];
+            return [
+              events,
+              text.getValue(),
+              lineNumber,
+              column,
+              ...?more?.call(),
+            ];
           }(),
       ];
       editor.dispose();
@@ -267,6 +279,79 @@ class _Provider(
   final int _index,
   final SuggestSession _session,
 ) with CompletionItemProviderDefaults {
+  CompletionItem _itemOf(String label, ITextModel text, Position position) {
+    final isRich = _session._input['isRich'] == true;
+    final word = text.getWordAtPosition(position);
+    return CompletionItem(
+      label: label,
+      kind: _json['isSnippets'] == true ? .snippet : .method,
+      insertText: isRich && label == 'bar' ? r'bar(${1:x}, $2)$0' : label,
+      insertAsSnippet: isRich && label == 'bar',
+      // Upstream has equal items in the order in which the providers answer.
+      sortText: isRich ? '$label$_index' : null,
+      commitCharacters: isRich && label.startsWith('fo')
+          ? ['.', 'x']
+          : const [],
+      additionalTextEdits: !isRich
+          ? null
+          : switch (label) {
+              'baz' => const [TextReplacement(Range(1, 1, 1, 1), 'z;')],
+              '1a' => const [],
+              _ => null,
+            },
+      command: !isRich
+          ? null
+          : switch (label) {
+              'fob' => const Command(
+                id: 'editor.action.triggerSuggest',
+                title: '',
+              ),
+              'fo-o' => const Command(id: 'cursorLeft', title: ''),
+              _ => null,
+            },
+      insertRange: isRich && label == 'Foobar' && word != null
+          ? Range(
+              position.lineNumber,
+              word.startColumn,
+              position.lineNumber,
+              position.column,
+            )
+          : null,
+      range: isRich && label == 'Foobar' && word != null
+          ? Range(
+              position.lineNumber,
+              word.startColumn,
+              position.lineNumber,
+              word.endColumn,
+            )
+          : _json['isFromLineStart'] == true
+          ? Range(position.lineNumber, 1, position.lineNumber, position.column)
+          : null,
+    );
+  }
+
+  /// The other edits of `rob` come late.
+  @override
+  ProviderResult<CompletionItem> Function(CompletionItem, CancellationToken)?
+  get resolveCompletionItem => _session._input['isRich'] != true || _index > 0
+      ? null
+      : (item, _) {
+          if (item.label != 'rob') return item;
+          final completer = Completer<void>();
+          _session._waiting.add(completer.complete);
+          return completer.future.then(
+            (_) => CompletionItem(
+              label: item.label,
+              kind: item.kind,
+              insertText: item.insertText,
+              range: item.range,
+              additionalTextEdits: const [
+                TextReplacement(Range(1, 1, 1, 1), 'late;'),
+              ],
+            ),
+          );
+        };
+
   @override
   String get debugDisplayName => 'test';
 
@@ -293,19 +378,7 @@ class _Provider(
         : CompletionList([
             for (final label
                 in (_json['labels']! as List<Object?>).cast<String>())
-              CompletionItem(
-                label: label,
-                kind: _json['isSnippets'] == true ? .snippet : .method,
-                insertText: label,
-                range: _json['isFromLineStart'] == true
-                    ? Range(
-                        position.lineNumber,
-                        1,
-                        position.lineNumber,
-                        position.column,
-                      )
-                    : null,
-              ),
+              _itemOf(label, model, position),
           ], isIncomplete: _json['isIncomplete']! as bool);
     if (_json['answer'] == 'throw') throw StateError('provider');
     if (_json['answer'] != 'late') return answer();

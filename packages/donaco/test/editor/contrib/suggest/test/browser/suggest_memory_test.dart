@@ -1,5 +1,4 @@
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/suggest_item.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_memory.dart';
 import 'package:test/test.dart';
 

@@ -195,6 +195,11 @@ export 'src/editor/contrib/snippet/browser/snippet_session.dart'
     show SnippetEdit, SnippetInsertOptions;
 export 'src/editor/contrib/snippet/browser/snippet_variables.dart'
     show OvertypedText;
+export 'src/editor/contrib/suggest/browser/suggest_controller.dart';
+export 'src/editor/contrib/suggest/browser/suggest_item.dart' show SuggestItem;
+export 'src/editor/contrib/suggest/browser/suggest_list.dart';
+export 'src/editor/contrib/suggest/browser/suggest_memory.dart'
+    show ISuggestMemoryStorage;
 export 'src/editor/contrib/word_highlighter/browser/word_highlighter.dart';
 export 'src/editor/contrib/word_part_operations/browser/word_part_operations.dart'
     show WordPartCommands;

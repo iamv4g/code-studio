@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/view_event_handler.dart';
 import 'package:donaco/src/editor/common/view_events.dart';
@@ -28,6 +30,8 @@ EditorServices createTestServices({
   LanguageFeatures? languageFeatures,
   SnippetEnvironment? snippetEnvironment,
   IEditorClipboard? clipboard,
+  FutureOr<void> Function(String id, [Object? arguments])?
+  runApplicationCommand,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -45,6 +49,7 @@ EditorServices createTestServices({
     languageFeatures: languageFeatures,
     notifications: notifications ?? const _Notifications(),
     snippetEnvironment: snippetEnvironment,
+    runApplicationCommand: runApplicationCommand,
   );
   addTearDown(() {
     services.dispose();
