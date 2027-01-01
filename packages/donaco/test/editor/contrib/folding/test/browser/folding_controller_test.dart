@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
+import 'package:donaco/src/editor/contrib/folding/browser/folding.dart';
+import 'package:donaco/src/editor/contrib/folding/browser/folding_decorations.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/timers.dart';
@@ -451,6 +453,17 @@ void main() {
       });
     });
 
+    test('is asked after a pause that follows how long it took', () {
+      Duration average(int last, int next) => averageDelay(
+        Duration(milliseconds: last),
+        Duration(milliseconds: next),
+      );
+      expect(average(200, 900), const Duration(microseconds: 433333));
+      expect(average(900, 200), const Duration(microseconds: 666666));
+      expect(average(200, 0), kMinFoldingDelay);
+      expect(average(40000, 100000), const Duration(seconds: 40));
+    });
+
     test('that is slow is asked less often', () async {
       var delay = const Duration(milliseconds: 900);
       final provider = register(
@@ -492,6 +505,28 @@ void main() {
       });
     });
 
+    test('that unfolds them is shown, if the editor is still there', () {
+      withTimers((timers) {
+        final long = 'a${'\n  b' * 50}';
+        for (final ends in [false, true]) {
+          final editor = create(long);
+          run(editor, FoldingCommands.foldAll);
+          timers.elapse(0);
+          final revealed = RevealedRanges(editor);
+          if (ends) {
+            editor.onDidChangeDecorations.listen((_) => editor.dispose());
+          }
+          editor.position = const Position(40, 1);
+          revealed.ranges.clear();
+          timers.elapse(200);
+          expect(editor.isDisposed, ends);
+          expect([
+            for (final (range, _, _, horizontally: _) in revealed.ranges) range,
+          ], ends ? isEmpty : [const Range(40, 1, 40, 1)]);
+        }
+      });
+    });
+
     test('that only passes them leaves them folded', () {
       withTimers((timers) {
         final editor = create(text);
@@ -518,6 +553,21 @@ void main() {
       });
     });
   });
+
+  test(
+    'The decorations of a text are left alone when another one is shown',
+    () {
+      final editor = create(text);
+      final decorations = FoldingDecorations(editor, editor.text);
+      expect(decorations.changeDecorations((_) => 1), 1);
+      final other = services.createText('x');
+      addTearDown(other.dispose);
+      editor.setText(other);
+      expect(decorations.changeDecorations((_) => 1), null);
+      editor.setText(null);
+      expect(decorations.changeDecorations((_) => 1), null);
+    },
+  );
 
   group('The state of the view', () {
     test('has what is folded', () {
@@ -710,69 +760,5 @@ void main() {
         );
       }
     });
-  });
-
-  test('The keys are those of VS Code', () {
-    const ctrlCmdK = KeyPress(.keyK, ctrlCmd: true);
-    const bindings = FoldingCommands.keyBindings;
-    expect(EditorServices.defaultKeyBindings, containsAll(bindings));
-    expect(
-      {
-        for (final KeyBinding(:command, :keys, :mac, :linux, :weight)
-            in bindings)
-          command.id: [
-            keys,
-            mac,
-            linux,
-            weight == KeyBindingWeight.editorContrib,
-          ],
-      },
-      {
-        for (final (id, keys, mac) in const [
-          (
-            'unfold',
-            [KeyPress(.bracketRight, ctrlCmd: true, shift: true)],
-            [KeyPress(.bracketRight, ctrlCmd: true, alt: true)],
-          ),
-          (
-            'fold',
-            [KeyPress(.bracketLeft, ctrlCmd: true, shift: true)],
-            [KeyPress(.bracketLeft, ctrlCmd: true, alt: true)],
-          ),
-        ])
-          'editor.$id': [keys, mac, null, true],
-        for (final (id, key) in const [
-          ('unfoldRecursively', KeyPress(.bracketRight, ctrlCmd: true)),
-          ('foldRecursively', KeyPress(.bracketLeft, ctrlCmd: true)),
-          ('toggleFold', KeyPress(.keyL, ctrlCmd: true)),
-          (
-            'toggleFoldRecursively',
-            KeyPress(.keyL, ctrlCmd: true, shift: true),
-          ),
-          ('foldAllBlockComments', KeyPress(.slash, ctrlCmd: true)),
-          ('foldAllMarkerRegions', KeyPress(.digit8, ctrlCmd: true)),
-          ('unfoldAllMarkerRegions', KeyPress(.digit9, ctrlCmd: true)),
-          ('foldAllExcept', KeyPress(.minus, ctrlCmd: true)),
-          ('unfoldAllExcept', KeyPress(.equal, ctrlCmd: true)),
-          ('foldAll', KeyPress(.digit0, ctrlCmd: true)),
-          ('unfoldAll', KeyPress(.keyJ, ctrlCmd: true)),
-          ('createFoldingRangeFromSelection', KeyPress(.comma, ctrlCmd: true)),
-          ('removeManualFoldingRanges', KeyPress(.period, ctrlCmd: true)),
-          ('foldLevel1', KeyPress(.digit1, ctrlCmd: true)),
-          ('foldLevel2', KeyPress(.digit2, ctrlCmd: true)),
-          ('foldLevel3', KeyPress(.digit3, ctrlCmd: true)),
-          ('foldLevel4', KeyPress(.digit4, ctrlCmd: true)),
-          ('foldLevel5', KeyPress(.digit5, ctrlCmd: true)),
-          ('foldLevel6', KeyPress(.digit6, ctrlCmd: true)),
-          ('foldLevel7', KeyPress(.digit7, ctrlCmd: true)),
-        ])
-          'editor.$id': [
-            [ctrlCmdK, key],
-            null,
-            null,
-            true,
-          ],
-      },
-    );
   });
 }

@@ -114,6 +114,19 @@ class FoldingController(final CodeEditor _editor)
       _folding.value?.restore(state);
 }
 
+/// While the user types, the text is looked at after a pause.
+@visibleForTesting
+const kMinFoldingDelay = Duration(milliseconds: 200);
+
+/// The pause after a look that took as long as [next]. The one before it counts twice.
+@visibleForTesting
+Duration averageDelay(Duration last, Duration next) => Duration(
+  microseconds: ((last * 2 + next).inMicroseconds ~/ 3).clamp(
+    kMinFoldingDelay.inMicroseconds,
+    const Duration(seconds: 40).inMicroseconds,
+  ),
+);
+
 /// The regions of one text, as long as the editor shows it and folds.
 class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     extends Disposable {
@@ -166,13 +179,9 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
 
   // region Finding the regions
 
-  /// While the user types, the text is looked at after a pause.
-  static const _minDelay = Duration(milliseconds: 200);
-  static const _maxDelay = Duration(seconds: 40);
-
   /// As long as it took to find the regions lately, so that a slow provider is not asked
   /// more often than it can answer.
-  Duration _delay = _minDelay;
+  Duration _delay = kMinFoldingDelay;
 
   /// The next look at the text. Null if none is needed.
   final _next = MutableDisposable<IDisposable>();
@@ -259,14 +268,13 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
       if (!identical(_pending, source)) return;
       _pending = null;
       if (regions != null && _isShown) {
-        _delay = _average(_delay, stopwatch.elapsed);
+        _delay = averageDelay(_delay, stopwatch.elapsed);
         _show(regions);
       }
       if (_isCurrent) _answerCommands();
     }
 
     void fail(Object error, StackTrace stackTrace) {
-      if (!identical(_pending, source)) return;
       onUnexpectedError(error, stackTrace);
       end();
     }
@@ -285,15 +293,6 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
 
   /// Whether the regions are those of the text, and nobody is asked for others.
   bool get _isCurrent => _next.value == null && _pending == null;
-
-  static Duration _average(Duration last, Duration next) {
-    final average = (last * 2 + next) ~/ 3;
-    return average < _minDelay
-        ? _minDelay
-        : average > _maxDelay
-        ? _maxDelay
-        : average;
-  }
 
   void _show(FoldingRegions regions) {
     StableEditorScroll? scroll;
