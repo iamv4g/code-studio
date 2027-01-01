@@ -478,6 +478,9 @@ class _Editor(final _Run _run, final int _number) {
     }
   }
 
+  bool get _hidesLines =>
+      !_editor.isDisposed && _editor.viewModel.hiddenAreas.isNotEmpty;
+
   void _loseFocus(ITextModel text) {
     if (_editor.text == text && _editor.hasTextFocus) {
       _editor.viewModel.hasFocus = false;
@@ -505,14 +508,15 @@ class _Editor(final _Run _run, final int _number) {
       _editor.dispose();
       return null;
     }
-    switch (step.first) {
-      case 'options':
-        _showAllLines();
-      case 'tabSize':
-        // Another editor can show the same text.
-        for (final editor in _run._editors) {
+    if (step.first case final name && ('options' || 'tabSize')) {
+      // Another editor can show the same text.
+      final editors = name == 'tabSize' ? _run._editors : [this];
+      // Who hears that all lines are shown can hide some again.
+      do {
+        for (final editor in editors) {
           editor._showAllLines();
         }
+      } while (editors.any((editor) => editor._hidesLines));
     }
     switch (step) {
       case ['text', final int? index]:

@@ -89,12 +89,17 @@ function editWithin(cursor: any): void {
 	};
 	cursor.executeEdits = (...args: unknown[]) => {
 		const wasHandling = cursor._isHandling;
+		const [events, source, edits, computeSelections, ...rest] = args as [unknown, unknown, unknown, (undoEdits: unknown) => unknown, ...unknown[]];
+		let computed: unknown;
 		cursor.setSelections = (...selections: unknown[]) => {
-			cursor._isHandling = wasHandling;
+			// A listener can select something before the edit does, also in the middle of an edit of its own.
+			if (computed && selections[2] === computed) {
+				cursor._isHandling = wasHandling;
+			}
 			setSelections.apply(cursor, selections);
 		};
 		try {
-			executeEdits.apply(cursor, args);
+			executeEdits.call(cursor, events, source, edits, (undoEdits: unknown) => computed = computeSelections(undoEdits), ...rest);
 		} finally {
 			cursor._isHandling = wasHandling;
 			cursor.setSelections = setSelections;
@@ -121,6 +126,7 @@ interface Editor {
 	run(step: Step): unknown;
 	loseFocus(text: ITextModel): void;
 	showAllLines(): void;
+	hidesLines(): boolean;
 	describe(): unknown;
 }
 
@@ -393,8 +399,12 @@ export function codeEditor(input: Input): unknown {
 			if (name === 'options' || name === 'tabSize') {
 				// An edit can move a region away from its hidden lines. Upstream hides those of the region when the lines are
 				// wrapped anew, the port keeps them as they are; the scenario viewModel has that.
-				// Another editor can show the same text, whose tabs change.
-				(name === 'tabSize' ? editors : [editors[number]]).forEach(editor => editor.showAllLines());
+				// Another editor can show the same text, whose tabs change. Who hears that all lines are shown can hide some
+				// again, and edit the text then.
+				const shown = name === 'tabSize' ? editors : [editors[number]];
+				do {
+					shown.forEach(editor => editor.showAllLines());
+				} while (shown.some(editor => editor.hidesLines()));
 			}
 			const model = editor.getModel();
 			switch (name) {
@@ -603,6 +613,7 @@ export function codeEditor(input: Input): unknown {
 					editor.setHiddenAreas([], undefined, true);
 				}
 			},
+			hidesLines: () => !hasEnded && !!editor.getViewModel()?.getHiddenAreas().length,
 			loseFocus: text => {
 				if (editor.getModel() === text && editor.hasTextFocus()) {
 					run(['focus', false]);

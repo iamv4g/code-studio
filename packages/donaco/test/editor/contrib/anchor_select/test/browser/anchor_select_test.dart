@@ -162,6 +162,55 @@ void main() {
     expect(select.canRun(other), false);
   });
 
+  group('when who hears of the mark', () {
+    /// Runs [command], and [answer] when it is first heard of.
+    void run(
+      CodeEditor editor,
+      EditorCommand<void> command,
+      void Function() answer,
+    ) {
+      var isAnswered = false;
+      final listener = editor.onDidChangeDecorations.listen((_) {
+        if (isAnswered) return;
+        isAnswered = true;
+        answer();
+      });
+      addTearDown(listener.dispose);
+      command.execute(editor, null);
+      expect(isAnswered, true);
+    }
+
+    test('sets it again, there is one', () {
+      final editor = createWholeEditor('abc\ndef');
+      run(editor, set, () {
+        editor.position = const Position(2, 2);
+        set.execute(editor, null);
+      });
+      expect(shown(editor), const [Range(2, 2, 2, 2)]);
+      expect(anchorOf(editor), const Position(2, 2));
+      cancel.execute(editor, null);
+      expect(shown(editor), isEmpty);
+    });
+
+    test('cancels it, there is none', () {
+      final editor = createWholeEditor('abc');
+      run(editor, set, () => cancel.execute(editor, null));
+      expect(shown(editor), isEmpty);
+      expect(anchorOf(editor), null);
+    });
+
+    test('sets one while it is cancelled, that one stays', () {
+      final editor = createWholeEditor('abc');
+      set.execute(editor, null);
+      run(editor, cancel, () {
+        editor.position = const Position(1, 3);
+        set.execute(editor, null);
+      });
+      expect(shown(editor), const [Range(1, 3, 1, 3)]);
+      expect(anchorOf(editor), const Position(1, 3));
+    });
+  });
+
   test('its look says what it is', () {
     final editor = createWholeEditor('abc');
     set.execute(editor, null);

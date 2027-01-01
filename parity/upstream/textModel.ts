@@ -648,7 +648,16 @@ function perform(model: TextModel, operation: Operation, decorations: Decoration
 		case 50: return model.tokenization.resetTokenization();
 		case 51: {
 			tokens.view ??= model.onBeforeAttached();
-			return tokens.view.setVisibleLines([{ startLineNumber: lineNumber, endLineNumber: lineNumber + (flags >> 4) }], !has(4));
+			tokens.view.setVisibleLines([{ startLineNumber: lineNumber, endLineNumber: lineNumber + (flags >> 4) }], !has(4));
+			if (!model.isDisposed()) {
+				// The port does not wait 50 ms with lines for which there is no tokenizer. When one comes, it gives a view its
+				// tokens by itself; upstream does so too, and once more for the same lines when the 50 ms are over.
+				const backend = (model.tokenization as any).tokens.get();
+				if (!backend._tokenizer) {
+					backend._attachedViewStates.get(tokens.view).runner.flush();
+				}
+			}
+			return;
 		}
 		case 52: {
 			if (tokens.view) {

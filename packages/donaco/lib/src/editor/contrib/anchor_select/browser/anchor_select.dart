@@ -78,13 +78,13 @@ class SelectionAnchor(final CodeEditor _editor) implements IDisposable {
 
   void _replace(List<ModelDeltaDecoration> decorations) {
     final old = position == null ? null : _decoration?.id;
-    final ids = _editor.changeDecorations(
-      (accessor) => accessor.deltaDecorations([?old], decorations),
-    );
-    _decoration = switch (ids) {
-      [final id] => (text: _editor.text, id: id),
-      _ => null,
-    };
+    _editor.changeDecorations((accessor) {
+      // Before the listeners hear of it: one of them can replace the new one.
+      _decoration = switch (accessor.deltaDecorations([?old], decorations)) {
+        [final id] => (text: _editor.text, id: id),
+        _ => null,
+      };
+    });
   }
 
   /// The decoration goes with the editor.
