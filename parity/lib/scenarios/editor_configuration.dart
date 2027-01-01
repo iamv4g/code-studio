@@ -355,6 +355,11 @@ Map<String, Object?> _settings(Rng rng, int share) {
       ]),
     'cursorWidth': () => _oneOf(rng, [0, 3, -1]),
     'renderFinalNewline': () => _oneOf(rng, ['off', 'on', 'dimmed', 'x']),
+    'foldingStrategy': () => _oneOf(rng, ['auto', 'indentation', 'x']),
+    'foldingHighlight': boolean,
+    'foldingImportsByDefault': boolean,
+    'foldingMaximumRegions': () => _oneOf(rng, [0, 10, 500, 70000]),
+    'unfoldOnClickAfterEndOfLine': boolean,
     'matchBrackets': () =>
         _oneOf(rng, ['never', 'near', 'always', true, false, 'x']),
     'renderLineHighlight': () =>

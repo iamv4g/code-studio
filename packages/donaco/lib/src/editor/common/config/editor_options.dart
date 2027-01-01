@@ -267,6 +267,13 @@ enum EditorWordWrap {
 /// Takes the place of [EditorWordWrap] for a while, unless it is [inherit].
 enum EditorWordWrapOverride { off, on, inherit }
 
+/// Who says which lines can be folded.
+enum FoldingStrategy {
+  /// The language if it can, otherwise the indentation.
+  auto,
+  indentation,
+}
+
 /// When the controls that fold lines are shown.
 enum ShowFoldingControls { always, never, mouseover }
 
@@ -1224,6 +1231,19 @@ enum EditorOption<T> {
     ),
   ),
   folding<bool>(_BoolOption(true)),
+  foldingStrategy<FoldingStrategy>(_EnumOption(.auto, FoldingStrategy.values)),
+
+  /// Whether folded lines have a color of their own.
+  foldingHighlight<bool>(_BoolOption(true)),
+
+  /// Whether the imports of a text are folded when it is opened.
+  foldingImportsByDefault<bool>(_BoolOption(false)),
+
+  /// Of more regions those inside of the most others are left out.
+  foldingMaximumRegions<int>(_IntOption(5000, minimum: 10, maximum: 65000)),
+
+  /// Whether a click into the empty space behind a folded line unfolds it.
+  unfoldOnClickAfterEndOfLine<bool>(_BoolOption(false)),
 
   /// The names of the fonts to look for, as in CSS.
   fontFamily<String>(_FontFamilyOption()),
@@ -2167,6 +2187,11 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     MatchBrackets? matchBrackets,
     EditorFindOptions? find,
     bool? folding,
+    FoldingStrategy? foldingStrategy,
+    bool? foldingHighlight,
+    bool? foldingImportsByDefault,
+    int? foldingMaximumRegions,
+    bool? unfoldOnClickAfterEndOfLine,
     String? fontFamily,
     EditorFontLigatures? fontLigatures,
     double? fontSize,
@@ -2280,6 +2305,11 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .matchBrackets: ?matchBrackets,
          .find: ?find,
          .folding: ?folding,
+         .foldingStrategy: ?foldingStrategy,
+         .foldingHighlight: ?foldingHighlight,
+         .foldingImportsByDefault: ?foldingImportsByDefault,
+         .foldingMaximumRegions: ?foldingMaximumRegions,
+         .unfoldOnClickAfterEndOfLine: ?unfoldOnClickAfterEndOfLine,
          .fontFamily: ?fontFamily,
          .fontLigatures: ?fontLigatures,
          .fontSize: ?fontSize,
