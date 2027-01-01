@@ -621,6 +621,7 @@ src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IOccurenceAtPos
 src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IWordHighlighterQuery	omitted		The last place that was asked about, for all editors. _Search keeps the word and the texts as long as the marks are there.
 src/vs/editor/contrib/snippet/browser/snippetParser.ts	Token	value	Token	
 src/vs/editor/contrib/snippet/browser/snippetParser.ts	VariableResolver	contract	IVariableResolver	
+src/vs/editor/contrib/snippet/browser/snippetVariables.ts	IReadClipboardText	omitted		A function without parameters. The text is read before, SnippetClipboard has it.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	omitted		The parameters of the constructor of `DeleteWordCommand` and of the classes below it.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	MoveWordOptions	omitted		The parameters of the constructor of `MoveWordCommand` and of the classes below it.
 src/vs/nls.ts	ILanguagePack	omitted		Files of the language packs of VS Code. The application reads the translations and sets messageLookup.
