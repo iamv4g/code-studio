@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
+import 'limit_warnings.dart';
 
 void main() {
   ensureNoErrorsAreReportedInTestSuite();
@@ -81,7 +82,9 @@ void main() {
     test('that are many stay when one more is added', () {
       final limited = EditorOptions(multiCursorLimit: 4);
       final warnings = <String>[];
-      final services = createTestServices(notifications: _Warnings(warnings));
+      final services = createTestServices(
+        notifications: LimitWarnings(warnings),
+      );
       final editor = createWholeEditor(
         'a\n' * 9,
         options: limited,
@@ -149,7 +152,7 @@ void main() {
         final editor = createWholeEditor(
           'a\na\na\na\na',
           options: EditorOptions(multiCursorLimit: limit),
-          services: createTestServices(notifications: _Warnings(warnings)),
+          services: createTestServices(notifications: LimitWarnings(warnings)),
         )..selection = start;
         command.executeJson(editor);
         expect(editor.selections, hasLength(limit > 5 ? 5 : limit));
@@ -161,7 +164,7 @@ void main() {
     final editor = createWholeEditor(
       'aa\naa\naa\naa',
       options: EditorOptions(multiCursorLimit: 2),
-      services: createTestServices(notifications: _Warnings(warnings)),
+      services: createTestServices(notifications: LimitWarnings(warnings)),
     )..selections = const [Selection(1, 1, 2, 3), Selection(3, 1, 4, 2)];
     AddCursorCommands.addCursorsToLineEnds.executeJson(editor);
     expect(editor.selections, [at(1, 3), at(2, 3)]);
@@ -327,18 +330,4 @@ class _RevealedCursors(CodeEditor editor) extends ViewEventHandler {
     for (final event in events.whereType<ViewRevealSelectionsRequestEvent>())
       (event.selections.single.startLineNumber, event.revealsHorizontally),
   ]);
-}
-
-class _Warnings(final List<String> _said) implements INotificationService {
-  @override
-  void warn(String message) => _said.add(message);
-
-  @override
-  void error(Object error) => fail('$error');
-
-  @override
-  void warnWithChoices(
-    NotificationText message,
-    List<({String label, void Function() run})> choices,
-  ) => _said.add('limit');
 }

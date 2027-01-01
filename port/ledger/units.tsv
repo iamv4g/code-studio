@@ -648,7 +648,7 @@ src/vs/editor/contrib/longLinesHelper/browser/longLinesHelper.ts	tbd	todo	35
 src/vs/editor/contrib/message/browser/messageController.ts	tbd	todo	228			
 src/vs/editor/contrib/middleScroll/browser/middleScroll.contribution.ts	tbd	todo	9			
 src/vs/editor/contrib/middleScroll/browser/middleScrollController.ts	tbd	todo	159			
-src/vs/editor/contrib/multicursor/browser/multicursor.ts	donaco	partial	1215	packages/donaco/lib/src/editor/contrib/multicursor/browser/add_cursors.dart	packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/add_cursors_test.dart	The cursors above, below and in the lines of a selection; also the scenario addCursors; port/notes/cursor.md, "Several cursors". Open: the session of the next match, SelectionHighlighter
+src/vs/editor/contrib/multicursor/browser/multicursor.ts	donaco	partial	1215	packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_controller_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/add_cursors_test.dart	The commands above, below and in the lines of a selection are in add_cursors.dart; also the scenarios addCursors and multicursor; port/notes/cursor.md, "Several cursors". Open: SelectionHighlighter
 src/vs/editor/contrib/parameterHints/browser/parameterHints.ts	tbd	todo	141			
 src/vs/editor/contrib/parameterHints/browser/parameterHintsModel.ts	tbd	todo	338			
 src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts	tbd	todo	369			

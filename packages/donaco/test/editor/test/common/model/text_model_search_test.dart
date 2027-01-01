@@ -1757,6 +1757,20 @@ void main() {
     });
   });
 
+  test('a text that is too long for a RegExp finds nothing', () {
+    for (final (length, isNone) in [(16001, false), (100000, true)]) {
+      for (final isRegex in [true, false]) {
+        final data = SearchParams(
+          'ab' * (length ~/ 2),
+          isRegex: isRegex,
+          matchCase: false,
+          wordSeparators: null,
+        ).parseSearchRequest();
+        expect(data == null, isNone);
+      }
+    }
+  });
+
   group('createFindMatch', () {
     final match = RegExp('(a)|(b)').firstMatch('b')!;
     const range = Range(1, 1, 1, 2);

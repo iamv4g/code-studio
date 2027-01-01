@@ -175,8 +175,23 @@
 
 - **A limit takes no cursors away when one more is added below.** For each cursor upstream adds one below it, cuts the list at the limit, and only then joins those that stand at the same place. Where cursors stand below each other, all but one are there twice, so that near the limit some that could stay are lost: of 1000 cursors with a limit of 1000, 501 stay. In VS Code 1.151, with `multiCursorLimit` 4 and cursors in lines 3 to 5, one more below adds none; without a limit it does. Here a place counts once. Selections that only overlap are still joined after the cut, as upstream.
 - **The commands for the lines of a selection stop at the limit.** Upstream makes a cursor for each line of the text first.
-- **What a screen reader says of new cursors has the lines of the text,** as everything else that it says of places. Upstream names the lines of the view, so in a text with a wrapped line the numbers are too high. It compares each cursor with each one from before, which takes the square of their number; here one look at both lists is enough. After 100 places it stops.
+- **What a screen reader says of new cursors has the lines of the text,** as everything else that it says of places. Upstream names the lines of the view, so in a text with a wrapped line the numbers are too high: in VS Code 1.151, with line 1 wrapped, "line 22" for a cursor in line 3. It compares each cursor with each one from before, which takes the square of their number; here one look at both lists is enough. After 100 places it stops.
 - **To go to the next cursor or the one before says nothing,** as upstream, where the comparison is with the new order and never finds a difference.
+
+### The next match, and all of them
+
+`MultiCursorController` keeps what it looks for as one of two sessions: that of the find box, which is asked for each match, or a text of its own. Upstream copies the text of the box and searches by itself. From that come these differences; each was tried in VS Code 1.151 on 2027-01-01 with a case beside it that is right there:
+
+- **The next match of the box is one that the box shows.** While it searches for an expression, upstream looks for its letters: with `f.+` in the box and `foo`, `faa` and `f.+` in the text it goes from the first to the third. "Select All" of the same box takes all three. Upstream also leaves the parts that the box searches in, which "Select All" does not. When the box stops at the end of the text (`find.loop`), this command goes on at its start, as upstream.
+- **"Select All" takes the parts to search in where they are now.** Upstream takes them where they were set: after a line above them was added they are one line too high.
+- **What is selected becomes an expression that finds it,** as in the other commands of find, if the box searches for expressions. Upstream puts `a.b` there as it is, and the next command of find goes to `axb`. The word at a cursor stays as it is, as upstream: the session switches expressions off in the box as long as it lasts.
+- **A session of the box ends when another text is written there,** when it begins or stops to search for expressions, and when it is closed while it has one. Upstream goes on with the letters of before. With `foo`, `foo`, `fo+`, `foo` and `fo+` in five lines, the expression `fo+` in the box, one next match there, the box closed and another next match, it adds line 5, and here the next `foo` is added, which is what is selected.
+- **A session ends with the text it began in.** Upstream sees only the cursors move, and a new text can come without that.
+- **With "Select All" the first cursor stays where it was.** Upstream takes the first match that touches the selection: with `abcabcabc` and the second `abc` selected, the first one. The others are in the order of the text; upstream exchanges two of them. What is selected keeps its cursor also when there are more matches than there can be cursors.
+- **"Select All" of what is selected stops searching at the limit of cursors.** That of the box takes all matches of the box, and an expression that can take too long goes on beside the editor, like all of the box.
+- **After "Select All" from a word all matches are selected, and it is over with the word.** In upstream the session still has it as its next match, so that the next command selects it once more. Only if nothing was found, because the word is outside of the parts to search in, is it the next match, as upstream.
+- **A selected text of more than about 32,700 letters has no next match.** The expression for it is too long for Dart. VS Code finds it with regard to case; without, which is the default, the expression is too long for V8 too, and the command ends with an error.
+- The box gets its own choices back only after the session is over. Upstream does it before, and a listener that asks still finds the session.
 
 ## Expanding the selection (`contrib/smartSelect`)
 

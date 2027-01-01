@@ -104,6 +104,16 @@ enum RenderValidationDecorations {
 /// when the text ends with a line break.
 enum RenderFinalNewline { off, on, dimmed }
 
+/// How the other places with the selected text are looked for.
+enum SelectedTextMatchMode {
+  /// As the find box looks for its text.
+  findOptions,
+
+  /// Whatever the find box is set to, also within words.
+  caseSensitive,
+  caseInsensitive,
+}
+
 /// Which brackets have a frame.
 enum MatchBrackets {
   never,
@@ -1342,6 +1352,12 @@ enum EditorOption<T> {
   /// Whether a click on the number of a line selects the line.
   selectOnLineNumbers<bool>(_BoolOption(true)),
 
+  /// How the commands for the next one and for all look for what is selected. For the
+  /// word at a cursor they always look for whole words with the same case.
+  selectedTextMatchMode<SelectedTextMatchMode>(
+    _EnumOption(.findOptions, SelectedTextMatchMode.values),
+  ),
+
   overtypeOnPaste<bool>(_BoolOption(true)),
 
   /// Whether there is a line at the left and at the top of the overview ruler.
@@ -2164,6 +2180,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     bool? scrollOnMiddleClick,
     bool? selectionClipboard,
     bool? selectOnLineNumbers,
+    SelectedTextMatchMode? selectedTextMatchMode,
     bool? overtypeOnPaste,
     bool? overviewRulerBorder,
     int? overviewRulerLanes,
@@ -2270,6 +2287,7 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .scrollOnMiddleClick: ?scrollOnMiddleClick,
          .selectionClipboard: ?selectionClipboard,
          .selectOnLineNumbers: ?selectOnLineNumbers,
+         .selectedTextMatchMode: ?selectedTextMatchMode,
          .overtypeOnPaste: ?overtypeOnPaste,
          .overviewRulerBorder: ?overviewRulerBorder,
          .overviewRulerLanes: ?overviewRulerLanes,
