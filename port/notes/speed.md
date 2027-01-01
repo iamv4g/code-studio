@@ -1809,6 +1809,32 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 
 - **A move** costs no timer of its own while one runs. Upstream stops one and starts another with each move.
 - **A word that is there once** is looked for in the whole text, and V8 finds it faster than Dart on the VM, as with the marks of a selection above. It is 1.3 ms, once after a pause and never while the cursor moves. In a text of more than 300,000 lines or 20 MB nothing is looked for, so that the longest search in one text is a few milliseconds. With `multiFile`, which is not the default, there is one for each open text, as upstream.
+### Snippets
+
+`snippet`: a loop of three lines with five places, of which the first is at three, at one cursor and at many, in files of 100 and 100,000 lines. Nanoseconds for all cursors together, one run on 2027-01-01 on an M1 Pro that was in use, load 2 to 5.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 100 lines: insert at 1 cursors, and undo | 124046.6 | 30244.9 | 74752.6 | 0.24 | 0.60 |
+| 100 lines: go through it at 1 cursors | 170560.1 | 42455.5 | 91967.8 | 0.25 | 0.54 |
+| 100 lines: a letter in the placeholder at 1 cursors, and undo | 288171.6 | 18744.0 | 39396.8 | 0.07 | 0.14 |
+| 100 lines: insert at 100 cursors, and undo | 8991104.3 | 2148500.0 | 3162444.4 | 0.24 | 0.35 |
+| 100 lines: go through it at 100 cursors | 13971305.7 | 2857636.4 | 4484428.6 | 0.20 | 0.32 |
+| 100 lines: a letter in the placeholder at 100 cursors, and undo | 55142958.0 | 1944937.5 | 2640750.0 | 0.04 | 0.05 |
+| 100 lines: a letter in 1000 mirrors in a line, and undo | 155952958.0 | 3389555.6 | 4515000.0 | 0.02 | 0.03 |
+| 100 lines: 1000 transforms | 445931709.0 | 8788750.0 | 12900333.3 | 0.02 | 0.03 |
+| 100000 lines: insert at 1 cursors, and undo | 1120915.1 | 33823.9 | 77929.2 | 0.03 | 0.07 |
+| 100000 lines: go through it at 1 cursors | 1129577.1 | 44121.1 | 101915.0 | 0.04 | 0.09 |
+| 100000 lines: a letter in the placeholder at 1 cursors, and undo | 91214.1 | 18774.4 | 40099.2 | 0.21 | 0.44 |
+| 100000 lines: insert at 1000 cursors, and undo | 643815833.0 | 59049000.0 | 75434000.0 | 0.09 | 0.12 |
+| 100000 lines: go through it at 1000 cursors | 715142833.0 | 68956000.0 | 90641000.0 | 0.10 | 0.13 |
+| 100000 lines: a letter in the placeholder at 1000 cursors, and undo | 202562958.0 | 52670000.0 | 60556000.0 | 0.26 | 0.30 |
+| 100000 lines: a letter in 1000 mirrors in a line, and undo | 93338917.0 | 3465222.2 | 4405428.6 | 0.04 | 0.05 |
+| 100000 lines: 1000 transforms | 446384791.0 | 9125000.0 | 12948000.0 | 0.02 | 0.03 |
+
+To insert at 1000 cursors takes 0.06 s, upstream 0.64. The template is read once, the edits are made in one step, and the decorations of all cursors in one change. 1000 transforms are one edit here, upstream looks for the text before each of them again.
+
+A letter in 1000 mirrors in one line took 0.4 s, as upstream with a line that grows, and 1000 cursors in one line without a snippet took 0.36. The line has thousands of pieces then, and each place in it was looked for from its start. Now that goes through the tree after 16 pieces, and a letter together with its undo takes 3.5 ms.
 
 ### Frames around brackets
 

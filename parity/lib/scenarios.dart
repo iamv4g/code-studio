@@ -96,6 +96,7 @@ import 'scenarios/scrollbar.dart';
 import 'scenarios/selection.dart';
 import 'scenarios/sequence_optimizations.dart';
 import 'scenarios/smart_select.dart';
+import 'scenarios/snippet_controller.dart';
 import 'scenarios/snippet_parser.dart';
 import 'scenarios/snippet_session.dart';
 import 'scenarios/string_edit.dart';
@@ -197,6 +198,7 @@ const scenarios = <Scenario>[
   CaretCommandsScenario(),
   AddCursorsScenario(),
   SmartSelectScenario(),
+  SnippetControllerScenario(),
   SnippetParserScenario(),
   SnippetSessionScenario(),
   CommentsScenario(),

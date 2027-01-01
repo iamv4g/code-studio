@@ -42,6 +42,26 @@ void main() {
     expect(style.width, 2);
   });
 
+  test('the placeholders of a snippet', () {
+    // snippetSession.css, with the colors of editorColors.ts
+    for (final (scheme, background, line) in const [
+      (EditorColorScheme.dark, 0x4D7C7C7C, 0xFF525252),
+      (EditorColorScheme.light, 0x330A3264, 0x800A3264),
+      (EditorColorScheme.highContrastDark, 0x4D7C7C7C, 0xFF525252),
+      (EditorColorScheme.highContrastLight, 0x330A3264, 0xFF292929),
+    ]) {
+      final place = styleOf('snippet-placeholder', scheme)!;
+      expect(place.background?.toARGB32(), background, reason: '$scheme');
+      expect(place.outline, isNull);
+      expect(place.minWidth, 2);
+      final last = styleOf('finish-snippet-placeholder', scheme)!;
+      expect(last.background, isNull);
+      expect(last.outline?.color.toARGB32(), line, reason: '$scheme');
+      expect(last.outline?.width, 1);
+      expect(last.minWidth, 0);
+    }
+  });
+
   test('has a frame in high contrast', () {
     for (final (className, width, lineStyle, isOutside) in const [
       ('findMatch', 1.0, DecorationLineStyle.dotted, false),

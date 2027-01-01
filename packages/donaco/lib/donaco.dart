@@ -180,6 +180,7 @@ export 'src/editor/contrib/multicursor/browser/multicursor.dart'
 export 'src/editor/contrib/multicursor/browser/selection_highlighter.dart';
 export 'src/editor/contrib/smart_select/browser/smart_select.dart'
     show SmartSelectCommands;
+export 'src/editor/contrib/snippet/browser/snippet_controller.dart';
 export 'src/editor/contrib/snippet/browser/snippet_environment.dart';
 export 'src/editor/contrib/snippet/browser/snippet_parser.dart'
     show Choice, SnippetParser;

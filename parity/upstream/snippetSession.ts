@@ -117,14 +117,45 @@ function sortByPlaces(snippets: any[], others: any[]): void {
 	order.forEach(({ i }, rank) => others[i] = sorted[rank]);
 }
 
+/** A clone of upstream does not know its parents. */
+function adopt(marker: Marker): void {
+	for (const child of marker.children) {
+		child.parent = marker;
+		adopt(child);
+	}
+}
+
+/** A snippet that is not in the text yet, for the same place. */
+function copy(snippet: any): any {
+	const clone = snippet._snippet.clone();
+	adopt(clone);
+	const result: any = new OneSnippet(snippet._editor, clone, snippet._snippetLineLeadingWhitespace);
+	result._offset = snippet._offset;
+	return result;
+}
+
+/** Makes the places of all placeholders again, when the text is as it was after the snippet was inserted. */
+many.restore = function () {
+	this._snippets = this._inserted.map(copy);
+	for (const snippet of this._snippets) {
+		snippet.move(true);
+	}
+};
+
 /** Upstream goes by the order of the edits that undo. The text gives those that touch in the order of their places. */
 for (const name of ['insert', 'merge']) {
 	const change = many[name];
 	many[name] = function (...args: unknown[]) {
 		const editor = this._editor;
 		const executeEdits = editor.executeEdits;
-		editor.executeEdits = (source: unknown, edits: unknown, endCursorState: (edits: any[]) => unknown) => executeEdits.call(editor, source, edits, (undoEdits: any[]) =>
-			endCursorState(undoEdits.filter(edit => edit.identifier).sort((a, b) => a.identifier.major - b.identifier.major)));
+		editor.executeEdits = (source: unknown, edits: unknown, endCursorState: (edits: any[]) => unknown) => executeEdits.call(editor, source, edits, (undoEdits: any[]) => {
+			const result = endCursorState(undoEdits.filter(edit => edit.identifier).sort((a, b) => a.identifier.major - b.identifier.major));
+			if (name === 'insert') {
+				this._versionInserted = editor.getModel().getAlternativeVersionId();
+				this._inserted = this._snippets.map(copy);
+			}
+			return result;
+		});
 		merging = this._snippets;
 		try {
 			change.apply(this, args);

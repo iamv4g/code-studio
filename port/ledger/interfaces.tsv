@@ -621,6 +621,7 @@ src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IOccurenceAtPos
 src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IWordHighlighterQuery	omitted		The last place that was asked about, for all editors. _Search keeps the word and the texts as long as the marks are there.
 src/vs/editor/contrib/snippet/browser/snippetParser.ts	Token	value	Token	
 src/vs/editor/contrib/snippet/browser/snippetParser.ts	VariableResolver	contract	IVariableResolver	
+src/vs/editor/contrib/snippet/browser/snippetController2.ts	ISnippetInsertOptions	omitted		Arguments of SnippetController.insert: the SnippetInsertOptions of the session, with the undo stops and the reason.
 src/vs/editor/contrib/snippet/browser/snippetSession.ts	ISnippetEdit	value	SnippetEdit	
 src/vs/editor/contrib/snippet/browser/snippetSession.ts	ISnippetSessionInsertOptions	value	SnippetInsertOptions	Options that are only read, with their defaults
 src/vs/editor/contrib/snippet/browser/snippetVariables.ts	IReadClipboardText	omitted		A function without parameters. The text is read before, SnippetClipboard has it.
