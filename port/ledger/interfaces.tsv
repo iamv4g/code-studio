@@ -220,7 +220,7 @@ src/vs/editor/common/config/editorOptions.ts	IDiffEditorBaseOptions	omitted		Bel
 src/vs/editor/common/config/editorOptions.ts	IDiffEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the diff editor.
 src/vs/editor/common/config/editorOptions.ts	IDropIntoEditorOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorCommentsOptions	value	EditorCommentsOptions	
-src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
+src/vs/editor/common/config/editorOptions.ts	IEditorFindOptions	value	EditorFindOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorHoverOptions	value	EditorHoverOptions	
 src/vs/editor/common/config/editorOptions.ts	IEditorInlayHintsOptions	omitted		Belongs to a part of editorOptions.ts that is not ported yet: the option that it is the value of.
 src/vs/editor/common/config/editorOptions.ts	IEditorLayoutComputerInput	omitted		Nothing uses it.
@@ -587,12 +587,19 @@ src/vs/editor/common/viewModel/modelLineProjection.ts	ISimpleModel	omitted		Only
 src/vs/editor/common/viewModel/screenReaderSimpleModel.ts	ISimpleModel	contract	ISimpleModel	
 src/vs/editor/common/viewModel/viewModelImpl.ts	IBatchableTarget	omitted		It has one method: the function type `BatchChanges`, which the constructor takes.
 src/vs/editor/common/viewModel/viewModelLines.ts	IViewModelLines	contract	IViewModelLines	The lines that can be wrapped and hidden, and those of a very large text, which are shown as they are.
-src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IInsertionPoint	omitted		The offset of a line that is not ignored; null if it is.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ILinePreflightData	omitted		The offsets that analyzeLines returns. The token is the same in all lines, and commentLengthAt has the length.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataSupported	omitted		The record that analyzeLines returns.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	IPreflightDataUnsupported	omitted		_LineChanges.add asks whether the language has line comments before it looks at the lines.
 src/vs/editor/contrib/comment/browser/lineCommentCommand.ts	ISimpleModel	omitted		analyzeLines and alignOffsets take the lines themselves.
+src/vs/editor/contrib/find/browser/findController.ts	IFindStartArguments	value	FindArguments	
+src/vs/editor/contrib/find/browser/findController.ts	IFindStartOptions	omitted		The named parameters of FindController.start.
+src/vs/editor/contrib/find/browser/findState.ts	FindReplaceStateChangedEvent	value	FindReplaceStateChangedEvent	
+src/vs/editor/contrib/find/browser/findState.ts	INewFindReplaceState	omitted		The named parameters of FindReplaceState.change.
+src/vs/editor/contrib/find/browser/findWidget.ts	IFindController	merged	FindController	The box gets the only class that has it.
+src/vs/editor/contrib/find/browser/findWidget.ts	ISimpleButtonOpts	omitted		What makes one button of a page. FindBoxButton has the name and the key of each, and FindBoxView shows it.
+src/vs/editor/contrib/find/browser/replaceAllCommand.ts	IEditOperation	value	Replacement	
+src/vs/editor/contrib/lineSelection/browser/lineSelection.ts	ExpandLinesSelectionArgs	omitted		Only the source, which is a parameter of EditorCommand.execute.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	IDeleteLinesOperation	omitted		A record inside of deleteLines in line_edits.dart.
 src/vs/editor/contrib/linesOperations/browser/linesOperations.ts	TrimTrailingWhitespaceArgs	merged	TrimTrailingWhitespaceEditorCommand	Its only member, the reason, is the argument of the command, as a bool.
 src/vs/editor/contrib/smartSelect/browser/smartSelect.ts	SelectionRangesOptions	merged	EditorSmartSelectOptions	The same two options.

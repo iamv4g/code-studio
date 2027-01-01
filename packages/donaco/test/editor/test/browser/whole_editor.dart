@@ -20,6 +20,11 @@ EditorServices createTestServices({
   List<EditorContribution<IDisposable>> contributions =
       EditorServices.defaultContributions,
   TestThemeService? themes,
+  IFindClipboard? findClipboard,
+  IFindMemory? findMemory,
+  IExpressionSearcher? expressionSearcher,
+  IQuickInputService? quickInput,
+  INotificationService? notifications,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -30,6 +35,11 @@ EditorServices createTestServices({
     clipboard: TestClipboard(),
     announce: announce,
     contributions: contributions,
+    findClipboard: findClipboard,
+    findMemory: findMemory,
+    expressionSearcher: expressionSearcher,
+    quickInput: quickInput,
+    notifications: notifications ?? const _Notifications(),
   );
   addTearDown(() {
     services.dispose();
@@ -41,17 +51,33 @@ EditorServices createTestServices({
 
 void _say(String message) {}
 
-/// A real editor on [text] with its contributions, for the rest of the test. In view
-/// are [linesInView] lines.
+/// A test that expects a message has to bring its own.
+class const _Notifications() implements INotificationService {
+  @override
+  void warn(String message) => fail('Nobody expects "$message"');
+
+  @override
+  void error(Object error) => fail('Nobody expects "$error"');
+
+  @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) => fail('Nobody expects a warning with choices');
+}
+
+/// A real editor on [text], or on [model], with its contributions, for the rest of the
+/// test. In view are [linesInView] lines.
 CodeEditor createWholeEditor(
   String text, {
   EditorServices? services,
   EditorOptions? options,
   int linesInView = 10,
   String language = kPlaintextLanguageId,
+  ITextModel? model,
 }) {
   services ??= createTestServices();
-  final model = services.createText(text, language: language);
+  model ??= services.createText(text, language: language);
   final editor = CodeEditor(services, text: model, options: options);
   editor.configuration.environment = EditorEnvironment(
     width: 500,
@@ -59,7 +85,7 @@ CodeEditor createWholeEditor(
   );
   addTearDown(() {
     editor.dispose();
-    model.dispose();
+    model!.dispose();
   });
   return editor;
 }

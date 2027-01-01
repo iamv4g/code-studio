@@ -7,6 +7,8 @@ import '../core/position.dart';
 import '../core/range.dart';
 import '../core/word_character_classifier.dart';
 import '../model.dart';
+import 'line_expression_search.dart';
+import 'search_budget.dart';
 
 /// How many matches a search backward over several lines looks at, divided by
 /// 10.
@@ -162,6 +164,113 @@ class const TextModelSearch(final ITextModel _model) {
           );
   }
 
+  /// Finds the first [limitResultCount] matches of an expression in each of [ranges],
+  /// or returns null if that takes longer than [timeLimit], or could.
+  List<FindMatch>? findMatchesInTime(
+    SearchParams searchParams,
+    List<Range> ranges, {
+    required bool captureMatches,
+    required int limitResultCount,
+    required Duration timeLimit,
+  }) {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) return [];
+    final budget = SearchBudget.of(
+      searchParams.searchString,
+      matchCase: searchParams.matchCase,
+      limit: timeLimit,
+    );
+    if (budget == null) return null;
+    final result = <FindMatch>[];
+    for (final range in ranges) {
+      if (searchData.regex.isMultiLine) {
+        if (!budget.allowsLength(_model.getValueLengthInRange(range))) {
+          return null;
+        }
+        result.addAll(
+          _findMatchesMultiline(
+            range,
+            Searcher(searchData.wordSeparators, searchData.regex),
+            captureMatches: captureMatches,
+            limitResultCount: limitResultCount,
+          ),
+        );
+      } else {
+        result.addAll(
+          _findMatchesLineByLine(
+            range,
+            searchData,
+            captureMatches: captureMatches,
+            limitResultCount: limitResultCount,
+            budget: budget,
+          ),
+        );
+        if (budget.isOver) return null;
+      }
+    }
+    return result;
+  }
+
+  /// The matches in [scope] from [start] on, which has to be in it, one after the other.
+  ///
+  /// An expression sees what is before [start] on its line, and so does the search for
+  /// whole words. A match that begins there does not hide one that begins at [start].
+  /// They end as soon as the [budget] is over.
+  Iterable<FindMatch> findMatchesFrom(
+    SearchParams searchParams,
+    Range scope,
+    Position start, {
+    required bool captureMatches,
+    SearchBudget? budget,
+  }) sync* {
+    final searchData = searchParams.parseSearchRequest();
+    if (searchData == null) return;
+    final isMultiLine = searchData.regex.isMultiLine;
+    final searcher = Searcher(searchData.wordSeparators, searchData.regex);
+    final last = isMultiLine ? start.lineNumber : scope.endLineNumber;
+    for (var line = start.lineNumber; line <= last; line++) {
+      final textStart = Position(
+        line,
+        line == scope.startLineNumber ? scope.startColumn : 1,
+      );
+      final text = isMultiLine
+          ? _model.getValueInRange(
+              .fromPositions(textStart, scope.endPosition),
+              .lf,
+            )
+          : _model
+                .getLineContent(line)
+                .substring(
+                  textStart.column - 1,
+                  line == scope.endLineNumber ? scope.endColumn - 1 : null,
+                );
+      if (budget != null &&
+          !(isMultiLine
+              ? budget.allowsLength(text.length)
+              : budget.allows(text))) {
+        return;
+      }
+      final offset = _model.getOffsetAt(textStart);
+      final lfCounter = isMultiLine && _model.eol == '\r\n'
+          ? _LineFeedCounter(text)
+          : null;
+      searcher.reset(
+        line == start.lineNumber ? start.column - textStart.column : 0,
+      );
+      for (
+        var match = searcher.next(text);
+        match != null;
+        match = searcher.next(text)
+      ) {
+        yield createFindMatch(
+          _getMultilineMatchRange(offset, lfCounter, match),
+          match,
+          captureMatches: captureMatches,
+        );
+      }
+    }
+  }
+
   /// Multiline search always executes on the lines concatenated with \n.
   /// We must therefore compensate for the count of \n in case the model is CRLF
   Range _getMultilineMatchRange(
@@ -216,14 +325,31 @@ class const TextModelSearch(final ITextModel _model) {
     return result;
   }
 
+  /// What it returns when the [budget] is over is not all.
   List<FindMatch> _findMatchesLineByLine(
     Range searchRange,
     SearchData searchData, {
     required bool captureMatches,
     required int limitResultCount,
+    SearchBudget? budget,
   }) {
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         searchRange;
+    final atOnce =
+        LineExpressionSearch.of(
+          _model,
+          searchData.regex,
+          lineCount: endLineNumber - startLineNumber + 1,
+        )?.find(
+          searchRange,
+          searchData.wordSeparators,
+          captureMatches: captureMatches,
+          limit: limitResultCount,
+          budget: budget,
+        );
+    if (atOnce != null) return atOnce;
+    if (budget != null && budget.isOver) return [];
+
     final searcher = Searcher(searchData.wordSeparators, searchData.regex);
     final result = <FindMatch>[];
 
@@ -233,9 +359,9 @@ class const TextModelSearch(final ITextModel _model) {
       lineNumber++
     ) {
       final line = _model.getLineContent(lineNumber);
+      if (budget != null && !budget.allows(line)) break;
       final deltaOffset = lineNumber == startLineNumber ? startColumn - 1 : 0;
       _findMatchesInLine(
-        searchData,
         searcher,
         line.substring(
           deltaOffset,
@@ -255,7 +381,6 @@ class const TextModelSearch(final ITextModel _model) {
   }
 
   void _findMatchesInLine(
-    SearchData searchData,
     Searcher searcher,
     String text,
     int lineNumber,
@@ -270,25 +395,6 @@ class const TextModelSearch(final ITextModel _model) {
       lineNumber,
       end + 1 + deltaOffset,
     );
-
-    if (searchData.simpleSearch case final searchString? when !captureMatches) {
-      final wordSeparators = searchData.wordSeparators;
-      final searchLength = searchString.length;
-      for (
-        var index = text.indexOf(searchString);
-        index != -1;
-        index = text.indexOf(searchString, index + searchLength)
-      ) {
-        if (wordSeparators == null ||
-            isValidMatch(wordSeparators, text, index, searchLength)) {
-          result.add(FindMatch(rangeOf(index, index + searchLength), null));
-          if (result.length >= limitResultCount) {
-            return;
-          }
-        }
-      }
-      return;
-    }
 
     // Reset regex to search from the beginning
     searcher.reset(0);

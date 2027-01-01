@@ -22,6 +22,67 @@ void main() {
   const left = KeyPress(.leftArrow);
   const right = KeyPress(.rightArrow);
 
+  test('is written as the system writes it', () {
+    List<String> labels(KeyPress keys) => [
+      for (final system in <OperatingSystem>[.macintosh, .windows, .linux])
+        keys.labelOn(system),
+    ];
+    const all = KeyPress(
+      .keyF,
+      ctrlCmd: true,
+      shift: true,
+      alt: true,
+      winCtrl: true,
+    );
+    expect(labels(all), [
+      '⌃⇧⌥⌘F',
+      'Ctrl+Shift+Alt+Windows+F',
+      'Ctrl+Shift+Alt+Super+F',
+    ]);
+    expect(labels(const KeyPress(.keyF)), ['F', 'F', 'F']);
+    expect(labels(const KeyPress(.keyF, ctrlCmd: true)), [
+      '⌘F',
+      'Ctrl+F',
+      'Ctrl+F',
+    ]);
+    expect(labels(const KeyPress(.keyF, winCtrl: true)), [
+      '⌃F',
+      'Windows+F',
+      'Super+F',
+    ]);
+    expect(
+      labels(
+        const KeyPress(
+          .keyK,
+          ctrlCmd: true,
+          then: KeyPress(.digit1, shift: true),
+        ),
+      ),
+      ['⌘K ⇧1', 'Ctrl+K Shift+1', 'Ctrl+K Shift+1'],
+    );
+  });
+
+  test('has a name for each key', () {
+    String names(OperatingSystem system, List<KeyCode> keys) =>
+        [for (final key in keys) KeyPress(key).labelOn(system)].join(' ');
+    const arrows = <KeyCode>[.leftArrow, .rightArrow, .upArrow, .downArrow];
+    expect(names(.macintosh, arrows), '← → ↑ ↓');
+    for (final system in <OperatingSystem>[.windows, .linux]) {
+      expect(names(system, arrows), 'LeftArrow RightArrow UpArrow DownArrow');
+    }
+    expect(
+      names(.linux, const [
+        ...[.keyA, .keyZ, .digit0, .digit9, .enter, .pageUp, .f1, .f12],
+        ...[.bracketLeft, .bracketRight, .slash, .backslash, .semicolon],
+        ...[.quote, .comma, .period, .minus, .equal, .backquote],
+      ]),
+      r"A Z 0 9 Enter PageUp F1 F12 [ ] / \ ; ' , . - = `",
+    );
+    expect({
+      for (final key in KeyCode.values) KeyPress(key).labelOn(.linux),
+    }, hasLength(KeyCode.values.length));
+  });
+
   setUp(() {
     final previous = operatingSystem;
     addTearDown(() => operatingSystem = previous);

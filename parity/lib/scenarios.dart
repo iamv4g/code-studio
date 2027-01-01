@@ -38,6 +38,8 @@ import 'scenarios/editor_widgets.dart';
 import 'scenarios/eol_counter.dart';
 import 'scenarios/errors.dart';
 import 'scenarios/event.dart';
+import 'scenarios/find_controller.dart';
+import 'scenarios/find_model.dart';
 import 'scenarios/glob.dart';
 import 'scenarios/hierarchical_kind.dart';
 import 'scenarios/indent_guides.dart';
@@ -79,6 +81,7 @@ import 'scenarios/range.dart';
 import 'scenarios/range_mapping.dart';
 import 'scenarios/rect.dart';
 import 'scenarios/regex.dart';
+import 'scenarios/replace_pattern.dart';
 import 'scenarios/rgba.dart';
 import 'scenarios/screen_reader_page.dart';
 import 'scenarios/scroll_commands.dart';
@@ -215,6 +218,9 @@ const scenarios = <Scenario>[
   RegexScenario(),
   RegexScannerScenario(),
   RegexSyntaxScenario(),
+  FindControllerScenario(),
+  FindModelScenario(),
+  ReplacePatternScenario(),
   TextmateColorsScenario(),
   TextmateLinesScenario(),
   TextmatePlistScenario(),

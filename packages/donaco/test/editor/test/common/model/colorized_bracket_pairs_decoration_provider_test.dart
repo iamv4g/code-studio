@@ -452,6 +452,30 @@ void main() {
     });
   });
 
+  test(
+    'The text of what was found has its own color, if the theme has one',
+    () {
+      final styles = themingRegistry.createStyles(
+        DefaultColorTheme(colorRegistry, .dark, {
+          kEditorFindMatchForeground.id: '#ff0000',
+          kEditorFindMatchHighlightForeground.id: '#00ff00',
+        }),
+      );
+      expect(
+        [
+          styles['currentFindMatchInline']?.color?.formatHexA(),
+          styles['findMatchInline']?.color?.formatHexA(),
+        ],
+        ['#ff0000ff', '#00ff00ff'],
+      );
+      final others = themingRegistry.createStyles(
+        DefaultColorTheme(colorRegistry, .dark),
+      );
+      expect(others['currentFindMatchInline'], isNull);
+      expect(others['findMatchInline'], isNull);
+    },
+  );
+
   group('The color of an option', () {
     const themed = ThemeDecorationColor(ThemeColor('a'));
     const dark = ThemeDecorationColor(ThemeColor('b'));

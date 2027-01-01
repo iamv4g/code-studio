@@ -33,6 +33,15 @@ const kInputActiveOptionBorder = ColorContribution(
   hcLight: kContrastBorder,
 );
 
+/// Background color of options in input fields that the mouse is over.
+const kInputActiveOptionHoverBackground = ColorContribution(
+  'inputOption.hoverBackground',
+  dark: .hex('#5a5d5e80'),
+  light: .hex('#b8b8b850'),
+  hcDark: null,
+  hcLight: null,
+);
+
 /// Background hover color of options in input fields.
 const kInputActiveOptionBackground = ColorContribution(
   'inputOption.activeBackground',
@@ -51,6 +60,15 @@ const kInputActiveOptionForeground = ColorContribution(
   hcLight: kForeground,
 );
 
+/// Input box foreground color for placeholder text.
+const kInputPlaceholderForeground = ColorContribution(
+  'input.placeholderForeground',
+  dark: .transparent(kForeground, 0.5),
+  light: .transparent(kForeground, 0.5),
+  hcDark: .transparent(kForeground, 0.7),
+  hcLight: .transparent(kForeground, 0.7),
+);
+
 // ----- input validation
 
 /// Input validation border color for information severity.
@@ -58,6 +76,33 @@ const kInputValidationInfoBorder = ColorContribution(
   'inputValidation.infoBorder',
   dark: .hex('#007acc'),
   light: .hex('#007acc'),
+  hcDark: kContrastBorder,
+  hcLight: kContrastBorder,
+);
+
+/// Input validation background color for error severity.
+const kInputValidationErrorBackground = ColorContribution(
+  'inputValidation.errorBackground',
+  dark: .hex('#5A1D1D'),
+  light: .hex('#F2DEDE'),
+  hcDark: .hex('#000000'),
+  hcLight: .hex('#ffffff'),
+);
+
+/// Input validation foreground color for error severity.
+const kInputValidationErrorForeground = ColorContribution(
+  'inputValidation.errorForeground',
+  dark: null,
+  light: null,
+  hcDark: null,
+  hcLight: kForeground,
+);
+
+/// Input validation border color for error severity.
+const kInputValidationErrorBorder = ColorContribution(
+  'inputValidation.errorBorder',
+  dark: .hex('#BE1100'),
+  light: .hex('#BE1100'),
   hcDark: kContrastBorder,
   hcLight: kContrastBorder,
 );
@@ -136,9 +181,14 @@ const List<ColorContribution> kInputColors = [
   kInputForeground,
   kInputBorder,
   kInputActiveOptionBorder,
+  kInputActiveOptionHoverBackground,
   kInputActiveOptionBackground,
   kInputActiveOptionForeground,
+  kInputPlaceholderForeground,
   kInputValidationInfoBorder,
+  kInputValidationErrorBackground,
+  kInputValidationErrorForeground,
+  kInputValidationErrorBorder,
   kButtonForeground,
   kButtonBackground,
   kButtonHoverBackground,
