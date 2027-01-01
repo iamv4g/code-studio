@@ -1005,6 +1005,7 @@ void main() {
     expect(errors, ['line2']);
     expect([for (var i = 1; i <= 4; i++) widthOf(i)], [24, 0, 0, 36]);
     expect((editor.lines.hasFailed, editor.lines.shouldRender), (true, true));
+    expect(editor.lines.hasPlaceholderAt(2, 1), false);
 
     fails = false;
     editor.prepare();

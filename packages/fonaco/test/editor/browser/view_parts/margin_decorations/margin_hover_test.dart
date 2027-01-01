@@ -34,6 +34,13 @@ void main() {
     }
   }
 
+  test('nothing is seen before the mouse has come', () {
+    for (final time in [0, 1000]) {
+      now = time;
+      expect((hover.isOver, hover.opacity), (false, 0));
+    }
+  });
+
   testWidgets('comes in half a second, and then no frame is asked for', (
     tester,
   ) async {

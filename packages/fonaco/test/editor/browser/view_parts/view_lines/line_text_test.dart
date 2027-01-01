@@ -588,6 +588,24 @@ void main() {
       false,
       false,
     ]);
+
+    // The button for a line that is too long is at its left.
+    final long = typeset(
+      inputOf(
+        '\u05D0' * 40,
+        containsRtl: true,
+        direction: .rtl,
+        limit: 30,
+        decorations: const [LineDecoration(31, 31, 'dots', .after)],
+      ),
+    );
+    final end = long.getLeft(31);
+    expect(isAt(long, [end - 34, end - 30, end - 2, end + 2]), [
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 
   test('puts a full-width character into the middle of two cells', () async {
