@@ -45,6 +45,10 @@ src/vs/base/common/event.ts	IDynamicListEventMultiplexer	omitted		Only for Dynam
 src/vs/base/common/event.ts	IValueWithChangeEvent	contract	IValueWithChangeEvent	Two classes of event.ts and one of the observables implement it.
 src/vs/base/common/event.ts	IWaitUntil	omitted		Only for AsyncEmitter, which no file of the units in scope uses.
 src/vs/base/common/extpath.ts	IPathWithLineAndColumn	omitted		Belongs to a part of extpath.ts that is not ported yet: parseLineAndColumnAware.
+src/vs/base/common/filters.ts	FuzzyScorer	omitted		The type of a function. FuzzyPattern has a method for each of them.
+src/vs/base/common/filters.ts	ICamelCaseAnalysis	omitted		Belongs to a part of filters.ts that is not ported: the camel case filter.
+src/vs/base/common/filters.ts	IFilter	omitted		Belongs to a part of filters.ts that is not ported: the filters that say only whether a word fits.
+src/vs/base/common/filters.ts	IMatch	omitted		A range of two numbers. FuzzyMatch.ranges has records.
 src/vs/base/common/glob.ts	IExcludeTreeEntry	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
 src/vs/base/common/glob.ts	IExcludeTreeEvaluator	omitted		Belongs to a part of glob.ts that is not ported: the exclude exceptions.
 src/vs/base/common/glob.ts	IExpression	omitted		Belongs to a part of glob.ts that is not ported: an expression of several patterns.

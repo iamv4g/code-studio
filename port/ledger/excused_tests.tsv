@@ -126,6 +126,18 @@ src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validatePosition
 src/vs/editor/test/common/model/textModel.test.ts	issue #71480: validateRange handle floats	Passes fractions as lines and columns. Range has integers in Dart, so that the test does not compile.
 src/vs/editor/test/common/model/textModel.test.ts	#50471. getValueInRange with invalid range	Passes NaN as lines and columns. Range has integers in Dart, so that the test does not compile.
 src/vs/editor/test/common/model/textModel.test.ts	issue #119632: invalid range	Passes undefined as a line. Range has integers that cannot be null in Dart, so that the test does not compile.
+src/vs/base/test/common/filters.test.ts	empty queries share immutable matches	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	or	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	PrefixFilter - case sensitive	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	PrefixFilter - ignore case	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	CamelCaseFilter	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	CamelCaseFilter - #19256	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	matchesContiguousSubString	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	matchesBaseContiguousSubString	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	matchesSubString	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	matchesSubString performance (#35346)	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	WordFilter	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
+src/vs/base/test/common/filters.test.ts	matchesWords performance (#309582)	Tests a filter of filters.ts that is not ported, because no file in scope calls it so far. Only the fuzzy score is ported.
 src/vs/base/test/common/glob.test.ts	expression support (single)	Tests match or parse with an expression of glob.ts, which no file in scope calls. Only match and splitGlobAware are ported.
 src/vs/base/test/common/glob.test.ts	expression support (multiple)	Tests match or parse with an expression of glob.ts, which no file in scope calls. Only match and splitGlobAware are ported.
 src/vs/base/test/common/glob.test.ts	expression with disabled glob	Tests match or parse with an expression of glob.ts, which no file in scope calls. Only match and splitGlobAware are ported.

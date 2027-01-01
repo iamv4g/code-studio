@@ -1,5 +1,6 @@
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/common/cursor_common.dart';
+import 'package:donaco/src/editor/common/languages.dart';
 
 import '../cursor_setup.dart';
 import '../scenario.dart';
@@ -319,6 +320,56 @@ Object? describeEditorOption(
     :final strings,
   ) =>
     [other.name, comments.name, strings.name],
+  final EditorSuggestOptions suggest => [
+    suggest.insertMode.name,
+    suggest.filterGraceful,
+    suggest.snippetsPreventQuickSuggestions,
+    suggest.localityBonus,
+    suggest.shareSuggestSelections,
+    suggest.selectionMode.name,
+    suggest.reopenOnDelete,
+    suggest.showIcons,
+    suggest.showStatusBar,
+    suggest.preview,
+    suggest.previewMode.name,
+    suggest.showInlineDetails,
+    suggest.fitWidthToDetails,
+    for (final kind in const <CompletionItemKind>[
+      .method,
+      .function,
+      .constructor,
+    ])
+      !suggest.hiddenKinds.contains(kind),
+    suggest.showDeprecated,
+    suggest.matchOnWordStartOnly,
+    for (final kind in const <CompletionItemKind>[
+      .field,
+      .variable,
+      .classType,
+      .struct,
+      .interface,
+      .module,
+      .property,
+      .event,
+      .operator,
+      .unit,
+      .value,
+      .constant,
+      .enumType,
+      .enumMember,
+      .keyword,
+      .text,
+      .color,
+      .file,
+      .reference,
+      .folder,
+      .typeParameter,
+      .snippet,
+      .user,
+      .issue,
+    ])
+      !suggest.hiddenKinds.contains(kind),
+  ],
   final EditorUnicodeHighlightOptions unicode => [
     _describeScope(unicode.nonBasicAscii),
     unicode.invisibleCharacters,

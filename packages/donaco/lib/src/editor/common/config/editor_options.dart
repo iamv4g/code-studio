@@ -12,6 +12,7 @@ import '../../browser/config/migrate_options.dart';
 import '../core/word_character_classifier.dart';
 import '../core/word_helper.dart';
 import '../input_mode.dart';
+import '../languages.dart' show CompletionItemKind;
 import 'editor_layout_info.dart';
 import 'font_info.dart';
 
@@ -1127,6 +1128,184 @@ class const EditorUnicodeHighlightOptions({
   };
 }
 
+/// When Enter takes the suggestion that is selected in the list.
+enum AcceptSuggestionOnEnter {
+  on,
+
+  /// Only if that changes the text.
+  smart,
+  off,
+}
+
+/// Where snippets are in the list of suggestions.
+enum SnippetSuggestions { top, bottom, inline, none }
+
+/// Which suggestion is selected when the list comes, of those that fit equally well.
+enum SuggestSelection {
+  first,
+
+  /// The one that was taken last.
+  recentlyUsed,
+
+  /// The one that was taken last after the same letters.
+  recentlyUsedByPrefix,
+}
+
+/// Whether the Tab key takes the best suggestion without a list.
+enum TabCompletion { on, off, onlySnippets }
+
+/// What a suggestion takes the place of.
+enum SuggestInsertMode {
+  /// The word before the cursor.
+  insert,
+
+  /// The whole word.
+  replace,
+}
+
+/// When an item of a list that came by itself is selected.
+enum SuggestSelectionMode {
+  always,
+  never,
+  whenTriggerCharacter,
+  whenQuickSuggestion,
+}
+
+/// How much of a suggestion is shown in the text before it is taken.
+enum SuggestPreviewMode { prefix, subword, subwordSmart }
+
+/// The list of suggestions.
+class const EditorSuggestOptions({
+  final SuggestInsertMode insertMode = .insert,
+
+  /// Whether two letters in the wrong order find what was meant.
+  final bool filterGraceful = true,
+
+  /// Whether no list comes by itself while the user is in a snippet.
+  final bool snippetsPreventQuickSuggestions = false,
+
+  /// Whether words near the cursor come first, of those that fit equally well.
+  final bool localityBonus = false,
+
+  /// Whether all folders have the same memory of what was taken.
+  final bool shareSuggestSelections = false,
+  final SuggestSelectionMode selectionMode = .always,
+
+  /// Whether Backspace brings back the list that closed because nothing fitted.
+  final bool reopenOnDelete = false,
+  final bool showIcons = true,
+  final bool showStatusBar = false,
+
+  /// Whether the text shows what the selected suggestion would make of it.
+  final bool preview = false,
+  final SuggestPreviewMode previewMode = .subwordSmart,
+
+  /// Whether the details stand behind the label, and not only beside the list.
+  final bool showInlineDetails = true,
+
+  /// Whether the list becomes as wide as the details behind the labels.
+  final bool fitWidthToDetails = false,
+  final bool showDeprecated = true,
+
+  /// Whether the first letter has to be at the beginning of a word or of one of its
+  /// parts.
+  final bool matchOnWordStartOnly = true,
+
+  /// What is left out.
+  ///
+  /// As in the settings, both kinds of color go together, and a tool is always shown.
+  final Set<CompletionItemKind> hiddenKinds = const {},
+}) extends _Parts {
+  factory _fromSettings(_Settings settings) => EditorSuggestOptions(
+    insertMode: settings.getEnum(
+      'insertMode',
+      SuggestInsertMode.values,
+      .insert,
+    ),
+    filterGraceful: settings.getBool('filterGraceful', true),
+    snippetsPreventQuickSuggestions: settings.getBool(
+      'snippetsPreventQuickSuggestions',
+      false,
+    ),
+    localityBonus: settings.getBool('localityBonus', false),
+    shareSuggestSelections: settings.getBool('shareSuggestSelections', false),
+    selectionMode: settings.getEnum(
+      'selectionMode',
+      SuggestSelectionMode.values,
+      .always,
+    ),
+    reopenOnDelete: settings.getBool('reopenOnDelete', false),
+    showIcons: settings.getBool('showIcons', true),
+    showStatusBar: settings.getBool('showStatusBar', false),
+    preview: settings.getBool('preview', false),
+    previewMode: settings.getEnum(
+      'previewMode',
+      SuggestPreviewMode.values,
+      .subwordSmart,
+    ),
+    showInlineDetails: settings.getBool('showInlineDetails', true),
+    fitWidthToDetails: settings.getBool('fitWidthToDetails', false),
+    showDeprecated: settings.getBool('showDeprecated', true),
+    matchOnWordStartOnly: settings.getBool('matchOnWordStartOnly', true),
+    hiddenKinds: {
+      for (final MapEntry(key: name, value: kinds) in _kinds.entries)
+        if (!settings.getBool(name, true)) ...kinds,
+    },
+  );
+
+  /// The settings that show or hide a kind.
+  static const _kinds = <String, List<CompletionItemKind>>{
+    'showMethods': [.method],
+    'showFunctions': [.function],
+    'showConstructors': [.constructor],
+    'showFields': [.field],
+    'showVariables': [.variable],
+    'showClasses': [.classType],
+    'showStructs': [.struct],
+    'showInterfaces': [.interface],
+    'showModules': [.module],
+    'showProperties': [.property],
+    'showEvents': [.event],
+    'showOperators': [.operator],
+    'showUnits': [.unit],
+    'showValues': [.value],
+    'showConstants': [.constant],
+    'showEnums': [.enumType],
+    'showEnumMembers': [.enumMember],
+    'showKeywords': [.keyword],
+    'showWords': [.text],
+    'showColors': [.color, .customColor],
+    'showFiles': [.file],
+    'showReferences': [.reference],
+    'showFolders': [.folder],
+    'showTypeParameters': [.typeParameter],
+    'showSnippets': [.snippet],
+    'showUsers': [.user],
+    'showIssues': [.issue],
+  };
+
+  @override
+  Map<String, Object> get _parts => {
+    'insertMode': insertMode,
+    'filterGraceful': filterGraceful,
+    'snippetsPreventQuickSuggestions': snippetsPreventQuickSuggestions,
+    'localityBonus': localityBonus,
+    'shareSuggestSelections': shareSuggestSelections,
+    'selectionMode': selectionMode,
+    'reopenOnDelete': reopenOnDelete,
+    'showIcons': showIcons,
+    'showStatusBar': showStatusBar,
+    'preview': preview,
+    'previewMode': previewMode,
+    'showInlineDetails': showInlineDetails,
+    'fitWidthToDetails': fitWidthToDetails,
+    'showDeprecated': showDeprecated,
+    'matchOnWordStartOnly': matchOnWordStartOnly,
+    for (final MapEntry(key: name, value: kinds) in _kinds.entries)
+      name: !kinds.any(hiddenKinds.contains),
+  };
+}
+
 /// What the view knows of its surroundings, from which options are computed.
 class const EnvironmentalOptions({
   required final double outerWidth,
@@ -1426,6 +1605,39 @@ enum EditorOption<T> {
     ),
   ),
   quickSuggestions<EditorQuickSuggestionsOptions>(_QuickSuggestionsOption()),
+
+  /// How many milliseconds after a letter the list comes by itself.
+  quickSuggestionsDelay<int>(
+    _IntOption(10, minimum: 0, maximum: kMaxSafeSmallInteger),
+  ),
+
+  /// Whether a character such as `;` takes the selected suggestion, if that wants it.
+  acceptSuggestionOnCommitCharacter<bool>(_BoolOption(true)),
+  acceptSuggestionOnEnter<AcceptSuggestionOnEnter>(
+    _EnumOption(.on, AcceptSuggestionOnEnter.values),
+  ),
+  snippetSuggestions<SnippetSuggestions>(
+    _EnumOption(.inline, SnippetSuggestions.values),
+  ),
+  suggest<EditorSuggestOptions>(
+    _ObjectOption(
+      EditorSuggestOptions(),
+      fromSettings: EditorSuggestOptions._fromSettings,
+    ),
+  ),
+
+  /// 0 for that of the editor.
+  suggestFontSize<int>(_IntOption(0, minimum: 0, maximum: 1000)),
+
+  /// 0 for that of the editor.
+  suggestLineHeight<int>(_IntOption(0, minimum: 0, maximum: 1000)),
+
+  /// Whether the list comes after a character such as `.`, for which a provider asks.
+  suggestOnTriggerCharacters<bool>(_BoolOption(true)),
+  suggestSelection<SuggestSelection>(
+    _EnumOption(.first, SuggestSelection.values),
+  ),
+  tabCompletion<TabCompletion>(_EnumOption(.off, TabCompletion.values)),
   readOnly<bool>(_BoolOption(false)),
   renderValidationDecorations<RenderValidationDecorations>(
     _EnumOption(.editable, RenderValidationDecorations.values),
@@ -2249,6 +2461,16 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
     int? overviewRulerLanes,
     EditorPadding? padding,
     EditorQuickSuggestionsOptions? quickSuggestions,
+    int? quickSuggestionsDelay,
+    bool? acceptSuggestionOnCommitCharacter,
+    AcceptSuggestionOnEnter? acceptSuggestionOnEnter,
+    SnippetSuggestions? snippetSuggestions,
+    EditorSuggestOptions? suggest,
+    int? suggestFontSize,
+    int? suggestLineHeight,
+    bool? suggestOnTriggerCharacters,
+    SuggestSelection? suggestSelection,
+    TabCompletion? tabCompletion,
     bool? readOnly,
     RenderValidationDecorations? renderValidationDecorations,
     bool? roundedSelection,
@@ -2368,6 +2590,16 @@ class const EditorOptions._(final Map<EditorOption<Object?>, Object?> _values) {
          .overviewRulerLanes: ?overviewRulerLanes,
          .padding: ?padding,
          .quickSuggestions: ?quickSuggestions,
+         .quickSuggestionsDelay: ?quickSuggestionsDelay,
+         .acceptSuggestionOnCommitCharacter: ?acceptSuggestionOnCommitCharacter,
+         .acceptSuggestionOnEnter: ?acceptSuggestionOnEnter,
+         .snippetSuggestions: ?snippetSuggestions,
+         .suggest: ?suggest,
+         .suggestFontSize: ?suggestFontSize,
+         .suggestLineHeight: ?suggestLineHeight,
+         .suggestOnTriggerCharacters: ?suggestOnTriggerCharacters,
+         .suggestSelection: ?suggestSelection,
+         .tabCompletion: ?tabCompletion,
          .readOnly: ?readOnly,
          .renderValidationDecorations: ?renderValidationDecorations,
          .roundedSelection: ?roundedSelection,
