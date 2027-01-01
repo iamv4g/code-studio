@@ -33,6 +33,10 @@ class const PartStyle({
   /// The width of a part that has no text.
   final double emptyWidth = 0,
 
+  /// What is drawn in a part that has no text, with this room at each side of it, in
+  /// widths of the size of the font.
+  final ({String text, double margin})? placeholder,
+
   /// Whether it wins against every other class, as `!important` in CSS.
   final bool isImportant = false,
 }) {
@@ -48,6 +52,7 @@ class const PartStyle({
     isUnderlineThick: isUnderlineThick || other.isUnderlineThick,
     isStruckThrough: isStruckThrough || other.isStruckThrough,
     emptyWidth: math.max(emptyWidth, other.emptyWidth),
+    placeholder: other.placeholder ?? placeholder,
   );
 
   /// Whether white space can be seen in it.
@@ -74,6 +79,7 @@ class const PartStyle({
       isUnderlineThick == other.isUnderlineThick &&
       isStruckThrough == other.isStruckThrough &&
       emptyWidth == other.emptyWidth &&
+      placeholder == other.placeholder &&
       isImportant == other.isImportant;
 
   @override
@@ -88,6 +94,7 @@ class const PartStyle({
     isUnderlineThick,
     isStruckThrough,
     emptyWidth,
+    placeholder,
     isImportant,
   );
 }
@@ -408,6 +415,29 @@ class LineTypesetter({
     return width;
   }
 
+  /// How wide a part without a text is, by its style.
+  final Map<PartStyle, double> _emptyWidths = {};
+
+  _Gap _createGap(PartStyle style) {
+    final placeholder = style.placeholder;
+    if (placeholder == null) return _Gap(style.emptyWidth);
+    final run = _Run(placeholder.text, style);
+    final width = _emptyWidths[style] ??= () {
+      final paragraph = _layout([run], .ltr);
+      final width = paragraph.maxIntrinsicWidth;
+      paragraph.dispose();
+      return math.max(
+        style.emptyWidth,
+        width + 2 * placeholder.margin * font.fontSize,
+      );
+    }();
+    return _Gap(
+      width,
+      content: (run: run, isCentered: true),
+      isPlaceholder: true,
+    );
+  }
+
   Paragraph _layout(
     List<_Item> items,
     TextDirection direction, {
@@ -592,6 +622,20 @@ class LineText._(
       null => 0,
       final piece => piece.left + piece.widthWith(this),
     };
+  }
+
+  /// Whether a [PartStyle.placeholder] behind the text of the line is at [left].
+  bool hasPlaceholderAt(double left) {
+    final items = _all.pieces.lastOrNull?.items;
+    if (items == null || items.lastOrNull is! _Gap) return false;
+    // How far it is from where the line ends
+    var rest = _direction == .ltr ? _textWidth - left : left - _start;
+    for (final item in items.reversed) {
+      if (item is! _Gap || rest <= 0) return false;
+      if (rest <= item.width) return item.isPlaceholder;
+      rest -= item.width;
+    }
+    return false;
   }
 
   double _computeLeft(int column) =>
@@ -975,6 +1019,9 @@ class const _Gap(
 
   /// What is drawn in it.
   final ({_Run run, bool isCentered})? content,
+
+  /// Whether it is the [PartStyle.placeholder] of a part without a text.
+  final bool isPlaceholder = false,
 }) extends _Item;
 
 /// A part of the shown text that is laid out by itself.
@@ -1367,7 +1414,7 @@ class _Pieces._(
           ),
         );
       } else if (text.isEmpty) {
-        builder.addGap(_Gap(style.emptyWidth));
+        builder.addGap(typesetter._createGap(style));
       } else {
         builder.add(hasLineBreaks ? _withoutLineBreaks(text) : text, style);
       }

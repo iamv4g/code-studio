@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/widgets.dart' show IconData;
@@ -47,6 +48,87 @@ void main() {
       line.merge(both).withoutFocus,
       const DecorationStyle(background: _kBlue, left: _kLine),
     );
+  });
+
+  test('FoldingArrow is equal to one with the same look', () {
+    const arrow = FoldingArrow(isCollapsed: true, color: _kRed);
+    expect(const FoldingArrow(isCollapsed: true, color: _kRed), arrow);
+    expect(const FoldingArrow(isCollapsed: false, color: _kRed), isNot(arrow));
+    expect(const FoldingArrow(isCollapsed: true, color: _kBlue), isNot(arrow));
+  });
+
+  test('FoldingArrow is always seen if one of two looks says so', () {
+    const always = DecorationStyle(showsArrowAlways: true);
+    const plain = DecorationStyle();
+    expect(plain.showsArrowAlways, false);
+    expect(plain.merge(plain).showsArrowAlways, false);
+    expect(plain.merge(always).showsArrowAlways, true);
+    expect(always.merge(plain).showsArrowAlways, true);
+  });
+
+  test('FoldingArrow takes the mouse in ten sixteenths of its size', () {
+    // A sign of 28 pixels, 2 to the right of the middle
+    expect(FoldingArrow.extentIn(26, fontSize: 20), (6.25, 23.75));
+    expect(FoldingArrow.extentIn(41.5, fontSize: 20), (14, 31.5));
+    // Nothing nearer to the numbers of the lines than 6 pixels
+    expect(FoldingArrow.extentIn(16, fontSize: 20), (6, 19.5));
+  });
+
+  test('FoldingArrow has the lines of Codicon', () async {
+    for (final (isCollapsed, points, between) in const [
+      (
+        false,
+        [Offset(23.6, 29.8), Offset(42, 47.8), Offset(60.4, 29.8)],
+        Offset(42, 30),
+      ),
+      (
+        true,
+        [Offset(35.6, 21.6), Offset(53.6, 40), Offset(35.6, 58.4)],
+        Offset(36, 40),
+      ),
+    ]) {
+      final recorder = PictureRecorder();
+      // Four times as large as the sixteen parts in which its lines are given
+      FoldingArrow(isCollapsed: isCollapsed).paint(
+        Canvas(recorder),
+        const Rect.fromLTWH(0, 0, 80, 80),
+        fontSize: 64 / 1.4,
+        color: _kRed,
+      );
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(80, 80);
+      final bytes = (await image.toByteData())!;
+      picture.dispose();
+      image.dispose();
+      int alphaAt(int x, int y) => bytes.getUint8((y * 80 + x) * 4 + 3);
+      Rect? painted;
+      for (var y = 0; y < 80; y++) {
+        for (var x = 0; x < 80; x++) {
+          if (alphaAt(x, y) < 128) continue;
+          final pixel = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          painted = painted?.expandToInclude(pixel) ?? pixel;
+        }
+      }
+      final lines = Rect.fromPoints(
+        Offset(
+          points.map((it) => it.dx).reduce(math.min),
+          points.map((it) => it.dy).reduce(math.min),
+        ),
+        Offset(
+          points.map((it) => it.dx).reduce(math.max),
+          points.map((it) => it.dy).reduce(math.max),
+        ),
+      ).inflate(0.87 * 4 / 2);
+      expect(painted!.left, closeTo(lines.left, 0.7));
+      expect(painted.top, closeTo(lines.top, 0.7));
+      expect(painted.right, closeTo(lines.right, 0.7));
+      expect(painted.bottom, closeTo(lines.bottom, 0.7));
+      for (final point in points) {
+        expect(alphaAt(point.dx.floor(), point.dy.floor()), 255);
+      }
+      // It is open.
+      expect(alphaAt(between.dx.floor(), between.dy.floor()), 0);
+    }
   });
 
   /// What [style] paints on a box, as rows of letters: `r` and `b` for the

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/folding.dart';
 import 'package:donaco/src/editor/contrib/folding/browser/folding_decorations.dart';
+import 'package:donaco/view.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/timers.dart';
@@ -759,6 +760,216 @@ void main() {
           reason: '$json',
         );
       }
+    });
+  });
+
+  group('The mouse', () {
+    /// Folds come with the letters in front: `a` is open and `A` folded.
+    const nested = 'a\n  b\n    c\n  d\n    e\nf\n  g\nh\n  i';
+
+    MouseTarget arrowAt(
+      CodeEditor editor,
+      int line, {
+      double offset = 10,
+      bool isBelow = false,
+    }) => MarginTarget(
+      .lineDecorations,
+      mouseColumn: 1,
+      range: Range(line, 1, line, 1),
+      isAfterLines: isBelow,
+      offset: editor.getOption(.layoutInfo).decorationsLeft.toDouble() + offset,
+    );
+
+    MouseTarget textAt(int line, int column, [int? endColumn]) => TextTarget(
+      Position(line, column),
+      mouseColumn: column,
+      range: Range(line, column, line, endColumn ?? column),
+      injectedText: null,
+    );
+
+    MouseTarget spaceBehind(int line, int column, {bool isOutside = false}) =>
+        EmptyTarget(
+          Position(line, column),
+          mouseColumn: column + 10,
+          isOutsideLines: isOutside,
+        );
+
+    MouseInput inputOf(
+      MouseButton button, {
+      bool shift = false,
+      bool alt = false,
+    }) => MouseInput(x: 0, y: 0, button: button, shiftKey: shift, altKey: alt);
+
+    void click(
+      CodeEditor editor,
+      MouseTarget target, {
+      MouseTarget? release,
+      MouseButton button = .left,
+      bool shift = false,
+      bool alt = false,
+    }) {
+      final input = inputOf(button, shift: shift, alt: alt);
+      editor.mouseEvents
+        ..tellDown(input, () => target)
+        ..tellUp(input, () => release ?? target);
+    }
+
+    /// The first lines of the regions that are folded.
+    List<int> foldedIn(CodeEditor editor) => [
+      for (final it in shownIn(editor))
+        if (it.split(' ') case ['+', final line, ...]) int.parse(line),
+    ];
+
+    void withEditor(
+      void Function(CodeEditor editor) body, {
+      EditorOptions? options,
+      String text = nested,
+    }) => withTimers((timers) {
+      final editor = create(text, options: options);
+      timers.elapse(0);
+      body(editor);
+    });
+
+    test('folds and unfolds with the arrow', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 2));
+        expect(foldedIn(editor), [2]);
+        expect(hiddenIn(editor), [3]);
+        click(editor, arrowAt(editor, 2, offset: 6));
+        expect(foldedIn(editor), isEmpty);
+        // What is inside stays as it is.
+        click(editor, arrowAt(editor, 1));
+        expect(foldedIn(editor), [1]);
+        click(editor, arrowAt(editor, 1));
+        expect(foldedIn(editor), isEmpty);
+      });
+    });
+
+    test('folds nothing beside the arrow', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 2, offset: 5.9));
+        click(editor, arrowAt(editor, 3));
+        click(editor, arrowAt(editor, 2), release: arrowAt(editor, 1));
+        click(editor, arrowAt(editor, 2), release: textAt(2, 4));
+        click(editor, textAt(2, 4), release: arrowAt(editor, 2));
+        click(editor, arrowAt(editor, 2), button: .right);
+        click(
+          editor,
+          const MarginTarget(
+            .lineNumbers,
+            mouseColumn: 1,
+            range: Range(2, 1, 2, 1),
+            isAfterLines: false,
+            offset: 100,
+          ),
+        );
+        expect(foldedIn(editor), isEmpty);
+        // A button that is let go again counts no second time.
+        click(editor, arrowAt(editor, 2));
+        editor.mouseEvents.tellUp(inputOf(.left), () => arrowAt(editor, 2));
+        expect(foldedIn(editor), [2]);
+      });
+    });
+
+    test('does nothing below the text', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 8));
+        // VS Code unfolds it.
+        click(editor, arrowAt(editor, 8, isBelow: true));
+        click(
+          editor,
+          arrowAt(editor, 8),
+          release: arrowAt(editor, 8, isBelow: true),
+        );
+        expect(foldedIn(editor), [8]);
+      });
+    });
+
+    test('folds first what is inside with Shift or the middle button', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 1), shift: true);
+        expect(foldedIn(editor), [2, 4]);
+        // Those that are hidden are not seen as folded.
+        click(editor, arrowAt(editor, 1), button: .middle);
+        expect(foldedIn(editor), [1]);
+        click(editor, arrowAt(editor, 1), shift: true);
+        expect(foldedIn(editor), isEmpty);
+      });
+    });
+
+    test('folds what is beside it with Alt', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 2), alt: true);
+        expect(foldedIn(editor), [4, 6, 8]);
+        click(editor, arrowAt(editor, 4), alt: true);
+        expect(foldedIn(editor), [4]);
+        // Also with Shift
+        click(editor, arrowAt(editor, 6), alt: true, shift: true);
+        expect(foldedIn(editor), isEmpty);
+      });
+    });
+
+    test('unfolds behind the end of a folded line', () {
+      withEditor((editor) {
+        click(editor, textAt(2, 4));
+        expect(foldedIn(editor), isEmpty);
+        click(editor, arrowAt(editor, 2));
+        click(editor, textAt(2, 3, 4));
+        click(editor, textAt(2, 4), release: textAt(2, 3));
+        expect(foldedIn(editor), [2]);
+        click(editor, textAt(2, 4));
+        expect(foldedIn(editor), isEmpty);
+      });
+    });
+
+    test('unfolds in the space behind the line only with the option', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 2));
+        click(editor, spaceBehind(2, 4));
+        expect(foldedIn(editor), [2]);
+      });
+      withEditor(options: EditorOptions(unfoldOnClickAfterEndOfLine: true), (
+        editor,
+      ) {
+        click(editor, arrowAt(editor, 8));
+        click(editor, spaceBehind(8, 2, isOutside: true));
+        expect(foldedIn(editor), [8]);
+        click(editor, spaceBehind(8, 2));
+        expect(foldedIn(editor), isEmpty);
+      });
+    });
+
+    test('shows the line that it folds', () {
+      withEditor((editor) {
+        final revealed = RevealedRanges(editor);
+        click(editor, arrowAt(editor, 6));
+        // Line 6 of the text
+        expect(revealed.ranges, [
+          (
+            const Range(6, 1, 6, 1),
+            VerticalRevealType.centerIfOutsideViewport,
+            ScrollType.smooth,
+            horizontally: true,
+          ),
+        ]);
+      });
+    });
+
+    test('does nothing without folding, and after the text has gone', () {
+      withEditor((editor) {
+        click(editor, arrowAt(editor, 2));
+        expect(shownIn(editor), isEmpty);
+      }, options: EditorOptions(folding: false));
+      withTimers((timers) {
+        final editor = create(nested);
+        timers.elapse(0);
+        editor.mouseEvents.tellDown(inputOf(.left), () => arrowAt(editor, 2));
+        final other = services.createText(text);
+        editor.setText(other);
+        timers.elapse(0);
+        editor.mouseEvents.tellUp(inputOf(.left), () => arrowAt(editor, 2));
+        expect(foldedIn(editor), isEmpty);
+      });
     });
   });
 }

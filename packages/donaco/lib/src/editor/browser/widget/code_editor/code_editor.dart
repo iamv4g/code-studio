@@ -27,6 +27,7 @@ import '../../controller/edit_context/clipboard_utils.dart' as clipboard_utils;
 import '../../editor_extensions.dart';
 import '../../services/editor_services.dart';
 import '../../view/view_controller.dart';
+import '../../view/view_user_input_events.dart';
 import '../../view_parts/content_widgets/content_widgets.dart';
 import '../../view_parts/glyph_margin/glyph_margin.dart';
 import '../../view_parts/overlay_widgets/overlay_widgets.dart';
@@ -171,6 +172,7 @@ class CodeEditor(
     contentWidgets.dispose();
     overlayWidgets.dispose();
     glyphMarginWidgets.dispose();
+    mouseEvents.dispose();
     _shown.detach();
     _forget(_shown);
     _isComposing = false;
@@ -560,6 +562,9 @@ class CodeEditor(
   /// What stands in the margin beside lines of the text. Another text keeps them, at
   /// the same numbers of lines.
   final GlyphMarginWidgets glyphMarginWidgets = GlyphMarginWidgets();
+
+  /// What the mouse does on the editor, whatever shows it.
+  final EditorMouseEvents mouseEvents = EditorMouseEvents();
 
   // endregion
 
