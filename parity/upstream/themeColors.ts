@@ -1,6 +1,7 @@
 import { Color } from '../../upstream/src/vs/base/common/color.js';
 import { themeColorFromId } from '../../upstream/src/vs/base/common/themables.js';
 import '../../upstream/src/vs/editor/common/core/editorColorRegistry.js';
+import '../../upstream/src/vs/editor/contrib/find/browser/findWidget.js';
 import { MinimapPosition, OverviewRulerLane } from '../../upstream/src/vs/editor/common/model.js';
 import { ModelDecorationMinimapOptions, ModelDecorationOverviewRulerOptions } from '../../upstream/src/vs/editor/common/model/textModel.js';
 import * as platform from '../../upstream/src/vs/platform/registry/common/platform.js';
@@ -54,7 +55,7 @@ type DecorationColor = ['fixed' | 'theme', string] | null;
 
 export function modelColors({ theme: input, color, darkColor }: { theme: Theme; color: DecorationColor; darkColor: DecorationColor }): unknown {
 	const theme = createTheme(input);
-	const styles = rulesFor(theme).map(rule => /^\.monaco-editor \.(bracket-highlighting-\d+|unexpected-closing-bracket) \{ color: (.*); \}$/.exec(rule));
+	const styles = rulesFor(theme).map(rule => /^\.monaco-editor \.(bracket-highlighting-\d+|unexpected-closing-bracket|findMatchInline|currentFindMatchInline) \{ color: (.*); \}$/.exec(rule));
 	const toCss = (color: DecorationColor) => !color ? undefined : color[0] === 'theme' ? themeColorFromId(color[1]) : String(Color.fromHex(color[1]));
 	const toHex = (color: DecorationColor) => !color ? undefined : color[0] === 'theme' ? themeColorFromId(color[1]) : color[1];
 	const overviewRuler = new ModelDecorationOverviewRulerOptions({ color: toCss(color), darkColor: toCss(darkColor), position: OverviewRulerLane.Center });

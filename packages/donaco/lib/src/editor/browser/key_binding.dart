@@ -83,7 +83,31 @@ enum KeyCode {
   f9,
   f10,
   f11,
-  f12,
+  f12;
+
+  String _labelOn(OperatingSystem system) => switch (this) {
+    leftArrow => system == .macintosh ? '←' : 'LeftArrow',
+    rightArrow => system == .macintosh ? '→' : 'RightArrow',
+    upArrow => system == .macintosh ? '↑' : 'UpArrow',
+    downArrow => system == .macintosh ? '↓' : 'DownArrow',
+    bracketLeft => '[',
+    bracketRight => ']',
+    slash => '/',
+    backslash => r'\',
+    semicolon => ';',
+    quote => "'",
+    comma => ',',
+    period => '.',
+    minus => '-',
+    equal => '=',
+    backquote => '`',
+    // keyA, digit1
+    _ when index >= keyA.index && index <= digit9.index => name.substring(
+      name.length - 1,
+    ),
+    // pageUp, f1
+    _ => name[0].toUpperCase() + name.substring(1),
+  };
 }
 
 /// A key with the modifiers that are held down.
@@ -117,6 +141,20 @@ class const KeyPress(
     if (!_isSameKey(other)) return false;
     final KeyPress(then: next) = other;
     return next == null || (then?.startsWith(next) ?? false);
+  }
+
+  /// The keys as [system] writes them, such as ⇧⌘F or Ctrl+Shift+F.
+  String labelOn(OperatingSystem system) {
+    final isMac = system == .macintosh;
+    final parts = [
+      if (isMac ? winCtrl : ctrlCmd) isMac ? '⌃' : 'Ctrl',
+      if (shift) isMac ? '⇧' : 'Shift',
+      if (alt) isMac ? '⌥' : 'Alt',
+      if (isMac && ctrlCmd) '⌘',
+      if (!isMac && winCtrl) system == .windows ? 'Windows' : 'Super',
+      key._labelOn(system),
+    ];
+    return [parts.join(isMac ? '' : '+'), ?then?.labelOn(system)].join(' ');
   }
 
   bool _isSameKey(KeyPress other) =>

@@ -296,6 +296,7 @@ const _kExpected = {
     '#6fc3dfff',
     '#0f4a85ff',
   ],
+  'inputOption.hoverBackground': ['#5a5d5e80', '#b8b8b850', null, null],
   'inputOption.activeBackground': [
     '#007fd466',
     '#0090f133',
@@ -308,9 +309,28 @@ const _kExpected = {
     '#ffffffff',
     '#292929ff',
   ],
+  'input.placeholderForeground': [
+    '#cccccc80',
+    '#61616180',
+    '#ffffffb3',
+    '#292929b3',
+  ],
   'inputValidation.infoBorder': [
     '#007accff',
     '#007accff',
+    '#6fc3dfff',
+    '#0f4a85ff',
+  ],
+  'inputValidation.errorBackground': [
+    '#5a1d1dff',
+    '#f2dedeff',
+    '#000000ff',
+    '#ffffffff',
+  ],
+  'inputValidation.errorForeground': [null, null, null, '#292929ff'],
+  'inputValidation.errorBorder': [
+    '#be1100ff',
+    '#be1100ff',
     '#6fc3dfff',
     '#0f4a85ff',
   ],

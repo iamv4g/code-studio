@@ -937,3 +937,16 @@ packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_searchBefor
 packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_searchBefore: min(position.lineNumber, scope.endLineNumber) => max(position.lineNumber, scope.endLineNumber) #1	The lines behind the position have no match that ends before it, and those behind the scope share nothing with it. It only takes longer.
 packages/donaco/lib/src/editor/contrib/find/browser/find_model.dart	_searchAfter: false => true #1	Then the groups are kept too. Who does not ask for them does not read them.
 packages/donaco/lib/src/editor/contrib/find/browser/find_controller.dart	_weightOfBox: 5 => 6 #1	Only the order counts, and no other binding of the same keys has a weight between them.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	?: false => true #3	Only the loop changes, and no search begins for that. The model reads moveCursor only when it searches.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	type: false => true #1	Only the replacement changes, and no search begins for that. The model reads moveCursor only when it searches.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	_zoneHeight: 0 => 1 #1	Read only when there is a zone, and what makes the zone sets it.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	fault: 1 => 2 #1	Only a browser writes its message so, and the faults are tried on the VM. In a browser find_box_test.dart notices it.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	_announcement: line.length > _maxHeard => line.length >= _maxHeard #1	With exactly as many characters the first part of the line is all of it.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	press: true => false #4	Only preserveCase changes, and no search begins for that. The model reads moveCursor only when it searches.
+packages/donaco/lib/src/editor/contrib/find/browser/find_box.dart	_placeZone: height <= 0 => height < 0 #3	With a height of 0 both give 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: to >= 0 => to > 0 #1	At place 0 the step before it ends at 0 again, and a step after it never comes to 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: 0 => 1 #1	At place 0 the step before it ends at 0 again, and a step after it never comes to 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: to < 0 => to <= 0 #1	Place 0 stays 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	_step: 0 => 1 #2	Place 0 stays 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	add: tooMany < 0 => tooMany <= 0 #1	With none too many both leave out 0.
+packages/donaco/lib/src/editor/contrib/find/browser/field_history.dart	add: 0 => 1 #1	With none too many both leave out 0.

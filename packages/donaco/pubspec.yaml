@@ -12,3 +12,4 @@ dependencies:
 dev_dependencies:
   stream_channel: ^2.1.4
   test: ^1.32.0
+  fake_async: any
