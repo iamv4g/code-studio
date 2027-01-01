@@ -103,6 +103,8 @@ class SyntaxRangeProvider(
       collector.add(start, end, level: around.length, kind: kind);
       around.add(range);
     }
-    return collector.finish();
+    final regions = collector.finish();
+    _limit.report(collector.length);
+    return regions;
   }
 }
