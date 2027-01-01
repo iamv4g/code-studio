@@ -16,7 +16,7 @@ import 'package:test/test.dart';
 import '../../../../test/common/modes/test_language_configuration_service.dart';
 import '../../../../test/common/test_text_model.dart';
 
-const _lines = [
+const _kLines = [
   ...['a', '  b', '    c', '\tt', '', '   ', '#region', '  #endregion', '//'],
 ];
 
@@ -64,9 +64,9 @@ void main() {
 
   test('after any edits it finds the same as anew', () {
     final random = Random(7);
-    String content(int lines) =>
-        [for (var i = 0; i < lines; i++) _lines[random.nextInt(_lines.length)]]
-            .join('\n');
+    String content(int lines) => [
+      for (var i = 0; i < lines; i++) _kLines[random.nextInt(_kLines.length)],
+    ].join('\n');
     for (var round = 0; round < 60; round++) {
       final (:text, :provider, configurations: _) = _open(content(20));
       var found = 0;

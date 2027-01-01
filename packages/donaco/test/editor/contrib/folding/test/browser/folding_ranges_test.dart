@@ -13,6 +13,9 @@ final markers = FoldingMarkers(
   end: RegExp(r'^#endregion$'),
 );
 
+/// More make upstream throw.
+const kMaxFoldingRegions = 0xFFFF;
+
 void main() {
   FoldRange foldRange(
     int from,

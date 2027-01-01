@@ -4,9 +4,6 @@ import 'package:meta/meta.dart';
 
 import '../../../common/languages.dart';
 
-/// As many regions as a user can ask for with the option `foldingMaximumRegions`.
-const kMaxFoldingRegions = 0xFFFF;
-
 /// Who says that there is a region.
 enum FoldSource(final String _sign) {
   /// The indentation, or a provider of the language.
@@ -75,10 +72,10 @@ class FoldingRegions(
     return result.finish();
   }
 
-  /// For each region its [FoldSource.index], and [_kCollapsed] if it is folded.
+  /// For each region its [FoldSource.index], and [_collapsed] if it is folded.
   late final Uint8List _states = Uint8List(length);
 
-  static const _kCollapsed = 4;
+  static const _collapsed = 4;
 
   /// The index of the region around each one, or -1.
   late final Int32List _parents = _findParents();
@@ -107,15 +104,13 @@ class FoldingRegions(
   /// Whether who found the regions knows kinds.
   bool get hasKinds => _kinds != null;
 
-  bool isCollapsed(int index) => _states[index] & _kCollapsed != 0;
+  bool isCollapsed(int index) => _states[index] & _collapsed != 0;
 
-  void setCollapsed(int index, {required bool isCollapsed}) =>
-      _states[index] = isCollapsed
-      ? _states[index] | _kCollapsed
-      : _states[index] & ~_kCollapsed;
+  void setCollapsed(int index, {required bool isCollapsed}) => _states[index] =
+      isCollapsed ? _states[index] | _collapsed : _states[index] & ~_collapsed;
 
   FoldSource getSource(int index) =>
-      FoldSource.values[_states[index] & ~_kCollapsed];
+      FoldSource.values[_states[index] & ~_collapsed];
 
   /// Folds or unfolds all regions of a [kind], and returns whether there are any.
   bool setCollapsedAllOfKind(
@@ -289,7 +284,7 @@ class _RegionsBuilder(int maxLength) {
     _startLines[index] = startLine;
     _endLines[index] = endLine;
     _states[index] =
-        source.index | (isCollapsed ? FoldingRegions._kCollapsed : 0);
+        source.index | (isCollapsed ? FoldingRegions._collapsed : 0);
     _kinds.add(kind);
     _hasKinds = _hasKinds || kind != null;
   }
