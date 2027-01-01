@@ -97,6 +97,9 @@ function correctSessions(controller: any, find: any, editor: TestCodeEditor): vo
 		controller._setSelections = (selections: Selection[]) => {
 			// The match that is selected counts more than one that only touches it, and the others keep their order.
 			const own = editor.getSelection()!;
+			if (controller._session) {
+				controller._session.currentMatch = null;
+			}
 			selections.sort(Range.compareRangesUsingStarts);
 			const at = [selections.findIndex(it => Range.equalsRange(it, own)), selections.findIndex(it => it.intersectRanges(own))].find(i => i >= 0) ?? 0;
 			_setSelections.call(controller, [selections[at], ...selections.filter((_, i) => i !== at)]);
@@ -105,9 +108,6 @@ function correctSessions(controller: any, find: any, editor: TestCodeEditor): vo
 		controller.onBegun = undefined;
 		delete controller._setSelections;
 		state._searchScope = before;
-		if (controller._session) {
-			controller._session.currentMatch = null;
-		}
 	};
 	controller.addSelectionToNextFindMatch = () => addSelectionToNextFindMatch.call(controller, find);
 }
