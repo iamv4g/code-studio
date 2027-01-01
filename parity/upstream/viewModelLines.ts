@@ -73,6 +73,7 @@ class View {
 			1, model, this.factory, this.factory, this.fontInfo, model.getOptions().tabSize,
 			this.indent % 2 === 0 ? 'simple' : 'advanced', this.column, this.indent, 'normal', false, true,
 		);
+		sortByIds(this.lines);
 		this.converter = this.lines.createCoordinatesConverter();
 		const configuration = { options: computeOptions(input.options), onDidChange: Event.None } as unknown as IEditorConfiguration;
 		this.decorations = new ViewModelDecorations(1, model, configuration, this.lines, this.converter);
@@ -355,6 +356,18 @@ function createOptions(flags: number): IModelDecorationOptions {
 		fontWeight: has(512) && has(1024) ? 'bold' : null,
 		beforeContentClassName: has(1024) ? 'content' : null,
 		showIfCollapsed: has(2048),
+	};
+}
+
+/** With hidden lines it puts decorations of the same range in the order of their ids as texts, `b;10` before `b;9`. */
+export function sortByIds(lines: IViewModelLines): void {
+	const { getDecorationsInRange } = lines;
+	const compareTexts = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+	lines.getDecorationsInRange = (range, ...rest) => {
+		const decorations = getDecorationsInRange.call(lines, range, ...rest);
+		return lines.getDecorationsModelRange(range)
+			? decorations
+			: decorations.sort((a, b) => Range.compareRangesUsingStarts(a.range, b.range) || a.id.length - b.id.length || compareTexts(a.id, b.id));
 	};
 }
 

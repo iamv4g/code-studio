@@ -789,7 +789,12 @@ class ViewModelLinesFromProjectedModel({
     };
     return result.values.toList()..sort(
       (a, b) => switch (Range.compareRangesUsingStarts(a.range, b.range)) {
-        0 => a.id.compareTo(b.id),
+        // By the numbers at the end of the ids, so that their order does not change when one
+        // gets another digit.
+        0 => switch (a.id.length - b.id.length) {
+          0 => a.id.compareTo(b.id),
+          final difference => difference,
+        },
         final difference => difference,
       },
     );
