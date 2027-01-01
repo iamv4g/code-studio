@@ -40,6 +40,18 @@ void main() {
       expect(insert(r'  $SELECTION', text, selection), '  a {\n    }');
     });
 
+    test('also when it begins inside of an indentation', () {
+      // Only what stands before the selection is there already.
+      expect(
+        insert(
+          'b\n      \$SELECTION',
+          '      a\n      b',
+          const .new(1, 3, 2, 8),
+        ),
+        'b\n          a\n          b',
+      );
+    });
+
     test('also when something else stands before the variable there', () {
       expect(
         insert('b\n    // \$1 \$SELECTION', text, selection),
