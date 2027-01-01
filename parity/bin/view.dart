@@ -72,6 +72,10 @@ Future<void> main(List<String> arguments) async {
   final overviews = (random + 3) ~/ 4;
   final pairRng = Rng.forScenario(seed, 'viewPairs');
   final pairs = (random + 3) ~/ 4;
+  final markRng = Rng.forScenario(seed, 'viewMarks');
+  final marks = (random + 3) ~/ 4;
+  final foldRng = Rng.forScenario(seed, 'viewFolds');
+  final folds = (random + 3) ~/ 4;
   final all = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
@@ -80,10 +84,21 @@ Future<void> main(List<String> arguments) async {
     for (var i = 0; i < withWidgets; i++) createWidgetInput(widgetRng),
     for (var i = 0; i < pairs; i++) createPairInput(pairRng),
     for (var i = 0; i < overviews; i++) createOverviewInput(overviewRng),
+    for (var i = 0; i < marks; i++) createMarkInput(markRng),
+    for (var i = 0; i < folds; i++) createFoldInput(foldRng),
     ...knownViewInputs,
   ];
   for (final (index, input) in all.indexed) {
-    input['colors'] = {...guideColors, ...input['colors']! as _Json};
+    // Time passes until the marks are there.
+    input['options'] = {
+      'cursorBlinking': 'solid',
+      ...input['options']! as _Json,
+    };
+    input['colors'] = {
+      ...guideColors,
+      ...markColors,
+      ...input['colors']! as _Json,
+    };
     for (final step in (input['steps']! as List<Object?>).cast<_Json>()) {
       final mouse = step['mouse'] as List<Object?>?;
       if ((mouse?.lastOrNull as _Json?)?['kind']
@@ -183,7 +198,7 @@ Future<void> main(List<String> arguments) async {
   }
   stdout.writeln(
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
-    'zones, $withWidgets with widgets, $pairs with two editors, $overviews with a ruler beside it and '
+    'zones, $withWidgets with widgets, $pairs with two editors, $overviews with a ruler beside it, $marks with marks, $folds with folded lines and '
     '${knownViewInputs.length} known ones '
     'compared${asLinux ? ' as on Linux' : ''}, ${part.count == 1 ? '' : 'part $part with $count of ${all.length}, '}'
     '${differences.length} differ'

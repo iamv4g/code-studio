@@ -150,6 +150,30 @@ const guideColors = {
   'editorIndentGuide.activeBackground1': '#207050',
 };
 
+/// The colors of what marks places in the text by itself: the brackets at a cursor, the
+/// other places with the selected text and those with the symbol at the cursor. And those
+/// of what folds lines. Nothing shines through them, and nothing else has them.
+///
+/// The lines around the marks of texts and symbols have none of their own: then there are lines only in
+/// high contrast, from dots. Half of each number is a whole one, as the color of the
+/// selected text is that without the focus.
+const markColors = {
+  'editorBracketMatch.background': '#604020',
+  'editorBracketMatch.border': '#e0a060',
+  'editor.selectionHighlightBackground': '#2060a0',
+  'editor.wordHighlightBackground': '#60a020',
+  'editor.wordHighlightStrongBackground': '#a02060',
+  'editor.wordHighlightTextBackground': '#20a060',
+  'editor.foldBackground': '#402080',
+  'editor.foldPlaceholderForeground': '#806040',
+  'editorGutter.foldingControlForeground': '#a08060',
+  'editorOverviewRuler.bracketMatchForeground': '#e0a060',
+  'editorOverviewRuler.selectionHighlightForeground': '#60a0e0',
+  'editorOverviewRuler.wordHighlightForeground': '#a0e060',
+  'editorOverviewRuler.wordHighlightStrongForeground': '#e060a0',
+  'editorOverviewRuler.wordHighlightTextForeground': '#60e0a0',
+};
+
 /// Colors that nothing shines through, each far from the others.
 ///
 /// With [hasCursorText] a character has the color of the cursor over it, so that
@@ -2779,6 +2803,148 @@ Map<String, Object?> createZoneInput(Rng rng) {
     steps.add(step);
   }
   return {...input, 'steps': steps};
+}
+
+/// The same with cursors and selections where something marks places by itself: a text
+/// that is there several times is selected, in one or two places, and a cursor stands at a
+/// word or a bracket. Chance alone selects such a text in one of a hundred inputs.
+Map<String, Object?> createMarkInput(Rng rng) {
+  final input = createViewInput(rng);
+  // An accent belongs to the letter before it, where no cursor may come between.
+  final word = RegExp(r'[^\s\u0301]+(?![^\s]*\u0301)');
+  final bracket = RegExp(r'[{}()]');
+  final lines = (input['text']! as String).split('\n');
+  List<(int, Match)> find(RegExp expression) => [
+    for (final (i, line) in lines.indexed)
+      for (final match in expression.allMatches(line)) (i + 1, match),
+  ];
+  final words = find(word);
+  final brackets = find(bracket);
+  if (words.isEmpty) return input;
+
+  /// Most of them near the top, where most of a view is.
+  (int, Match) oneOf(List<(int, Match)> places) =>
+      places[rng.below(
+        rng.below(4) == 0 ? places.length : math.min(places.length, 60),
+      )];
+  List<int> cursorAt(int line, int offset) => [
+    for (var i = 0; i < 2; i++) ...[line, offset + 1],
+  ];
+  List<List<int>> selections() {
+    final (line, match) = oneOf(words);
+    final text = match[0]!;
+    switch (rng.below(6)) {
+      case 0 || 1:
+        return [cursorAt(line, match.start + rng.below(text.length + 1))];
+      case 2 when brackets.isNotEmpty:
+        return [
+          for (var n = 1 + rng.below(2); n > 0; n--)
+            if (oneOf(brackets) case (final line, final match))
+              cursorAt(line, match.start + rng.below(2)),
+        ];
+      default:
+        final start = rng.below(3) == 0 ? rng.below(text.length) : 0;
+        final end = rng.below(3) == 0
+            ? start + 1 + rng.below(text.length - start)
+            : text.length;
+        final selected = text.substring(start, end);
+        final others = find(RegExp('${RegExp.escape(selected)}(?!\\u0301)'));
+        List<int> select(int line, int from) {
+          final ends = [
+            [line, from + 1],
+            [line, from + 1 + selected.length],
+          ];
+          return [
+            for (final end in rng.below(4) == 0 ? ends.reversed : ends) ...end,
+          ];
+        }
+
+        final (otherLine, other) = oneOf(others);
+        return [
+          select(line, match.start + start),
+          if (rng.below(3) == 0 &&
+              (otherLine != line ||
+                  (other.start - match.start - start).abs() >= selected.length))
+            select(otherLine, other.start),
+        ];
+    }
+  }
+
+  var isEdited = false;
+  return {
+    ...input,
+    'steps': [
+      {'focus': true},
+      {'select': selections()},
+      for (final step
+          in (input['steps']! as List<Object?>)
+              .cast<Map<String, Object?>>()) ...[
+        step,
+        // The places are those of the text at the beginning.
+        if (!(isEdited |=
+            step.containsKey('insert') || step.containsKey('remove'))) ...[
+          {'select': selections()},
+          if (rng.below(3) == 0) {'focus': rng.below(3) > 0},
+        ],
+      ],
+    ],
+  };
+}
+
+/// The same with lines that are folded and shown again, by commands and by clicks between
+/// the number of a line and its text, half of them with room between the lines too.
+Map<String, Object?> createFoldInput(Rng rng) {
+  final input = rng.below(2) == 0 ? createViewInput(rng) : createZoneInput(rng);
+  Map<String, Object?> options() => {
+    'folding': rng.below(8) > 0,
+    if (rng.below(2) == 0)
+      'showFoldingControls': _oneOf(rng, const [
+        'always',
+        'never',
+        'mouseover',
+      ]),
+    if (rng.below(4) == 0) 'foldingHighlight': rng.below(2) == 0,
+    if (rng.below(4) == 0) 'unfoldOnClickAfterEndOfLine': rng.below(2) == 0,
+  };
+  Map<String, Object?> fold() {
+    if (rng.below(3) > 0) {
+      return {
+        'fold': _oneOf(rng, const [
+          ...['editor.foldAll', 'editor.foldAll', 'editor.unfoldAll'],
+          ...['editor.foldLevel1', 'editor.foldLevel2', 'editor.foldLevel3'],
+          ...['editor.fold', 'editor.unfold', 'editor.toggleFold'],
+          ...['editor.foldRecursively', 'editor.foldAllExcept'],
+        ]),
+      };
+    }
+    final place = {
+      'x': rng.below(rng.below(4) == 0 ? 400 : 110),
+      'y': _createMouseTop(rng, input['height']! as int),
+      'button': rng.below(6) == 0 ? 1 : 0,
+      if (rng.below(6) == 0) 'shiftKey': true,
+      if (rng.below(6) == 0) 'altKey': true,
+    };
+    return {
+      'mouse': [
+        {'kind': 'down', 'after': 1000, ...place},
+        {'kind': 'up', 'after': 50, ...place},
+      ],
+    };
+  }
+
+  return {
+    ...input,
+    'options': {...input['options']! as Map<String, Object?>, ...options()},
+    'steps': [
+      for (final step
+          in (input['steps']! as List<Object?>)
+              .cast<Map<String, Object?>>()) ...[
+        step,
+        for (var n = rng.below(3); n > 0; n--) fold(),
+        if (rng.below(8) == 0) {'options': options()},
+      ],
+    ],
+  };
 }
 
 /// The same with a ruler beside the editor that shows where zones of lines are in the

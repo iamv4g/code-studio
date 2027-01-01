@@ -31,6 +31,7 @@ import 'package:fonaco/src/editor/browser/view.dart';
 import 'package:fonaco/src/editor/browser/view_parts/decorations/decoration_style.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/line_text.dart';
 import 'package:fonaco/src/editor/browser/view_parts/view_lines/painted_baseline.dart';
+import 'package:fonaco/src/editor/browser/widget/code_editor/contributed_styles.dart';
 import 'package:fonaco/src/platform/colors.dart';
 
 import '../support/shown_ruler.dart';
@@ -210,21 +211,27 @@ Future<_Json> _answer(
         in (input['numberLook'] as _Json? ?? const {}).entries)
       key: _color(value),
   };
-  final editor = TestEditor(
+  late final TestEditor editor;
+  DecorationStyle? markStyle(String className) =>
+      switch (contributedBoxStyle(className, editor.theme)) {
+        final style? => _opaque(style),
+        null => null,
+      };
+  editor = TestEditor(
     input['text']! as String,
     width: (input['width']! as num).toDouble(),
     height: (input['height']! as num).toDouble(),
-    options: _optionsOf(input['options']! as _Json),
+    options: EditorOptions.fromJson(input['options']! as _Json),
     readWidths: _readWidths(fullWidth),
     defaultEol: operatingSystem == .windows ? .crlf : .lf,
-    contributions: _contributions,
-    boxStyleOfDecoration: (className) => looks[className],
+    boxStyleOfDecoration: (className) =>
+        looks[className] ?? markStyle(className),
     styleOfDecoration: (className) => className == 'n-mark'
         ? PartStyle(
             color: numberColors['color'],
             background: numberColors['background'],
           )
-        : null,
+        : contributedTextStyle(className, editor.theme),
   );
   final model = editor.model;
   final other = switch (input['other']) {
@@ -238,9 +245,8 @@ Future<_Json> _answer(
         sharedModel: model,
         width: width.toDouble(),
         height: height.toDouble(),
-        options: _optionsOf(options),
+        options: EditorOptions.fromJson(options),
         readWidths: _readWidths(fullWidth),
-        contributions: _contributions,
       ),
     _ => null,
   };
@@ -300,7 +306,27 @@ Future<_Json> _answer(
   }
 
   List<Object?>? mouse;
+  final boxStyles = [
+    ...looks.values,
+    for (final className in const [
+      'bracket-match',
+      'selectionHighlight',
+      'wordHighlight',
+      'wordHighlightStrong',
+      'wordHighlightText',
+      'folded-background',
+    ]) ...[
+      if (markStyle(className) case final style?) ...[
+        style,
+        ?style.withoutFocus,
+      ],
+    ],
+  ];
+  // Those after which the marks come, the longest of 300 ms. One can follow on another:
+  // what is folded after an edit sends a cursor to another word.
+  Future<void> finishPauses() => tester.pump(const Duration(seconds: 1));
   Future<void> read() async {
+    await finishPauses();
     await nextFrame();
     final marginNow = margin ??= (await tester.runAsync(
       () => _marginOf(editor, numberColors['background'], looks.values),
@@ -309,7 +335,7 @@ Future<_Json> _answer(
       () => _cursorsOf(editor),
     ))!;
     final colorOf = colorAt ??= (await tester.runAsync(
-      () => _paintBackground(editor, looks.values),
+      () => _paintBackground(editor, boxStyles),
     ))!;
     final decoratedNow = decorated ??= _decorationsOf(
       colorOf,
@@ -351,6 +377,7 @@ Future<_Json> _answer(
       ...marginNow,
       'cursors': cursorsNow,
       if (more.isNotEmpty) 'more': more,
+      'dots': _dotsOf(editor),
       'places': [
         for (final Position(:lineNumber, :column) in places)
           if (lineNumber > model.lineCount)
@@ -507,10 +534,12 @@ Future<_Json> _answer(
         widgets!.replace(added);
       case {'place': final _Json moved}:
         widgets!.move(moved);
+      case {'fold': final String command}:
+        editor.editor.services.commands.execute(command, editor.editor);
       case {'focus': final bool hasFocus} when widgets != null:
         await widgets.focus(hasFocus);
       case {'focus': final bool hasFocus}:
-        editor.viewModel.hasFocus = hasFocus;
+        _setFocus(editor, hasFocus);
       case {'keys': final List<Object?> keys}:
         // What is composed goes on in the next step.
         await showInput(
@@ -553,6 +582,7 @@ Future<_Json> _answer(
               (key['modifiers']! as List<Object?>).cast(),
             );
           }
+          await finishPauses();
           await nextFrame();
         }
       case {'options': final _Json options}:
@@ -608,28 +638,10 @@ List<Selection> _selections(List<Object?> places) => [
       Selection(startLine, startColumn, line, column),
 ];
 
-/// Those of an editor at its beginning, without frames around brackets.
-///
-/// `parity/view/page.ts` does not load upstream's `contrib/bracketMatching`, so
-/// that VS Code has no frames there, and the port must have none either. With them
-/// off this compares what it did before the port had them. Do not switch off
-/// more this way: it takes that out of the only comparison with a real browser.
-/// The scenario `bracketFrames` compares which brackets have a frame.
-///
-/// The marks on the other places with the selected text are off for the same reason,
-/// until the page has the contributions of upstream (#389). It does not load
-/// `contrib/multicursor`, and the overview ruler would have marks that VS Code has not.
-/// The scenario `multicursor` compares where they are. So are those of the symbol at the
-/// cursor, as it does not load `contrib/wordHighlighter` either: `wordHighlights`
-/// compares them.
-EditorOptions _optionsOf(_Json options) =>
-    EditorOptions.fromJson(options).updatedWith(
-      EditorOptions(
-        matchBrackets: .never,
-        occurrencesHighlight: .off,
-        selectionHighlight: false,
-      ),
-    );
+/// Does what the field for the keyboard does when it gets or loses the focus.
+void _setFocus(TestEditor editor, bool hasFocus) => editor.viewModel
+  ..hasFocus = hasFocus
+  ..hasWidgetFocus = hasFocus;
 
 /// Adds a text the next time that the editor tells of what [reply] names, or scrolls
 /// one of them.
@@ -728,13 +740,6 @@ _linesOf(TestEditor editor, Map<double, Set<double>> painted) {
   }
   return (lines: result, seen: seen, more: [for (final row in rows) row.key]);
 }
-
-/// The editor in the page folds nothing either. Its arrows would be under the mouse, and
-/// its regions come later than here.
-final _contributions = [
-  for (final it in EditorServices.defaultContributions)
-    if (it != FoldingController.contribution) it,
-];
 
 /// Prepares the view, and measures its lines at once.
 Future<void> _render(WidgetTester tester, TestEditor editor) async {
@@ -836,7 +841,7 @@ class _Widgets(final WidgetTester _tester, final TestEditor _editor) {
     }
     await _tester.pump();
     // A press on the text has set it by itself.
-    _editor.viewModel.hasFocus = hasFocus;
+    _setFocus(_editor, hasFocus);
   }
 
   void dispose() => _textFocus.dispose();
@@ -1051,7 +1056,7 @@ Future<Object> _useMouse(
       case 'down':
         if (_isCompared(editor, number('x'), number('y')) &&
             mouse.onMouseDown(read())) {
-          editor.viewModel.hasFocus = true;
+          _setFocus(editor, true);
         }
       case 'move':
         if (_isDragCompared(editor, number('x'), number('y'))) {
@@ -1067,7 +1072,7 @@ Future<Object> _useMouse(
         switch (kind) {
           case 'tap':
             if (mouse.onTap(read(), count: 1)) {
-              editor.viewModel.hasFocus = true;
+              _setFocus(editor, true);
             }
           case 'drag':
             for (final by in step['by']! as List<Object?>) {
@@ -1316,11 +1321,12 @@ Object? _targetAt(TestEditor editor, double x, double y) {
         (widget.content! as (String, _Json)).$1,
       _ => null,
     },
-    editor.view
-            .getPointerPlaceAt(Offset(x, y))
-            .styleFor(editor.configuration.options.get(.mouseStyle))
-            ?.id ??
-        'default',
+    switch (editor.view.getPointerPlaceAt(Offset(x, y))) {
+      .onControl => 'pointer',
+      final place =>
+        place.styleFor(editor.configuration.options.get(.mouseStyle))?.id ??
+            'default',
+    },
   ];
 }
 
@@ -1437,6 +1443,49 @@ DecorationStyle _lookOf(_Json look) {
     hasLinesOutside: look['hasLinesOutside'] == true,
     minWidth: number('minWidth'),
     width: look.containsKey('width') ? number('width') : null,
+  );
+}
+
+/// [style] without what shines through and with whole lines in place of dots, in colors
+/// that nothing else has. See `opaque` of `parity/view/page.ts`.
+DecorationStyle _opaque(DecorationStyle style) {
+  Color opaque(Color color) => color.a == 0
+      ? color
+      : .from(
+          alpha: 1,
+          red: color.r * color.a,
+          green: color.g * color.a,
+          blue: color.b * color.a,
+        );
+  DecorationLine? line(DecorationLine? line) => switch (line) {
+    DecorationLine(:final color, :final width, style: .dotted) =>
+      DecorationLine(
+        .from(
+          alpha: 1,
+          red: 1 - color.r,
+          green: 1 - color.g,
+          blue: 1 - color.b,
+        ),
+        width: width,
+      ),
+    DecorationLine(:final color, :final width, :final style) => DecorationLine(
+      opaque(color),
+      width: width,
+      style: style,
+    ),
+    null => null,
+  };
+  final DecorationStyle(:background, :withoutFocus) = style;
+  return DecorationStyle(
+    background: background == null ? null : opaque(background),
+    left: line(style.left),
+    top: line(style.top),
+    right: line(style.right),
+    bottom: line(style.bottom),
+    hasLinesOutside: style.hasLinesOutside,
+    arrow: style.arrow,
+    showsArrowAlways: style.showsArrowAlways,
+    withoutFocus: withoutFocus == null ? null : _opaque(withoutFocus),
   );
 }
 
@@ -1905,7 +1954,7 @@ Future<_Json> _marginOf(
   final size = Size(fullWidth, fullHeight);
 
   final texts = textsOf(lineNumbers.texts);
-  final canvas = TextCanvas();
+  final canvas = _ArrowCanvas();
   marginLayer.paint(canvas, size);
   final typesetter = LineTypesetter(
     font: options.get(.fontInfo),
@@ -1960,7 +2009,7 @@ Future<_Json> _marginOf(
         color.toARGB32(): _format(color),
   };
   final recorder = PictureRecorder();
-  final behindNumbers = TextCanvas(Canvas(recorder));
+  final behindNumbers = _ArrowCanvas(Canvas(recorder));
   marginLayer.paint(behindNumbers, size);
   glyphMargin.paint(behindNumbers, size);
   final picture = await TestPicture.of(recorder, size);
@@ -1976,6 +2025,19 @@ Future<_Json> _marginOf(
 
   return {
     'numbers': numbers,
+    'arrows': [
+      for (final (:isCollapsed, :middle, :size, :color) in canvas.arrows)
+        // Not those of a line above or below the view, see `lines`.
+        if (_rounded(middle.dy + size / 2) > 0 &&
+            _rounded(middle.dy - size / 2) < height)
+          [
+            isCollapsed,
+            _rounded(middle.dx),
+            _rounded(middle.dy),
+            _rounded(size),
+            _format(color),
+          ],
+    ],
     'margin': _rowsOf(
       colorAt,
       from: 0,
@@ -1984,6 +2046,58 @@ Future<_Json> _marginOf(
       height: height,
     ),
   };
+}
+
+/// Keeps the arrows that fold lines, which are the only lines with open ends in the margin.
+class _ArrowCanvas([super._canvas]) extends TextCanvas {
+  /// The middle and the size are those of the square in which the arrow is.
+  final List<({bool isCollapsed, Offset middle, double size, Color color})>
+  arrows = [];
+
+  @override
+  void drawPath(Path path, Paint paint) {
+    if (paint.style != .stroke) return super.drawPath(path, paint);
+    // In sixteenths of its size it is 9.2 long and 4.5 high. It begins at 6.4 if it
+    // points to the right, and at 5.45 if it points down.
+    final Rect(:topLeft, :width, :height, :center) = path.getBounds();
+    final isCollapsed = height > width;
+    final unit = math.max(width, height) / 9.2;
+    arrows.add((
+      isCollapsed: isCollapsed,
+      middle: isCollapsed
+          ? Offset(topLeft.dx + 1.6 * unit, center.dy)
+          : Offset(center.dx, topLeft.dy + 2.55 * unit),
+      size: 16 * unit,
+      color: paint.color,
+    ));
+  }
+}
+
+/// Where the dots behind a line are that stand for folded ones, with the room beside them:
+/// the top of the line, and the pixels in whose middle the mouse is on them.
+List<Object?> _dotsOf(TestEditor editor) {
+  final EditorLayoutInfo(:contentLeft, :contentWidth) = editor
+      .configuration
+      .options
+      .get(.layoutInfo);
+  final data = editor.layout.getLinesViewportData();
+  return [
+    for (final (i, offset) in data.relativeVerticalOffset.indexed)
+      if ([
+            for (var x = 0; x < contentWidth; x++)
+              if (editor.view.lines.hasPlaceholderAt(
+                data.startLineNumber + i,
+                x + 0.5 + editor.layout.currentScrollLeft,
+              ))
+                x,
+          ]
+          case [final first, ...] && [..., final last])
+        [
+          offset + data.bigNumbersDelta - editor.layout.currentScrollTop,
+          contentLeft + first,
+          contentLeft + last + 1,
+        ],
+  ];
 }
 
 /// The color of a text, which one of its pixels has when it is large enough.
