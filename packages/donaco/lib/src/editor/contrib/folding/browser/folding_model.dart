@@ -91,6 +91,7 @@ class FoldingModel(
   void dispose() {
     final ids = _ids;
     _ids = const [];
+    _regions = .empty();
     if (ids.isNotEmpty) {
       _decorationProvider.changeDecorations(
         (accessor) => accessor.deltaDecorations(ids, const []),
@@ -269,6 +270,8 @@ class FoldingModel(
         }
         set();
       });
+      // Another text is shown.
+      if (!identical(_regions, regions)) return;
     }
     _onDidChange.fire(null);
   }
@@ -327,10 +330,10 @@ class FoldingModel(
       text.getLineContent(otherLine),
     ]) {
       for (var i = 0; i < content.length; i++) {
-        hash = (hash * 31 + content.codeUnitAt(i)).toUnsigned(32);
+        hash = (hash * 31 + content.codeUnitAt(i)).toSigned(32);
       }
     }
-    return hash % 1000000;
+    return hash.remainder(1000000);
   }
 
   // endregion
@@ -437,6 +440,8 @@ class FoldingModel(
     final isToggled = Uint8List(_regions.length);
     var left = 0;
     for (final FoldingRegion(:index) in toggled) {
+      // One that somebody has kept can be gone.
+      if (index >= _regions.length) continue;
       left += 1 - isToggled[index];
       isToggled[index] = 1;
     }
@@ -469,6 +474,8 @@ class FoldingModel(
         if (isCollapsed) hiddenEnd = max(hiddenEnd, end);
       }
     });
+    // Another text is shown.
+    if (left > 0) return;
     _onDidChange.fire(null);
   }
 

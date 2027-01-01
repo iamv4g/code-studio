@@ -75,7 +75,7 @@ export function foldingModel(input: Input): unknown {
 				return model.updatePost(FoldingRegions.fromFoldRanges(FoldingRegions.sanitizeAndMerge(model.regions, ranges, text.getLineCount())));
 			}
 			case 'remove': return model.removeManualRanges((first as Selections).map(toSelection));
-			case 'save': memento = model.getMemento(); return memento?.map(({ startLineNumber, endLineNumber, isCollapsed, source }) => [startLineNumber, endLineNumber, isCollapsed, source]) ?? [];
+			case 'save': memento = model.getMemento(); return memento?.map(({ startLineNumber, endLineNumber, isCollapsed, source, checksum }) => [startLineNumber, endLineNumber, isCollapsed, source, checksum]) ?? [];
 			case 'restore': return model.applyMemento(memento ?? []);
 			case 'adjust': {
 				const selections = (first as Selections).map(selection => text.validateRange(toSelection(selection))).map((range, i) => Selection.fromRange(range, toSelection(first[i]).getDirection()));

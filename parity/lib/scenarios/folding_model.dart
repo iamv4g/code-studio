@@ -229,6 +229,7 @@ class FoldingModelScenario extends Scenario {
                 state.endLineNumber,
                 state.isCollapsed,
                 state.source.index,
+                state.checksum,
               ],
           ];
         case ['restore']:
