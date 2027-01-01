@@ -585,6 +585,53 @@ void main() {
       }
     });
 
+    test('can have another look without the focus', () async {
+      styles['red'] = const DecorationStyle(
+        background: _kRed,
+        withoutFocus: DecorationStyle(background: _kGreen),
+      );
+      create('abcd\nabcd');
+      decorate([
+        decoration(const Range(1, 1, 1, 3), 'red'),
+        decoration(const Range(2, 1, 2, 2), 'blue'),
+      ]);
+      for (final hasFocus in [true, false, true]) {
+        editor.viewModel.hasFocus = hasFocus;
+        expect(await row(1), [(0, 24, hasFocus ? _kRed : _kGreen)]);
+        expect(await row(2), [(0, 12, _kBlue)]);
+      }
+    });
+
+    test('hears of the focus only if a look depends on it', () {
+      final alone = TestEditor('abcd', hasOnlyLines: true);
+      addTearDown(alone.dispose);
+      final overlay = DecorationsOverlay(
+        alone.context,
+        styleOf: (className) => DecorationStyle(
+          background: _kRed,
+          withoutFocus: className == 'red' ? const DecorationStyle() : null,
+        ),
+      );
+      addTearDown(overlay.dispose);
+      var ids = const <String>[];
+      for (final (className, expected) in const [
+        ('blue', false),
+        ('red', true),
+        ('blue', false),
+      ]) {
+        ids = alone.model.deltaDecorations(ids, [
+          decoration(const Range(1, 1, 1, 3), className),
+        ]);
+        alone
+          ..prepare()
+          ..prepareParts([overlay]);
+        overlay
+          ..onDidRender()
+          ..handleEvents([const ViewFocusChangedEvent(isFocused: true)]);
+        expect(overlay.shouldRender, expected, reason: className);
+      }
+    });
+
     test('hears of the tokens only in lines in view', () {
       final alone = TestEditor(
         List.filled(100, 'abcd').join('\n'),

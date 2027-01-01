@@ -38,6 +38,13 @@ class MulticursorScenario extends Scenario {
     if (rng.below(2) == 0) settings['selectedTextMatchMode'] = pick(_modes);
     if (rng.below(6) == 0) settings['multiCursorLimit'] = 1 + rng.below(6);
     if (rng.below(8) == 0) settings['multiCursorMergeOverlapping'] = false;
+    if (rng.below(12) == 0) settings['selectionHighlight'] = false;
+    if (rng.below(3) == 0) settings['selectionHighlightMultiline'] = true;
+    if (rng.below(8) == 0) {
+      settings['selectionHighlightMaxLength'] = rng.below(5);
+    }
+    if (rng.below(6) == 0) settings['occurrencesHighlight'] = 'off';
+    input['hasSymbolMarks'] = rng.below(4) == 0;
     input['steps'] = [
       for (var i = 2 + rng.below(12); i > 0; i--)
         switch (rng.below(24)) {
@@ -91,7 +98,12 @@ class MulticursorScenario extends Scenario {
       runWithTimers((work) => _Run(input! as Map<String, Object?>, work).run());
 }
 
-class _Run(super._input, super._work) extends FindControllerRun {
+class const _SymbolMarks() implements IDocumentHighlightProvider {
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _Run(super.input, super._work) extends FindControllerRun {
   @override
   bool doStep(CodeEditor editor, FindController find, List<Object?> step) {
     switch (step) {
@@ -122,5 +134,24 @@ class _Run(super._input, super._work) extends FindControllerRun {
   bool _hasTextFocus = true;
 
   @override
-  Object? describeMore(CodeEditor editor) => _hasTextFocus;
+  void prepare(CodeEditor editor) {
+    if (input['hasSymbolMarks']! as bool) {
+      editor.services.languageFeatures.documentHighlight.register(
+        const LanguageFilter(language: '*'),
+        const _SymbolMarks(),
+      );
+    }
+  }
+
+  @override
+  Object? describeMore(CodeEditor editor) => [
+    _hasTextFocus,
+    if (editor.hasOpenText)
+      [
+        for (final ModelDecoration(:range, :options)
+            in editor.text.getAllDecorations())
+          if (options.description.startsWith('selection-highlight'))
+            '${options.description} $range',
+      ]..sort(),
+  ];
 }

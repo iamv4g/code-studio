@@ -5,7 +5,7 @@ import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js
 import { BracketMatchingController } from '../../upstream/src/vs/editor/contrib/bracketMatching/browser/bracketMatching.js';
 import { CursorUndoRedoController } from '../../upstream/src/vs/editor/contrib/cursorUndo/browser/cursorUndo.js';
 import { CommonFindController } from '../../upstream/src/vs/editor/contrib/find/browser/findController.js';
-import { MultiCursorSelectionController } from '../../upstream/src/vs/editor/contrib/multicursor/browser/multicursor.js';
+import { MultiCursorSelectionController, SelectionHighlighter } from '../../upstream/src/vs/editor/contrib/multicursor/browser/multicursor.js';
 import { createCodeEditorServices, instantiateTestCodeEditor } from '../../upstream/src/vs/editor/test/browser/testCodeEditor.js';
 import { instantiateTextModel } from '../../upstream/src/vs/editor/test/common/testTextModel.js';
 import { ServiceCollection } from '../../upstream/src/vs/platform/instantiation/common/serviceCollection.js';
@@ -33,6 +33,7 @@ const editor = store.add(instantiateTestCodeEditor(services, text)) as any;
 const find = editor.registerAndInstantiateContribution(CommonFindController.ID, CommonFindController);
 find.highlightFindOptions = () => { };
 editor.registerAndInstantiateContribution(MultiCursorSelectionController.ID, MultiCursorSelectionController);
+editor.registerAndInstantiateContribution(SelectionHighlighter.ID, SelectionHighlighter);
 // What else hears of each move in the port
 editor.registerAndInstantiateContribution(CursorUndoRedoController.ID, CursorUndoRedoController);
 editor.registerAndInstantiateContribution(BracketMatchingController.ID, BracketMatchingController);
@@ -70,4 +71,14 @@ row('the match before', 'editor.action.addSelectionToPreviousFindMatch', [select
 row('skip a match', 'editor.action.moveSelectionToNextFindMatch', [selected]);
 row('all 10000 matches', 'editor.action.selectHighlights', [selected]);
 row('the word at 1000 cursors', next, words(1000));
+// What the marks of the other places cost with each move: one of 999 matches, one that is there once, and without a selection.
+const moves = (name: string, places: Selection[]) => {
+	let i = 0;
+	measure(name, 1, () => editor.setSelection(places[i++ % places.length]));
+	editor.setSelection(places[0]);
+	check(name, text.getAllDecorations().filter(it => it.options.className === 'selectionHighlight').length);
+};
+moves('select a frequent word', [new Selection(middle, 28, middle, 35), new Selection(middle, 9, middle, 14)]);
+moves('select a word that is there once', [new Selection(middle, 15, middle, 25), new Selection(middle, 15, middle, 24)]);
+moves('move without a selection', [new Selection(middle, 15, middle, 15), new Selection(middle, 16, middle, 16)]);
 store.dispose();

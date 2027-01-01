@@ -19,6 +19,10 @@ void main() {
       ('currentFindMatch', Color(0xFF515C6A)),
       ('findScope', Color(0x663A3D41)),
       ('rangeHighlight', Color(0x0BFFFFFF)),
+      ('selectionHighlight', Color(0x991D3B5A)),
+      ('wordHighlight', Color(0xB8575757)),
+      ('wordHighlightStrong', Color(0xB8004972)),
+      ('wordHighlightText', Color(0xB8575757)),
     ]) {
       final style = styleOf(className, .dark)!;
       expect(
@@ -44,6 +48,10 @@ void main() {
       ('currentFindMatch', 2.0, DecorationLineStyle.solid, false),
       ('findScope', 1.0, DecorationLineStyle.dashed, true),
       ('rangeHighlight', 1.0, DecorationLineStyle.dotted, false),
+      ('selectionHighlight', 1.0, DecorationLineStyle.dotted, false),
+      ('wordHighlight', 1.0, DecorationLineStyle.dotted, false),
+      ('wordHighlightStrong', 1.0, DecorationLineStyle.dotted, false),
+      ('wordHighlightText', 1.0, DecorationLineStyle.dotted, false),
     ]) {
       final style = styleOf(className, .highContrastDark)!;
       final line = style.left!;
@@ -51,6 +59,22 @@ void main() {
       expect(line.style, lineStyle, reason: className);
       expect([style.top, style.right, style.bottom], everyElement(line));
       expect(style.hasLinesOutside, isOutside, reason: className);
+    }
+  });
+
+  test('the same text as in the selection is half as strong without the '
+      'focus', () {
+    for (final type in const <EditorColorScheme>[.dark, .highContrastDark]) {
+      final style = styleOf('selectionHighlight', type)!;
+      final withoutFocus = style.withoutFocus!;
+      expect(
+        withoutFocus.background?.a,
+        style.background == null
+            ? isNull
+            : closeTo(style.background!.a / 2, 0.01),
+      );
+      expect(withoutFocus.left, isNull);
+      expect(styleOf('wordHighlight', type)!.withoutFocus, isNull);
     }
   });
 }

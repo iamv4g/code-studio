@@ -648,7 +648,7 @@ src/vs/editor/contrib/longLinesHelper/browser/longLinesHelper.ts	tbd	todo	35
 src/vs/editor/contrib/message/browser/messageController.ts	tbd	todo	228			
 src/vs/editor/contrib/middleScroll/browser/middleScroll.contribution.ts	tbd	todo	9			
 src/vs/editor/contrib/middleScroll/browser/middleScrollController.ts	tbd	todo	159			
-src/vs/editor/contrib/multicursor/browser/multicursor.ts	donaco	partial	1215	packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_controller_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/add_cursors_test.dart	The commands above, below and in the lines of a selection are in add_cursors.dart; also the scenarios addCursors and multicursor; port/notes/cursor.md, "Several cursors". Open: SelectionHighlighter
+src/vs/editor/contrib/multicursor/browser/multicursor.ts	donaco	verified	1215	packages/donaco/lib/src/editor/contrib/multicursor/browser/multicursor.dart	packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/multicursor_controller_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/selection_highlighter_test.dart;packages/donaco/test/editor/contrib/multicursor/test/browser/add_cursors_test.dart	The commands above, below and in the lines of a selection are in add_cursors.dart, SelectionHighlighter in selection_highlighter.dart; also the scenarios addCursors and multicursor; port/notes/cursor.md, "Several cursors"
 src/vs/editor/contrib/parameterHints/browser/parameterHints.ts	tbd	todo	141			
 src/vs/editor/contrib/parameterHints/browser/parameterHintsModel.ts	tbd	todo	338			
 src/vs/editor/contrib/parameterHints/browser/parameterHintsWidget.ts	tbd	todo	369			
@@ -705,7 +705,7 @@ src/vs/editor/contrib/tokenization/browser/tokenization.ts	tbd	todo	34
 src/vs/editor/contrib/unicodeHighlighter/browser/bannerController.ts	tbd	todo	151			
 src/vs/editor/contrib/unicodeHighlighter/browser/unicodeHighlighter.ts	tbd	todo	835			
 src/vs/editor/contrib/unusualLineTerminators/browser/unusualLineTerminators.ts	tbd	todo	121			
-src/vs/editor/contrib/wordHighlighter/browser/highlightDecorations.ts	tbd	todo	106			
+src/vs/editor/contrib/wordHighlighter/browser/highlightDecorations.ts	donaco	verified	106	packages/donaco/lib/src/editor/contrib/word_highlighter/browser/highlight_decorations.dart	packages/donaco/test/editor/contrib/word_highlighter/test/browser/highlight_decorations_test.dart	Its colors are in editor_color_registry.dart, its CSS and the color without the focus in contributed_styles.dart of fonaco; the scenario multicursor has the marks of a selection
 src/vs/editor/contrib/wordHighlighter/browser/textualHighlightProvider.ts	tbd	todo	89			
 src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	tbd	todo	1027			
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	donaco	verified	540	packages/donaco/lib/src/editor/contrib/word_operations/browser/word_operations.dart	packages/donaco/test/editor/contrib/word_operations/test/browser/word_commands_test.dart;packages/donaco/test/editor/contrib/word_operations/test/browser/word_operations_test.dart	Upstream's tests pass, and the scenario cursorWords compares it

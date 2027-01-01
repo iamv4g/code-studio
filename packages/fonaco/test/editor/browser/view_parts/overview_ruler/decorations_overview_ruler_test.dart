@@ -312,6 +312,8 @@ void main() {
   group('The marks', () {
     test('are not painted again without another one', () {
       create();
+      // A selection has marks of its own.
+      editor.editor.updateOptions(EditorOptions(selectionHighlight: false));
       final ids = mark(41, 60);
       expect(countPaints(), 1);
       editor.layout.setScrollPosition(.immediate, scrollTop: 500);

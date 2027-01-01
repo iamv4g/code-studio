@@ -298,6 +298,81 @@ const kEditorOverviewRulerBracketMatchForeground = ColorContribution.all(
   .hex('#A0A0A0'),
 );
 
+// The marks of the other places with a symbol. Upstream registers these with the
+// contribution.
+
+/// Background color of a symbol where it is read. The color must not be opaque so as not
+/// to hide underlying decorations.
+const kEditorWordHighlightBackground = ColorContribution(
+  'editor.wordHighlightBackground',
+  dark: .hex('#575757B8'),
+  light: .hex('#57575740'),
+  hcDark: null,
+  hcLight: null,
+);
+
+/// Background color of a symbol where it is written. The color must not be opaque so as
+/// not to hide underlying decorations.
+const kEditorWordHighlightStrongBackground = ColorContribution(
+  'editor.wordHighlightStrongBackground',
+  dark: .hex('#004972B8'),
+  light: .hex('#0e639c40'),
+  hcDark: null,
+  hcLight: null,
+);
+
+/// Background color of a place with the same text as a symbol. The color must not be
+/// opaque so as not to hide underlying decorations.
+const kEditorWordHighlightTextBackground = ColorContribution.all(
+  'editor.wordHighlightTextBackground',
+  kEditorWordHighlightBackground,
+);
+
+/// Border color of a symbol where it is read.
+const kEditorWordHighlightBorder = ColorContribution(
+  'editor.wordHighlightBorder',
+  dark: null,
+  light: null,
+  hcDark: kActiveContrastBorder,
+  hcLight: kActiveContrastBorder,
+);
+
+/// Border color of a symbol where it is written.
+const kEditorWordHighlightStrongBorder = ColorContribution(
+  'editor.wordHighlightStrongBorder',
+  dark: null,
+  light: null,
+  hcDark: kActiveContrastBorder,
+  hcLight: kActiveContrastBorder,
+);
+
+/// Border color of a place with the same text as a symbol.
+const kEditorWordHighlightTextBorder = ColorContribution.all(
+  'editor.wordHighlightTextBorder',
+  kEditorWordHighlightBorder,
+);
+
+/// The marks of symbols in the overview ruler. The color must not be opaque so as not to
+/// hide underlying decorations.
+const kEditorOverviewRulerWordHighlightForeground = ColorContribution.all(
+  'editorOverviewRuler.wordHighlightForeground',
+  .hex('#A0A0A0CC'),
+);
+
+/// The marks in the overview ruler where a symbol is written. The color must not be opaque
+/// so as not to hide underlying decorations.
+const kEditorOverviewRulerWordHighlightStrongForeground = ColorContribution.all(
+  'editorOverviewRuler.wordHighlightStrongForeground',
+  .hex('#C0A0C0CC'),
+);
+
+/// The marks in the overview ruler of places with the same text as a symbol. The color
+/// must not be opaque so as not to hide underlying decorations.
+const kEditorOverviewRulerWordHighlightTextForeground = ColorContribution.all(
+  'editorOverviewRuler.wordHighlightTextForeground',
+  kOverviewRulerSelectionHighlightForeground,
+);
+
 /// Color of the overview ruler border.
 const kEditorOverviewRulerBorder = ColorContribution(
   'editorOverviewRuler.border',
@@ -601,6 +676,15 @@ const _kColors = [
   kEditorBracketMatchBorder,
   kEditorBracketMatchForeground,
   kEditorOverviewRulerBracketMatchForeground,
+  kEditorWordHighlightBackground,
+  kEditorWordHighlightStrongBackground,
+  kEditorWordHighlightTextBackground,
+  kEditorWordHighlightBorder,
+  kEditorWordHighlightStrongBorder,
+  kEditorWordHighlightTextBorder,
+  kEditorOverviewRulerWordHighlightForeground,
+  kEditorOverviewRulerWordHighlightStrongForeground,
+  kEditorOverviewRulerWordHighlightTextForeground,
   kEditorOverviewRulerBorder,
   kEditorOverviewRulerBackground,
   kEditorGutter,

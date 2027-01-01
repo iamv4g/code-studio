@@ -391,6 +391,10 @@ void main() {
       .scrollOnMiddleClick,
       .selectOnLineNumbers,
       .selectionClipboard,
+      .selectionHighlight,
+      .selectionHighlightMaxLength,
+      .selectionHighlightMultiline,
+      .occurrencesHighlight,
       // Only the view reads these.
       .accessibilityPageSize,
       .accessibilitySupport,

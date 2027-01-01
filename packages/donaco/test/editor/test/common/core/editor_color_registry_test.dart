@@ -189,6 +189,35 @@ const _kExpected = {
     '#a0a0a0ff',
     '#a0a0a0ff',
   ],
+  'editor.wordHighlightBackground': ['#575757b8', '#57575740', null, null],
+  'editor.wordHighlightStrongBackground': [
+    '#004972b8',
+    '#0e639c40',
+    null,
+    null,
+  ],
+  'editor.wordHighlightTextBackground': ['#575757b8', '#57575740', null, null],
+  'editor.wordHighlightBorder': [null, null, '#f38518ff', '#006bbdff'],
+  'editor.wordHighlightStrongBorder': [null, null, '#f38518ff', '#006bbdff'],
+  'editor.wordHighlightTextBorder': [null, null, '#f38518ff', '#006bbdff'],
+  'editorOverviewRuler.wordHighlightForeground': [
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+  ],
+  'editorOverviewRuler.wordHighlightStrongForeground': [
+    '#c0a0c0cc',
+    '#c0a0c0cc',
+    '#c0a0c0cc',
+    '#c0a0c0cc',
+  ],
+  'editorOverviewRuler.wordHighlightTextForeground': [
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+    '#a0a0a0cc',
+  ],
   'editorOverviewRuler.border': [
     '#7f7f7f4d',
     '#7f7f7f4d',
@@ -364,6 +393,11 @@ const _kExpected = {
 /// change when a theme sets it. Written by upstream, not by the port.
 const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
   .dark: {
+    'editor.wordHighlightBackground': ['editor.wordHighlightTextBackground'],
+    'editor.wordHighlightBorder': ['editor.wordHighlightTextBorder'],
+    'editorOverviewRuler.selectionHighlightForeground': [
+      'editorOverviewRuler.wordHighlightTextForeground',
+    ],
     'foreground': [
       'descriptionForeground',
       'editorWidget.foreground',
@@ -479,6 +513,11 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
     'sideBar.background': ['diffEditor.unchangedRegionBackground'],
   },
   .light: {
+    'editor.wordHighlightBackground': ['editor.wordHighlightTextBackground'],
+    'editor.wordHighlightBorder': ['editor.wordHighlightTextBorder'],
+    'editorOverviewRuler.selectionHighlightForeground': [
+      'editorOverviewRuler.wordHighlightTextForeground',
+    ],
     'foreground': [
       'editorWidget.foreground',
       'editorWidget.border',
@@ -593,6 +632,11 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
     'sideBar.background': ['diffEditor.unchangedRegionBackground'],
   },
   .highContrastDark: {
+    'editor.wordHighlightBackground': ['editor.wordHighlightTextBackground'],
+    'editor.wordHighlightBorder': ['editor.wordHighlightTextBorder'],
+    'editorOverviewRuler.selectionHighlightForeground': [
+      'editorOverviewRuler.wordHighlightTextForeground',
+    ],
     'foreground': [
       'descriptionForeground',
       'editorWidget.foreground',
@@ -611,6 +655,9 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
       'editor.findMatchBorder',
       'editor.findMatchHighlightBorder',
       'editor.findRangeHighlightBorder',
+      'editor.wordHighlightBorder',
+      'editor.wordHighlightStrongBorder',
+      'editor.wordHighlightTextBorder',
       'list.highlightForeground',
       'list.focusHighlightForeground',
       'minimap.findMatchHighlight',
@@ -646,6 +693,9 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
       'editor.findMatchBorder',
       'editor.findMatchHighlightBorder',
       'editor.findRangeHighlightBorder',
+      'editor.wordHighlightBorder',
+      'editor.wordHighlightStrongBorder',
+      'editor.wordHighlightTextBorder',
       'minimap.findMatchHighlight',
       'editor.rangeHighlightBorder',
       'editor.symbolHighlightBorder',
@@ -739,6 +789,11 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
     'sideBar.background': ['diffEditor.unchangedRegionBackground'],
   },
   .highContrastLight: {
+    'editor.wordHighlightBackground': ['editor.wordHighlightTextBackground'],
+    'editor.wordHighlightBorder': ['editor.wordHighlightTextBorder'],
+    'editorOverviewRuler.selectionHighlightForeground': [
+      'editorOverviewRuler.wordHighlightTextForeground',
+    ],
     'foreground': [
       'descriptionForeground',
       'editor.foreground',
@@ -761,6 +816,9 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
       'editor.findMatchBorder',
       'editor.findMatchHighlightBorder',
       'editor.findRangeHighlightBorder',
+      'editor.wordHighlightBorder',
+      'editor.wordHighlightStrongBorder',
+      'editor.wordHighlightTextBorder',
       'list.highlightForeground',
       'list.focusHighlightForeground',
       'minimap.findMatchHighlight',
@@ -799,6 +857,9 @@ const Map<EditorColorScheme, Map<String, List<String>>> _kDependents = {
       'editor.findMatchBorder',
       'editor.findMatchHighlightBorder',
       'editor.findRangeHighlightBorder',
+      'editor.wordHighlightBorder',
+      'editor.wordHighlightStrongBorder',
+      'editor.wordHighlightTextBorder',
       'minimap.findMatchHighlight',
       'editor.rangeHighlightBorder',
       'editor.symbolHighlightBorder',

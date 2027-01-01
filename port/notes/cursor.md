@@ -193,6 +193,21 @@
 - **A selected text of more than about 32,700 letters has no next match.** The expression for it is too long for Dart. VS Code finds it with regard to case; without, which is the default, the expression is too long for V8 too, and the command ends with an error.
 - The box gets its own choices back only after the session is over. Upstream does it before, and a listener that asks still finds the session.
 
+### The marks on the other places with the selected text
+
+`SelectionHighlighter` asks `MultiCursorController` what a next match would be looked for with. The first three differences were tried in VS Code 1.151 on 2027-01-01, each with a case beside it that is right there:
+
+- **The marks are of what is selected.** In upstream the marks hear of a move before the session ends: with `foo`, the next match, and then `bar` selected, all three `foo` are marked and no `bar`. Here the controller listens first, and tells when a session is over.
+- **No mark shares some text with a selection.** With the middle `aa` of `aaaa` selected, upstream marks the last two letters.
+- **Several selections are the same text if the next match says so.** Upstream compares them as the find box would: with `editor.selectedTextMatchMode` `caseSensitive` it marks the other `foo` beside selections of `foo` and `Foo`.
+- **While the keyboard is in the find box,** the marks are those of the box alone, and when it is in the text again, they are those of what is selected. Upstream looks only after something else has happened, such as a move, and then also marks the letters of an expression in the box.
+- **After "Select All" from a word that is there more often than there can be cursors,** the matches that are left have marks, as after "Select All" from a selected text. Upstream has none then.
+- **Without a selection nothing is done, and nothing kept.** Upstream looks again 300 ms after a move by the user and after each change, and finds that nothing is selected. Here only a change of the text while something is selected starts a timer.
+- **Options count at once.** Upstream sees most of them with the next move. What the find box has found is no reason to look again; upstream does.
+- **The marks are in the whole text,** also outside of the parts that the find box searches in, as upstream.
+- **With one more match selected, only its mark goes.** Upstream sets all of them again.
+- As upstream, only the first 999 places are marked, none in a text that is too large for tokens, and a text with marks for symbols has only those in the overview ruler. For that `LanguageFeatures.documentHighlight` is there, which nothing else asks yet: `wordHighlighter.ts` is not ported.
+
 ## Expanding the selection (`contrib/smartSelect`)
 
 - **The brackets around a place come from the tree of all pairs,** through `getPairsAround`, the innermost first. Upstream looks for them bracket by bracket, forwards to the end of the text, for which it stops after about 60 ms, and then backwards. So in a text of 100,000 lines its first step takes 128 ms, and a pair that ends too far away is not found. Here it takes 9 µs. Only a text too long for a tree (5 million characters) is searched line by line, for up to 30 ms for all cursors together.
