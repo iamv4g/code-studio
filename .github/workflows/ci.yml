@@ -427,8 +427,15 @@ jobs:
   # the browser is in the cache; `tools/fetch_chrome.dart` compares its hash with
   # `port/chrome.json` each time before it is used.
   view:
+    name: view (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each compares its share of the inputs. The step below counts the parts
+        # itself, so that none can be missing.
+        part: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -448,7 +455,10 @@ jobs:
       - run: npm ci --prefix parity --no-audit --no-fund
       - run: dart run tools/fetch_upstream.dart
       - name: The view is where that of upstream is
-        run: dart run parity/bin/view.dart
+        env:
+          INDEX: ${{ strategy.job-index }}
+          TOTAL: ${{ strategy.job-total }}
+        run: dart run parity/bin/view.dart "--part=$((INDEX + 1))/$TOTAL"
 
   # What a user of Windows gets: the tests, and the view beside that of VS Code.
   # The comparison has fewer inputs than on Linux, because it takes longer here.

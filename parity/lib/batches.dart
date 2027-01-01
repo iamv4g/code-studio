@@ -64,6 +64,12 @@ class const Part._(final int number, final int count) {
   /// Whether the batch at [index] of a scenario is in this part.
   bool has(int index) => index % count == number - 1;
 
+  /// Those of [all] that are in this part, each with its index there.
+  List<(int, T)> of<T>(List<T> all) => [
+    for (final (index, it) in all.indexed)
+      if (has(index)) (index, it),
+  ];
+
   @override
   String toString() => '$number/$count';
 }

@@ -2,7 +2,8 @@
 /// in view and where, how far the view has scrolled, and where characters are.
 /// Numbers are compared, not pictures.
 ///
-/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N] [--as-linux]
+/// Usage: dart run parity/bin/view.dart [--cases=N] [--seed=N] [--part=I/N]
+///     [--as-linux]
 ///
 /// On macOS a press with Ctrl opens the menu and Cmd takes the place of Ctrl, so
 /// that some faults show only on Linux and Windows. With `--as-linux` both sides
@@ -11,17 +12,22 @@
 /// The number of inputs defaults to `port/gates.json`. port/notes/view.md says what
 /// the inputs leave out and why.
 ///
+/// With `--part` it compares only one of N parts of the inputs, for CI, which
+/// compares the parts side by side. All parts together have the inputs of the
+/// whole run, and an input keeps its number.
+///
 /// Both use the font of the tests. Needs `upstream/` and `npm ci --prefix parity`.
 /// The browser is that of `port/chrome.json`, which opens no window; it is fetched
 /// when it is not there.
 ///
-/// The inputs and both answers stay in `parity/build/view/SEED` only when some
-/// differ.
+/// The inputs and both answers stay in `parity/build/view/SEED`, those of a part in
+/// `SEED-I`, only when some differ.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:code_studio_parity/batches.dart';
 import 'package:code_studio_parity/compare.dart';
 import 'package:code_studio_parity/esbuild.dart';
 import 'package:code_studio_parity/key_inputs.dart';
@@ -35,12 +41,15 @@ Future<void> main(List<String> arguments) async {
   var random = (gates['view']! as _Json)['cases']! as int;
   var seed = 1;
   var asLinux = false;
+  var part = const Part.whole();
   for (final argument in arguments) {
     switch (argument.split('=')) {
       case ['--cases', final value]:
         random = int.parse(value);
       case ['--seed', final value]:
         seed = int.parse(value);
+      case ['--part', final value]:
+        part = Part.parse(value);
       case ['--as-linux']:
         asLinux = true;
       default:
@@ -49,8 +58,9 @@ Future<void> main(List<String> arguments) async {
     }
   }
 
-  final folder = Directory('parity/build/view/$seed')
-    ..createSync(recursive: true);
+  final folder = Directory(
+    'parity/build/view/$seed${part.count == 1 ? '' : '-${part.number}'}',
+  )..createSync(recursive: true);
   final rng = Rng.forScenario(seed, 'view');
   final keyRng = Rng.forScenario(seed, 'viewKeys');
   final withKeys = (random + 1) ~/ 2;
@@ -62,7 +72,7 @@ Future<void> main(List<String> arguments) async {
   final overviews = (random + 3) ~/ 4;
   final pairRng = Rng.forScenario(seed, 'viewPairs');
   final pairs = (random + 3) ~/ 4;
-  final inputs = [
+  final all = [
     for (var i = 0; i < random; i++) createViewInput(rng),
     for (var i = 0; i < withKeys; i++)
       createKeyInput(keyRng, isMac: Platform.isMacOS && !asLinux),
@@ -72,7 +82,7 @@ Future<void> main(List<String> arguments) async {
     for (var i = 0; i < overviews; i++) createOverviewInput(overviewRng),
     ...knownViewInputs,
   ];
-  for (final (index, input) in inputs.indexed) {
+  for (final (index, input) in all.indexed) {
     input['colors'] = {...guideColors, ...input['colors']! as _Json};
     for (final step in (input['steps']! as List<Object?>).cast<_Json>()) {
       final mouse = step['mouse'] as List<Object?>?;
@@ -86,6 +96,8 @@ Future<void> main(List<String> arguments) async {
       }
     }
   }
+  final own = part.of(all);
+  final inputs = [for (final (_, input) in own) input];
   final count = inputs.length;
   final inputsFile = File(
     '${folder.path}/inputs.jsonl',
@@ -136,7 +148,10 @@ Future<void> main(List<String> arguments) async {
     0,
     (sum, it) => sum + (it.remove('besides')! as int),
   );
-  if (random < 1 || expected.length != count || actual.length != count) {
+  if (random < 1 ||
+      count < 1 ||
+      expected.length != count ||
+      actual.length != count) {
     stderr.writeln('${expected.length} and ${actual.length} of $count answers');
     exit(2);
   }
@@ -154,7 +169,11 @@ Future<void> main(List<String> arguments) async {
   final differences = [
     for (var i = 0; i < count; i++)
       if (findDifference(expected[i], actual[i], '') case final difference?)
-        (index: i, difference: difference, input: jsonEncode(inputs[i])),
+        (
+          index: own[i].$1,
+          difference: difference,
+          input: jsonEncode(inputs[i]),
+        ),
   ]..sort((a, b) => a.input.length.compareTo(b.input.length));
   for (final (:index, :difference, input: _) in differences.take(10)) {
     stdout.writeln('Input $index $difference');
@@ -166,7 +185,8 @@ Future<void> main(List<String> arguments) async {
     'view: $random inputs of seed $seed, $withKeys with keys, $withZones with '
     'zones, $withWidgets with widgets, $pairs with two editors, $overviews with a ruler beside it and '
     '${knownViewInputs.length} known ones '
-    'compared${asLinux ? ' as on Linux' : ''}, ${differences.length} differ'
+    'compared${asLinux ? ' as on Linux' : ''}, ${part.count == 1 ? '' : 'part $part with $count of ${all.length}, '}'
+    '${differences.length} differ'
     '${leftOut > 0 ? ', $leftOut steps left out' : ''}'
     '${besides == 0 ? '' : '; $besides times the mouse a hair beside'}',
   );
