@@ -20,6 +20,7 @@ EditorServices createTestServices({
   List<EditorContribution<IDisposable>> contributions =
       EditorServices.defaultContributions,
   TestThemeService? themes,
+  INotificationService? notifications,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -30,6 +31,7 @@ EditorServices createTestServices({
     clipboard: TestClipboard(),
     announce: announce,
     contributions: contributions,
+    notifications: notifications ?? const _Notifications(),
   );
   addTearDown(() {
     services.dispose();
@@ -40,6 +42,21 @@ EditorServices createTestServices({
 }
 
 void _say(String message) {}
+
+/// A test that expects a message has to bring its own.
+class const _Notifications() implements INotificationService {
+  @override
+  void warn(String message) => fail('Nobody expects "$message"');
+
+  @override
+  void error(Object error) => fail('Nobody expects "$error"');
+
+  @override
+  void warnWithChoices(
+    NotificationText message,
+    List<({String label, void Function() run})> choices,
+  ) => fail('Nobody expects a warning with choices');
+}
 
 /// A real editor on [text], or on [model], with its contributions, for the rest of the
 /// test. In view are [linesInView] lines.
