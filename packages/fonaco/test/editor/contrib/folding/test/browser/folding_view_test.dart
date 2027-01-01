@@ -349,6 +349,53 @@ void main() {
     });
   });
 
+  testWidgets('the dots are found in a view that has scrolled', (tester) async {
+    // Long enough to scroll in both directions
+    final text = [
+      for (var i = 0; i < 12; i++) ...['ab${'c' * i}', '  ${'x' * 60}'],
+    ].join('\n');
+    await show(
+      tester,
+      text: text,
+      options: EditorOptions(
+        padding: const EditorPadding(top: 10),
+        smoothScrolling: false,
+      ),
+    );
+    final ids = [for (var line = 1; line < 24; line += 4) line];
+    editor.selections = [for (final line in ids) Selection(line, 1, line, 1)];
+    editor.services.commands.execute(FoldingCommands.fold.id, editor);
+    await settle(tester);
+    final view = viewOf(tester);
+    final left = layout().contentLeft;
+    PointerPlace at(int line, double x, double y) =>
+        view.getPointerPlaceAt(Offset(x, y + 10 + (line - 1) * 24));
+    void check({double left = 0, double top = 0}) {
+      // Where the folded lines 5 and 9 are in view
+      for (final (number, line) in [(5, 4), (9, 7)]) {
+        final end =
+            layout().contentLeft + view.getLineWidth(number)! - 8 - left;
+        expect(at(line, end, 12 - top), PointerPlace.onControl);
+        expect(at(line, end, -top), PointerPlace.onControl);
+        expect(at(line, end, 23.5 - top), PointerPlace.onControl);
+        expect(at(line, end - 30, 12 - top), PointerPlace.onText);
+        expect(at(line, end, 24 - top), PointerPlace.onText);
+        expect(at(line, end, -0.5 - top), PointerPlace.onText);
+      }
+    }
+
+    expect(at(1, left + view.getLineWidth(1)! - 8, 0), PointerPlace.onControl);
+    expect(at(1, left + view.getLineWidth(1)! - 8, -1), PointerPlace.onText);
+    check();
+    editor.viewModel.viewLayout.setScrollPosition(
+      .immediate,
+      scrollTop: 50,
+      scrollLeft: 20,
+    );
+    await settle(tester);
+    check(left: 20, top: 50);
+  });
+
   testWidgets('the dots are behind letters of any direction', (tester) async {
     await show(tester, text: '\u05D0\u05D1 \u05D2 ab\n  c');
     editor.services.commands.execute(FoldingCommands.foldAll.id, editor);

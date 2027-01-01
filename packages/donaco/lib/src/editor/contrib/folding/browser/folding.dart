@@ -408,8 +408,9 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
 
   // region The mouse
 
-  /// What lies nearer to the numbers of the lines belongs to the signs of changed lines.
-  static const _spaceBeforeArrow = 4;
+  /// What lies nearer to the numbers of the lines belongs to the signs of changed lines. In
+  /// VS Code it is 4 from where the arrow's element begins, which is 2 from the lane.
+  static const _spaceBeforeArrow = 6;
 
   /// Where a button was pressed that folds or unfolds when it is let go there.
   ({int lineNumber, bool isOnArrow})? _pressed;
@@ -427,10 +428,10 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
       ) =>
         offset - _editor.getOption(.layoutInfo).decorationsLeft >=
             _spaceBeforeArrow,
-      EmptyTarget(isOutsideLines: false) =>
-        _hidden.hiddenRanges.isNotEmpty &&
-            _editor.getOption(.unfoldOnClickAfterEndOfLine),
-      TextTarget() => _hidden.hiddenRanges.isNotEmpty && _isAtLineEnd(target),
+      EmptyTarget(isOutsideLines: false) => _editor.getOption(
+        .unfoldOnClickAfterEndOfLine,
+      ),
+      TextTarget(:final range) => _isAtLineEnd(range),
       _ => false,
     }) {
       _pressed = (
@@ -440,11 +441,8 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     }
   }
 
-  bool _isAtLineEnd(MouseTarget target) => switch (target.range) {
-    Range(:final startLineNumber, :final startColumn) =>
-      startColumn == _text.getLineMaxColumn(startLineNumber),
-    null => false,
-  };
+  bool _isAtLineEnd(Range range) =>
+      range.startColumn == _text.getLineMaxColumn(range.startLineNumber);
 
   void _onMouseUp(EditorMouseEvent event) {
     final EditorMouseEvent(:input, :target) = event;
@@ -452,12 +450,14 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     _pressed = null;
     if (pressed == null) return;
     final (:lineNumber, :isOnArrow) = pressed;
-    if (target.range?.startLineNumber != lineNumber ||
+    final range = target.range;
+    if (range == null ||
+        range.startLineNumber != lineNumber ||
         !switch (target) {
           MarginTarget(part: .lineDecorations, isAfterLines: false)
               when isOnArrow =>
             true,
-          _ => !isOnArrow && _isAtLineEnd(target),
+          _ => !isOnArrow && _isAtLineEnd(range),
         }) {
       return;
     }

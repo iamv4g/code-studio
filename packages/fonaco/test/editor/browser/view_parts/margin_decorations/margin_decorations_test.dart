@@ -466,11 +466,33 @@ void main() {
       expect(at(start - 0.5), PointerPlace.besideText);
       expect(at(start + 0.5), PointerPlace.onControl);
       expect(at(start + width - 0.5), PointerPlace.onControl);
-      expect(at(start + width + 0.5), PointerPlace.besideText);
+      expect(at(start + width), PointerPlace.besideText);
       expect(
         editor.view.getPointerPlaceAt(Offset(start + 0.5, 36)),
         PointerPlace.besideText,
       );
+      // Where something else is, a click folds nothing.
+      styles['back'] = const DecorationStyle(background: _kBlue);
+      decorate(1, 1, firstLine: 'back');
+      decorate(2, 2, firstLine: 'back');
+      editor.view.render();
+      expect(at(start - 0.5), PointerPlace.elsewhere);
+      expect(at(start + 0.5), PointerPlace.onControl);
+      expect(
+        editor.view.getPointerPlaceAt(Offset(start + 0.5, 36)),
+        PointerPlace.elsewhere,
+      );
+    });
+
+    test('is seen up to where the text begins', () {
+      create('a\nb');
+      decorate(1, 1, firstLine: 'open');
+      editor.view.render();
+      final left = layoutInfo().contentLeft.toDouble();
+      editor.view.onMouseOver(Offset(left, 12));
+      expect(editor.isWaitingForFrame, isFalse);
+      editor.view.onMouseOver(Offset(left - 1, 12));
+      expect(editor.isWaitingForFrame, isTrue);
     });
   });
 }

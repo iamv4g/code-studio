@@ -835,14 +835,19 @@ void main() {
         click(editor, arrowAt(editor, 2));
         expect(foldedIn(editor), [2]);
         expect(hiddenIn(editor), [3]);
-        click(editor, arrowAt(editor, 2));
+        click(editor, arrowAt(editor, 2, offset: 6));
+        expect(foldedIn(editor), isEmpty);
+        // What is inside stays as it is.
+        click(editor, arrowAt(editor, 1));
+        expect(foldedIn(editor), [1]);
+        click(editor, arrowAt(editor, 1));
         expect(foldedIn(editor), isEmpty);
       });
     });
 
     test('folds nothing beside the arrow', () {
       withEditor((editor) {
-        click(editor, arrowAt(editor, 2, offset: 3.9));
+        click(editor, arrowAt(editor, 2, offset: 5.9));
         click(editor, arrowAt(editor, 3));
         click(editor, arrowAt(editor, 2), release: arrowAt(editor, 1));
         click(editor, arrowAt(editor, 2), release: textAt(2, 4));
