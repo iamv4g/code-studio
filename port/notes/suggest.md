@@ -52,3 +52,11 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 - `quickSuggestions` can be `offWhenInlineCompletions`. There are no inline completions here, so that it is the same as `on`.
 - **With another language or text the cursor is taken anew.** Upstream goes on comparing with where it was before, so that the next Backspace can look like typing.
 - The scenario `suggestModel` lets a user type, delete, compose, move and undo in both editors, with providers that answer now, late, with nothing or with an error.
+
+## The list without a picture (`suggestWidget.ts`)
+
+- **`SuggestList` has what the widget of upstream knows and a view only draws:** which items there are, which one has the focus, how far the list is scrolled, whether more is shown about an item, and what a screen reader says. Distances are in items, so that it needs no height of a line; the view sets `visibleCount`.
+- **With "No suggestions." Enter begins a line.** After a list that had items, upstream still believes that one of them has the focus. Enter then only closes the message.
+- **The keys go to the details only if there are some.** Upstream gives them to an empty box, and the editor does not get them.
+- **Nothing waits for 100 ms after the list has opened.** Upstream needs that for the commit characters, which here ask for the item with the focus.
+- Whether the details are open is kept for all editors, with what the user took before, in `SuggestMemory`.

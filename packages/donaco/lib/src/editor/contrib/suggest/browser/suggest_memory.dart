@@ -36,6 +36,18 @@ class SuggestMemory([final ISuggestMemoryStorage? _storage])
     const Duration(milliseconds: 500),
   );
 
+  /// Whether the list shows more about the item with the focus, in all editors.
+  bool get areDetailsVisible => _areDetailsVisible ??=
+      _storage?.read(_detailsKey, isShared: true) == 'true';
+  bool? _areDetailsVisible;
+  set areDetailsVisible(bool value) {
+    if (value == areDetailsVisible) return;
+    _areDetailsVisible = value;
+    _storage?.write(_detailsKey, '$value', isShared: true);
+  }
+
+  static const _detailsKey = 'suggest/details';
+
   /// The user took [item], with the cursor at [position] before that.
   void memorize(
     ITextModel model,
