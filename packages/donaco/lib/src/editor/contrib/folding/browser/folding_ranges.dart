@@ -312,6 +312,11 @@ class const FoldingRegion(
   bool get isCollapsed => _regions.isCollapsed(index);
 
   /// Whether it hides [lineNumber] when it is folded.
+  /// Whether all of its lines are lines of [other].
+  bool isInside(FoldingRegion other) =>
+      other.startLineNumber <= startLineNumber &&
+      endLineNumber <= other.endLineNumber;
+
   bool hidesLine(int lineNumber) =>
       startLineNumber < lineNumber && lineNumber <= endLineNumber;
 

@@ -219,6 +219,7 @@ class _MouseListenerState() extends State<MouseListener> {
   };
 
   MouseCursor _cursorOf(MouseStyle style) => switch (_place.styleFor(style)) {
+    _ when _place == .onControl => SystemMouseCursors.click,
     .text => SystemMouseCursors.text,
     .arrow => SystemMouseCursors.basic,
     .copy => SystemMouseCursors.copy,

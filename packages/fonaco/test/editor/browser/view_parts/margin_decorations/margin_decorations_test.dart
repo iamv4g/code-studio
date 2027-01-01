@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:donaco/donaco.dart';
@@ -348,6 +349,95 @@ void main() {
       editor.view.render();
       expect(editor.view.getPointerPlaceAt(place(12)), PointerPlace.elsewhere);
       expect(editor.view.getPointerPlaceAt(place(36)), PointerPlace.besideText);
+    });
+  });
+
+  group('An arrow that folds lines', () {
+    /// How strong the strongest pixel of the arrow beside a line is, from 0 to 1.
+    Future<double> strengthAt(int lineNumber) async {
+      final picture = await draw();
+      final EditorLayoutInfo(:decorationsLeft, :contentLeft) = layoutInfo();
+      final background = picture.colorAt(0, 0);
+      var result = 0.0;
+      for (var y = (lineNumber - 1) * 24; y < lineNumber * 24; y++) {
+        for (var x = decorationsLeft; x < contentLeft; x++) {
+          final red = picture.colorAt(x, y).r;
+          result = math.max(result, (red - background.r) / (1 - background.r));
+        }
+      }
+      return result;
+    }
+
+    setUp(
+      () => styles = {
+        'open': const DecorationStyle(
+          arrow: FoldingArrow(isCollapsed: false, color: _kRed),
+        ),
+        'always': const DecorationStyle(showsArrowAlways: true),
+      },
+    );
+
+    test('comes and goes with the mouse over the margin', () async {
+      create('a\nb');
+      decorate(1, 1, firstLine: 'open');
+      expect(await strengthAt(1), 0);
+      editor.view.onMouseOver(const Offset(2, 200));
+      expect(editor.isWaitingForFrame, isTrue);
+      editor.nextFrame(250);
+      // As `ease` in CSS has it
+      expect(await strengthAt(1), closeTo(0.8, 0.05));
+      expect(await strengthAt(2), 0);
+      // It turns round on the way, and then needs as much less.
+      editor.view.onMouseOver(Offset(layoutInfo().contentLeft + 1, 200));
+      editor.nextFrame(200);
+      expect(await strengthAt(1), closeTo(0.16, 0.05));
+      editor.nextFrame(250);
+      expect(await strengthAt(1), 0);
+      expect(editor.isWaitingForFrame, isFalse);
+
+      editor.view.onMouseOver(const Offset(2, 200));
+      editor.nextFrame(500);
+      expect(await strengthAt(1), closeTo(1, 0.02));
+      expect(editor.isWaitingForFrame, isFalse);
+      editor.view.onMouseOver(null);
+      editor.nextFrame(500);
+      expect(await strengthAt(1), 0);
+    });
+
+    test(
+      'is always there if a class says so, and then nothing fades',
+      () async {
+        create('a\nb');
+        decorate(1, 1, firstLine: 'open always');
+        expect(await strengthAt(1), closeTo(1, 0.02));
+        paints = 0;
+        editor.view.onMouseOver(const Offset(2, 200));
+        expect(editor.isWaitingForFrame, isFalse);
+        expect(paints, 0);
+      },
+    );
+
+    test('has the mouse only where it is', () {
+      create('a\nb');
+      decorate(1, 1, firstLine: 'open');
+      editor.view.render();
+      final EditorLayoutInfo(:decorationsLeft, :decorationsWidth) =
+          layoutInfo();
+      // Ten sixteenths of a sign that is 1.4 times as large as the text
+      const width = 20 * 1.4 * 10 / 16;
+      final start =
+          decorationsLeft +
+          2 +
+          math.max<double>(0, (decorationsWidth - width) / 2);
+      PointerPlace at(double x) => editor.view.getPointerPlaceAt(Offset(x, 12));
+      expect(at(start - 0.5), PointerPlace.besideText);
+      expect(at(start + 0.5), PointerPlace.onControl);
+      expect(at(start + width - 0.5), PointerPlace.onControl);
+      expect(at(start + width + 0.5), PointerPlace.besideText);
+      expect(
+        editor.view.getPointerPlaceAt(Offset(start + 0.5, 36)),
+        PointerPlace.besideText,
+      );
     });
   });
 }

@@ -1,0 +1,290 @@
+@TestOn('vm')
+library;
+
+import 'dart:ui';
+
+import 'package:donaco/donaco.dart';
+import 'package:donaco/view.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fonaco/src/editor/browser/config/system_font_measurements.dart';
+import 'package:fonaco/src/editor/browser/editor_viewport.dart';
+import 'package:fonaco/src/editor/browser/view.dart';
+import 'package:fonaco/src/editor/browser/widget/code_editor/code_editor_view.dart';
+import 'package:fonaco/src/platform/frames.dart';
+
+import '../../../../../../../donaco/test/platform/theme/test/common/test_theme_service.dart';
+import '../../../../../support/test_editor.dart' show TestPicture;
+import '../../../../../support/test_font.dart';
+import '../../../../../support/test_input.dart';
+
+void main() {
+  setUpAll(loadTestFont);
+
+  late CodeEditor editor;
+
+  /// Lines of 24 pixels, and two regions: from line 1 to 2, and from line 3 to 4.
+  const text = 'ab\n  c\nd\n  e\nf';
+
+  /// Until the regions are found and nothing fades. A cursor can go on blinking.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> show(
+    WidgetTester tester, {
+    String text = text,
+    EditorOptions? options,
+  }) async {
+    // Nothing fades: the view has a clock of its own.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final fonts = SystemFontMeasurements();
+    final themes = TestThemeService(DefaultColorTheme(colorRegistry, .dark));
+    final services = EditorServices(
+      fontMeasurements: fonts,
+      themes: themes,
+      scheduleAtNextAnimationFrame: scheduleAtNextFrame,
+      clipboard: TestClipboard(),
+    );
+    final model = services.createText(text);
+    final own = editor = CodeEditor(
+      services,
+      text: model,
+      options: EditorOptions(
+        fontFamily: kTestFontFamily,
+        fontSize: 20,
+        lineHeight: 24,
+        renderLineHighlight: .none,
+      ).updatedWith(options ?? EditorOptions()),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      own.dispose();
+      model.dispose();
+      services.dispose();
+      themes.dispose();
+      fonts.dispose();
+    });
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: .ltr,
+        child: Align(
+          alignment: .topLeft,
+          child: SizedBox(
+            width: 400,
+            height: 240,
+            child: CodeEditorView(editor: own),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+  }
+
+  EditorView viewOf(WidgetTester tester) =>
+      tester.widget<EditorViewport>(find.byType(EditorViewport)).view;
+
+  EditorLayoutInfo layout() => editor.getOption(.layoutInfo);
+
+  Offset arrowOf(int line) => Offset(
+    layout().decorationsLeft + 2 + layout().decorationsWidth / 2,
+    line * 24 - 12,
+  );
+
+  List<int> hidden() => [
+    for (var line = 1; line <= editor.text.lineCount; line++)
+      if (!editor.viewModel.coordinatesConverter.modelPositionIsVisible(
+        Position(line, 1),
+      ))
+        line,
+  ];
+
+  /// How strong the strongest pixel of the arrow beside a line of the view is, from 0 to 1,
+  /// and where it is painted.
+  Future<({double opacity, Rect? box})> arrow(
+    WidgetTester tester,
+    int line,
+  ) async {
+    final view = viewOf(tester);
+    const size = Size(400, 240);
+    final recorder = PictureRecorder();
+    view.marginLayer.paint(Canvas(recorder), size);
+    final picture = await tester.runAsync(() => TestPicture.of(recorder, size));
+    final background = picture!.colorAt(layout().decorationsLeft, 239);
+    final color = const Color(0xFFC5C5C5);
+    var opacity = 0.0;
+    Rect? box;
+    for (var y = (line - 1) * 24; y < line * 24; y++) {
+      for (var x = layout().decorationsLeft; x < layout().contentLeft; x++) {
+        final found =
+            (picture.colorAt(x, y).r - background.r) / (color.r - background.r);
+        if (found > 0.02) {
+          final pixel = Rect.fromLTWH(x.toDouble(), y.toDouble(), 1, 1);
+          box = box?.expandToInclude(pixel) ?? pixel;
+        }
+        opacity = found > opacity ? found : opacity;
+      }
+    }
+    return (opacity: opacity, box: box);
+  }
+
+  Future<TestGesture> mouseAt(WidgetTester tester, Offset place) async {
+    final mouse = await tester.createGesture(kind: .mouse);
+    await mouse.addPointer(location: const Offset(700, 500));
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(place);
+    await tester.pump();
+    return mouse;
+  }
+
+  MouseCursor? cursor() =>
+      RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1);
+
+  testWidgets('an arrow is there with the mouse over the margin', (
+    tester,
+  ) async {
+    await show(tester);
+    expect((await arrow(tester, 1)).opacity, 0);
+    final mouse = await mouseAt(tester, const Offset(2, 200));
+    final (:opacity, :box) = await arrow(tester, 1);
+    expect(opacity, greaterThan(0.9));
+    expect((await arrow(tester, 2)).opacity, 0);
+    // Codicon's arrow is 10 of its 16 pixels wide, and the sign 1.4 times as large as the
+    // text. It points down, 2 pixels to the right of the middle.
+    expect(box!.width, closeTo(28 * 10 / 16, 2));
+    expect(box.height, closeTo(28 * 5.4 / 16, 2));
+    expect(box.center.dx, closeTo(arrowOf(1).dx, 1));
+
+    await mouse.moveTo(Offset(layout().contentLeft + 5, 30));
+    await tester.pump();
+    expect((await arrow(tester, 1)).opacity, 0);
+    await mouse.moveTo(const Offset(2, 200));
+    await mouse.moveTo(const Offset(500, 200));
+    await tester.pump();
+    expect((await arrow(tester, 1)).opacity, 0);
+  });
+
+  testWidgets('nothing is painted for the mouse without an arrow', (
+    tester,
+  ) async {
+    await show(tester, text: 'a\nb');
+    final paints = <void>[];
+    viewOf(tester).marginLayer.addListener(() => paints.add(null));
+    await mouseAt(tester, const Offset(2, 200));
+    expect(paints, isEmpty);
+    // One that comes while the mouse is there is seen at once.
+    editor.executeEdits('test', [.insert(const Position(2, 1), ' ')]);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect((await arrow(tester, 1)).opacity, greaterThan(0.9));
+  });
+
+  testWidgets('the arrows are always there, or never, with the option', (
+    tester,
+  ) async {
+    await show(tester, options: EditorOptions(showFoldingControls: .always));
+    expect((await arrow(tester, 1)).opacity, greaterThan(0.9));
+    editor.updateOptions(EditorOptions(showFoldingControls: .never));
+    await settle(tester);
+    await mouseAt(tester, const Offset(2, 200));
+    await settle(tester);
+    expect((await arrow(tester, 1)).opacity, 0);
+  });
+
+  testWidgets('a click on the arrow folds and unfolds', (tester) async {
+    await show(tester);
+    await tester.tapAt(arrowOf(1), kind: .mouse);
+    await settle(tester);
+    expect(hidden(), [2]);
+    // It points to the right now, and is seen without the mouse.
+    final (:opacity, :box) = await arrow(tester, 1);
+    expect(opacity, greaterThan(0.9));
+    expect(box!.height, greaterThan(box.width * 1.5));
+    await tester.tapAt(arrowOf(1), kind: .mouse);
+    await settle(tester);
+    expect(hidden(), isEmpty);
+    // Beside it the click is for the text.
+    await tester.tapAt(
+      Offset(layout().contentLeft - 1, arrowOf(3).dy),
+      kind: .mouse,
+    );
+    await settle(tester);
+    expect(hidden(), isEmpty);
+    expect(editor.selection.position, const Position(3, 1));
+  });
+
+  testWidgets('a finger folds with the arrow too', (tester) async {
+    await show(tester);
+    await tester.tapAt(arrowOf(3));
+    await settle(tester);
+    expect(hidden(), [4]);
+  });
+
+  testWidgets('a click on the dots behind a folded line unfolds', (
+    tester,
+  ) async {
+    await show(tester);
+    final view = viewOf(tester);
+    double widthOf(int line) => view.getLineWidth(line)!;
+    final plain = widthOf(1);
+    await tester.tapAt(arrowOf(1));
+    await settle(tester);
+    // The sign with 0.2 of the size of the font at each side
+    final wide = widthOf(1);
+    expect(wide, greaterThan(plain + 8));
+    final dots = Offset(layout().contentLeft + (plain + wide) / 2, 12);
+
+    final mouse = await mouseAt(tester, dots);
+    expect(cursor(), SystemMouseCursors.click);
+    for (final place in [
+      Offset(layout().contentLeft + 4, 12),
+      Offset(layout().contentLeft + wide + 4, 12),
+      dots + const Offset(0, 24),
+    ]) {
+      await mouse.moveTo(place);
+      await tester.pump();
+      expect(cursor(), SystemMouseCursors.text);
+    }
+    await mouse.moveTo(Offset(layout().contentLeft + 4, 12));
+    await mouse.down(Offset(layout().contentLeft + 4, 12));
+    await mouse.up();
+    await settle(tester);
+    expect(hidden(), [2]);
+    await mouse.moveTo(dots);
+    await mouse.down(dots);
+    await mouse.up();
+    await settle(tester);
+    expect(hidden(), isEmpty);
+    expect(widthOf(1), plain);
+  });
+
+  testWidgets('the pointer is a hand on the arrow', (tester) async {
+    await show(tester);
+    final mouse = await mouseAt(tester, arrowOf(1));
+    expect(cursor(), SystemMouseCursors.click);
+    await mouse.moveTo(arrowOf(2));
+    await tester.pump();
+    expect(cursor(), SystemMouseCursors.text);
+  });
+
+  testWidgets('what the mouse does is told after another view has come', (
+    tester,
+  ) async {
+    await show(tester);
+    final events = <EditorMouseEvent>[];
+    addTearDown(editor.mouseEvents.onDown.listen(events.add).dispose);
+    final other = editor.services.createText('x\n  y');
+    addTearDown(other.dispose);
+    editor.setText(other);
+    await settle(tester);
+    await tester.tapAt(arrowOf(1), kind: .mouse);
+    await settle(tester);
+    expect(events, hasLength(1));
+    expect(hidden(), [2]);
+  });
+}

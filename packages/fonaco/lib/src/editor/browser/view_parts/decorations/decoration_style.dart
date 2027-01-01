@@ -49,6 +49,65 @@ class const DecorationIcon(
   int get hashCode => Object.hash(icon, color, size);
 }
 
+/// The arrow in the margin that folds lines, or shows those that are folded.
+@immutable
+class const FoldingArrow({
+  required final bool isCollapsed,
+
+  /// Without one it has the color of the text.
+  final Color? color,
+}) {
+  /// It stands so much to the right of the middle.
+  static const double _indent = 2;
+
+  /// In sixteenths of its size, like the lines below.
+  static const double _clickableWidth = 10;
+  static const double _strokeWidth = 0.87;
+  static const _down = [Offset(3.4, 5.45), Offset(8, 9.95), Offset(12.6, 5.45)];
+  static const _right = [Offset(6.4, 3.4), Offset(10.9, 8), Offset(6.4, 12.6)];
+
+  static double _sizeFor(double fontSize) => 1.4 * fontSize;
+
+  /// From where to where the mouse is on it, in a lane of this [width].
+  static (double, double) extentIn(double width, {required double fontSize}) {
+    final own = _sizeFor(fontSize) * _clickableWidth / 16;
+    final left = _indent + math.max(0, (width - own) / 2);
+    return (left, left + own);
+  }
+
+  /// Paints it in the middle of [box].
+  void paint(
+    Canvas canvas,
+    Rect box, {
+    required double fontSize,
+    required Color color,
+  }) {
+    final scale = _sizeFor(fontSize) / 16;
+    final origin = box.center + Offset(_indent - 8 * scale, -8 * scale);
+    canvas.drawPath(
+      Path()..addPolygon([
+        for (final point in isCollapsed ? _right : _down)
+          origin + point * scale,
+      ], false),
+      Paint()
+        ..color = color
+        ..style = .stroke
+        ..strokeWidth = _strokeWidth * scale
+        ..strokeCap = .round
+        ..strokeJoin = .round,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is FoldingArrow &&
+      isCollapsed == other.isCollapsed &&
+      color == other.color;
+
+  @override
+  int get hashCode => Object.hash(isCollapsed, color);
+}
+
 /// How the box looks that a decoration has behind the text or in the margin.
 @immutable
 class const DecorationStyle({
@@ -80,6 +139,13 @@ class const DecorationStyle({
   /// How wide the box is, however wide the range is.
   final double? width,
   final DecorationIcon? icon,
+
+  /// Only between the number of a line and its text. The mouse is on the decoration
+  /// only where this is.
+  final FoldingArrow? arrow,
+
+  /// Whether the [arrow] is also seen while the mouse is not over the margin.
+  final bool showsArrowAlways = false,
 
   /// The look while what the user types does not come to the text, for a box behind the
   /// text. Without one it is always the same.
@@ -122,6 +188,8 @@ class const DecorationStyle({
     minWidth: math.max(minWidth, other.minWidth),
     width: other.width ?? width,
     icon: other.icon ?? icon,
+    arrow: other.arrow ?? arrow,
+    showsArrowAlways: showsArrowAlways || other.showsArrowAlways,
     withoutFocus: withoutFocus == null && other.withoutFocus == null
         ? null
         : (withoutFocus ?? this).merge(other.withoutFocus ?? other),
@@ -258,6 +326,8 @@ class const DecorationStyle({
       minWidth == other.minWidth &&
       width == other.width &&
       icon == other.icon &&
+      arrow == other.arrow &&
+      showsArrowAlways == other.showsArrowAlways &&
       withoutFocus == other.withoutFocus;
 
   @override
@@ -275,6 +345,8 @@ class const DecorationStyle({
     minWidth,
     width,
     icon,
+    arrow,
+    showsArrowAlways,
     withoutFocus,
   );
 }

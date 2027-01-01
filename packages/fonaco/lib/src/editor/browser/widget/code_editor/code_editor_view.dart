@@ -33,7 +33,8 @@ class const CodeEditorView({
 
   /// The look of the classes of decorations, in the text and in the numbers of the
   /// lines. It is asked when a line is drawn anew and by a change of the theme, but
-  /// not because it is another function.
+  /// not because it is another function. Those of the editor's own parts have a look
+  /// without it, see [contributedTextStyle].
   final PartStyle? Function(String className)? styleOfDecoration,
 
   /// The look of the boxes of decorations, by their class, asked at the same times.
@@ -245,9 +246,14 @@ class _CodeEditorViewState extends State<CodeEditorView> {
           overlayWidgets: _editor.overlayWidgets,
           glyphMarginWidgets: _editor.glyphMarginWidgets,
           editor: _editor,
+          mouseEvents: _editor.mouseEvents,
           // The widget can get others.
           styleOfDecoration: (className) =>
-              widget.styleOfDecoration?.call(className),
+              widget.styleOfDecoration?.call(className) ??
+              contributedTextStyle(
+                className,
+                _editor.services.themes.colorTheme,
+              ),
           boxStyleOfDecoration: (className) =>
               widget.boxStyleOfDecoration?.call(className) ??
               contributedBoxStyle(

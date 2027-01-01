@@ -7,8 +7,10 @@ import '../../../../base/common/async.dart';
 import '../../../../base/common/cancellation.dart';
 import '../../../../base/common/errors.dart';
 import '../../../../base/common/lifecycle.dart';
+import '../../../browser/controller/mouse_target.dart';
 import '../../../browser/editor_extensions.dart';
 import '../../../browser/stable_editor_scroll.dart';
+import '../../../browser/view/view_user_input_events.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/config/editor_options.dart';
 import '../../../common/core/position.dart';
@@ -146,6 +148,8 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
       }),
       _editor.onDidChangeCursor.listen((_) => _followCursor()),
       _hidden.onDidChange.listen(_hide),
+      _editor.mouseEvents.onDown.listen(_onMouseDown),
+      _editor.mouseEvents.onUp.listen(_onMouseUp),
     ]) {
       registerDisposable(listener);
     }
@@ -399,6 +403,101 @@ class _TextFolding(final CodeEditor _editor, final FoldingLimit _limit)
     ranges,
     source: FoldingController.contribution,
   );
+
+  // endregion
+
+  // region The mouse
+
+  /// What lies nearer to the numbers of the lines belongs to the signs of changed lines.
+  static const _spaceBeforeArrow = 4;
+
+  /// Where a button was pressed that folds or unfolds when it is let go there.
+  ({int lineNumber, bool isOnArrow})? _pressed;
+
+  void _onMouseDown(EditorMouseEvent event) {
+    _pressed = null;
+    if (event.input.button == .right) return;
+    final target = event.target;
+    final isOnArrow = target is MarginTarget;
+    if (switch (target) {
+      MarginTarget(part: .lineDecorations, :final offset) =>
+        offset - _editor.getOption(.layoutInfo).decorationsLeft >=
+            _spaceBeforeArrow,
+      EmptyTarget(isOutsideLines: false) =>
+        _hidden.hiddenRanges.isNotEmpty &&
+            _editor.getOption(.unfoldOnClickAfterEndOfLine),
+      TextTarget() => _hidden.hiddenRanges.isNotEmpty && _isAtLineEnd(target),
+      _ => false,
+    }) {
+      _pressed = (
+        lineNumber: target.range!.startLineNumber,
+        isOnArrow: isOnArrow,
+      );
+    }
+  }
+
+  bool _isAtLineEnd(MouseTarget target) => switch (target.range) {
+    Range(:final startLineNumber, :final startColumn) =>
+      startColumn == _text.getLineMaxColumn(startLineNumber),
+    null => false,
+  };
+
+  void _onMouseUp(EditorMouseEvent event) {
+    final EditorMouseEvent(:input, :target) = event;
+    final pressed = _pressed;
+    _pressed = null;
+    if (pressed == null) return;
+    final (:lineNumber, :isOnArrow) = pressed;
+    if (target.range?.startLineNumber != lineNumber ||
+        !switch (target) {
+          MarginTarget(part: .lineDecorations) when isOnArrow => true,
+          _ => !isOnArrow && _isAtLineEnd(target),
+        }) {
+      return;
+    }
+    final region = _model.getRegionAtLine(lineNumber);
+    if (region == null ||
+        region.startLineNumber != lineNumber ||
+        !isOnArrow && !region.isCollapsed) {
+      return;
+    }
+    _model.toggleCollapseState(
+      input.altKey
+          ? _findAround(region)
+          : input.shiftKey || input.button == .middle
+          ? _findWithin(region)
+          : [region],
+    );
+    if (!_isShown) return;
+    _editor.reveal(
+      Range.fromPositions(Position(lineNumber, 1)),
+      place: .centerIfOutsideViewport,
+    );
+  }
+
+  /// All others that [region] is not in and that are not in it: those that are folded, or
+  /// all if none is.
+  List<FoldingRegion> _findAround(FoldingRegion region) {
+    final others = _model.getRegionsInside(
+      null,
+      (other, _) => !other.isInside(region) && !region.isInside(other),
+    );
+    final folded = [
+      for (final other in others)
+        if (other.isCollapsed) other,
+    ];
+    return folded.isEmpty ? others : folded;
+  }
+
+  /// Those in [region] that are as it is, and the region itself to unfold it, or when all in
+  /// it are folded already.
+  List<FoldingRegion> _findWithin(FoldingRegion region) {
+    final inside = _model.getRegionsInside(
+      region,
+      (other, _) => other.isCollapsed == region.isCollapsed,
+    );
+    return [...inside, if (region.isCollapsed || inside.isEmpty) region];
+  }
 
   // endregion
 
