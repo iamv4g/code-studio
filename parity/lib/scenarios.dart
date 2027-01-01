@@ -22,6 +22,7 @@ import 'scenarios/color.dart';
 import 'scenarios/column_range.dart';
 import 'scenarios/comments.dart';
 import 'scenarios/completion_item_kinds.dart';
+import 'scenarios/completion_model.dart';
 import 'scenarios/cursor_commands.dart';
 import 'scenarios/cursor_configuration.dart';
 import 'scenarios/cursor_controller.dart';
@@ -179,6 +180,7 @@ const scenarios = <Scenario>[
   EventScenario(),
   GlobScenario(),
   FuzzyScoreScenario(),
+  CompletionModelScenario(),
   HierarchicalKindScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),

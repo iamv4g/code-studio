@@ -102,6 +102,20 @@ class PauseScheduler(
   }
 }
 
+/// Cuts work that takes long into slices, between which everything else has its turn.
+///
+/// Ask for [isOver] after some steps, and then wait for [rest].
+class TimeSlices({final Duration length = const Duration(milliseconds: 4)}) {
+  final Stopwatch _clock = Stopwatch()..start();
+
+  bool get isOver => _clock.elapsed >= length;
+
+  Future<void> rest() async {
+    await Future<void>.delayed(Duration.zero);
+    _clock.reset();
+  }
+}
+
 /// Calls a function when nothing more important is to be done, with the time
 /// that it may take. A function that takes more holds up the user. Disposing of
 /// the result cancels the call.

@@ -685,13 +685,13 @@ src/vs/editor/contrib/stickyScroll/browser/stickyScrollProvider.ts	tbd	todo	254
 src/vs/editor/contrib/stickyScroll/browser/stickyScrollWidget.ts	tbd	todo	578			
 src/vs/editor/contrib/structuralDiff/common/structuralDiff.contribution.ts	tbd	todo	33			
 src/vs/editor/contrib/structuralDiff/common/structuralDiff.ts	tbd	todo	315			
-src/vs/editor/contrib/suggest/browser/completionModel.ts	tbd	todo	283			
-src/vs/editor/contrib/suggest/browser/suggest.ts	tbd	todo	471			
+src/vs/editor/contrib/suggest/browser/completionModel.ts	donaco	verified	283	packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	packages/donaco/test/editor/contrib/suggest/test/browser/completion_model_test.dart	Looks at the items when somebody asks for them, in slices if the caller wants; port/notes/suggest.md
+src/vs/editor/contrib/suggest/browser/suggest.ts	donaco	verified	471	packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	packages/donaco/test/editor/contrib/suggest/test/browser/suggest_test.dart;packages/donaco/test/editor/contrib/suggest/test/browser/suggest_differences_test.dart	With suggest_item.dart and suggestion_sorter.dart. Without _executeCompletionItemProvider, a command for extensions; the context keys are in the controller; port/notes/suggest.md
 src/vs/editor/contrib/suggest/browser/suggestAlternatives.ts	tbd	todo	104			
 src/vs/editor/contrib/suggest/browser/suggestCommitCharacters.ts	tbd	todo	77			
 src/vs/editor/contrib/suggest/browser/suggestController.ts	tbd	todo	1150			
-src/vs/editor/contrib/suggest/browser/suggestInlineCompletions.ts	tbd	todo	246			
-src/vs/editor/contrib/suggest/browser/suggestMemory.ts	tbd	todo	310			
+src/vs/editor/contrib/suggest/browser/suggestInlineCompletions.ts	-	skip	246			A provider of inline completions, which are out of scope with the AI features
+src/vs/editor/contrib/suggest/browser/suggestMemory.ts	donaco	verified	310	packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	packages/donaco/test/editor/contrib/suggest/test/browser/suggest_memory_test.dart	port/notes/suggest.md
 src/vs/editor/contrib/suggest/browser/suggestModel.ts	tbd	todo	929			
 src/vs/editor/contrib/suggest/browser/suggestOvertypingCapturer.ts	tbd	todo	74			
 src/vs/editor/contrib/suggest/browser/suggestWidget.ts	tbd	todo	1116			
@@ -699,7 +699,7 @@ src/vs/editor/contrib/suggest/browser/suggestWidgetDetails.ts	tbd	todo	496
 src/vs/editor/contrib/suggest/browser/suggestWidgetRenderer.ts	tbd	todo	254			
 src/vs/editor/contrib/suggest/browser/suggestWidgetStatus.ts	tbd	todo	86			
 src/vs/editor/contrib/suggest/browser/wordContextKey.ts	tbd	todo	70			
-src/vs/editor/contrib/suggest/browser/wordDistance.ts	tbd	todo	80			
+src/vs/editor/contrib/suggest/browser/wordDistance.ts	donaco	verified	80	packages/donaco/lib/src/editor/contrib/suggest/browser/word_distance.dart	packages/donaco/test/editor/contrib/suggest/test/browser/word_distance_test.dart	With computeWordRanges of editorWebWorker.ts, in slices
 src/vs/editor/contrib/symbolIcons/browser/symbolIcons.ts	tbd	todo	124			
 src/vs/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.ts	tbd	todo	46			
 src/vs/editor/contrib/tokenization/browser/tokenization.ts	tbd	todo	34			
