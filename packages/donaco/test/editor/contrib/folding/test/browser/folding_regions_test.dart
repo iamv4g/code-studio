@@ -28,6 +28,16 @@ void main() {
     ]);
   });
 
+  test('a region knows what is in it', () {
+    final regions = create([(1, 5), (1, 3), (4, 5), (7, 8)]);
+    final inside = [
+      for (var i = 0; i < 4; i++)
+        for (var j = 0; j < 4; j++)
+          if (regions.toRegion(i).isInside(regions.toRegion(j))) (i, j),
+    ];
+    expect(inside, [(0, 0), (1, 0), (1, 1), (2, 0), (2, 2), (3, 3)]);
+  });
+
   test('all regions of one kind are folded', () {
     final regions = create(
       [(1, 2), (3, 4), (5, 6)],
