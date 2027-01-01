@@ -76,6 +76,7 @@ import { range } from './range.js';
 import { rangeMapping } from './rangeMapping.js';
 import { rect } from './rect.js';
 import { regex, regexScanner, regexSyntax } from './regex.js';
+import { replacePattern } from './replacePattern.js';
 import { rgba } from './rgba.js';
 import { scrollable } from './scrollable.js';
 import { selection } from './selection.js';
@@ -217,6 +218,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	regex,
 	regexScanner,
 	regexSyntax,
+	replacePattern,
 	rgba,
 	scrollable,
 	selection,
