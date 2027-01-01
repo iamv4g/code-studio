@@ -1,0 +1,17 @@
+# contrib/folding
+
+Which lines of a text can be folded, and which are.
+
+## Regions (`foldingRanges.ts`)
+
+- **No limit of 16,777,215 lines and none of 65,535 regions.** Upstream keeps two bits of its own in each line number and two bytes for a parent, and throws beyond that. A provider never gives so many, but with `foldingMaximumRegions` at 65,000 the regions that the user has made can come on top. Here the flags and the parents have lists of their own.
+- **`mergeWith` is upstream's `sanitizeAndMerge`.** It works on the regions themselves, not on a list of objects made of them.
+- **One class collects the regions of both providers,** `RegionCollector`. Upstream has one in each, which differ in the order of the regions and in the number of levels.
+- **`FoldingLimit` stands for upstream's `FoldingLimitReporter` and `RangesLimitReporter`.** It tells its listeners only when something is new.
+- **Regions that are deeper than the highest level of all are left out when there are too many,** also if nothing else is there. Upstream then gives back empty regions at a line 0 in their place. It takes more than 1000 spaces in front of a line.
+
+## Regions by indentation (`indentRangeProvider.ts`)
+
+- **The provider keeps the indentation of each line,** and whether a marker stands there. An edit brings only its own lines up to date, and if none of them has another indentation or marker the same regions are given back as the same object. Upstream reads the whole text again after each change. It costs four bytes for a line, 400 KB for 100,000 lines, only while folding is on and no language gives the regions.
+- **A large text is read in parts of 10,000 lines,** the first at once and the others when nothing else is to be done. So the first reading holds up no key, also not with markers, which take longest.
+- **An edit that the provider has not heard of yet** is seen by the version of the text: it then reads the whole text anew. This happens when a listener of the same edit asks for the regions before the provider is told.

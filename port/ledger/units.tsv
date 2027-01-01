@@ -524,9 +524,9 @@ src/vs/editor/contrib/floatingMenu/browser/floatingMenu.ts	tbd	todo	152
 src/vs/editor/contrib/folding/browser/folding.ts	tbd	todo	1326			
 src/vs/editor/contrib/folding/browser/foldingDecorations.ts	tbd	todo	167			
 src/vs/editor/contrib/folding/browser/foldingModel.ts	tbd	todo	603			
-src/vs/editor/contrib/folding/browser/foldingRanges.ts	tbd	todo	429			
+src/vs/editor/contrib/folding/browser/foldingRanges.ts	donaco	verified	429	packages/donaco/lib/src/editor/contrib/folding/browser/folding_ranges.dart	packages/donaco/test/editor/contrib/folding/test/browser/folding_ranges_test.dart;packages/donaco/test/editor/contrib/folding/test/browser/folding_regions_test.dart	Also the scenario foldingRegions; port/notes/folding.md
 src/vs/editor/contrib/folding/browser/hiddenRangeModel.ts	tbd	todo	150			
-src/vs/editor/contrib/folding/browser/indentRangeProvider.ts	tbd	todo	225			
+src/vs/editor/contrib/folding/browser/indentRangeProvider.ts	donaco	verified	225	packages/donaco/lib/src/editor/contrib/folding/browser/indent_range_provider.dart	packages/donaco/test/editor/contrib/folding/test/browser/indent_range_provider_test.dart;packages/donaco/test/editor/contrib/folding/test/browser/indent_fold_test.dart;packages/donaco/test/editor/contrib/folding/test/browser/indent_range_provider_cache_test.dart	Also the scenario foldingRegions; port/notes/folding.md
 src/vs/editor/contrib/folding/browser/syntaxRangeProvider.ts	tbd	todo	210			
 src/vs/editor/contrib/fontZoom/browser/fontZoom.ts	tbd	todo	58			
 src/vs/editor/contrib/format/browser/format.ts	tbd	todo	530			
