@@ -13,6 +13,7 @@ import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/core/position.dart';
 import '../../../common/core/range.dart';
 import '../../../common/core/selection.dart';
+import '../../../common/core/word_helper.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/language_feature_registry.dart';
 import '../../../common/languages.dart';
@@ -20,6 +21,7 @@ import '../../../common/model.dart';
 import '../../../common/text_model_events.dart';
 import '../../../common/view_model_event_dispatcher.dart';
 import 'highlight_decorations.dart';
+import 'near_places.dart';
 import 'textual_highlight_provider.dart';
 
 // region What the providers say
@@ -36,11 +38,22 @@ FutureOr<List<DocumentHighlight>?> getOccurrencesAtPosition(
   Position position,
   CancellationToken token, {
   required bool mergeProviders,
-}) {
-  FutureOr<List<DocumentHighlight>?> ask(IDocumentHighlightProvider provider) =>
-      provider.provideDocumentHighlights(model, position, token);
+}) => _askForOccurrences(
+  registry.ordered(model),
+  (provider) => provider.provideDocumentHighlights(model, position, token),
+  token,
+  mergeProviders: mergeProviders,
+);
 
-  final ordered = registry.ordered(model);
+FutureOr<List<DocumentHighlight>?> _askForOccurrences(
+  List<IDocumentHighlightProvider> ordered,
+  FutureOr<List<DocumentHighlight>?> Function(
+    IDocumentHighlightProvider provider,
+  )
+  ask,
+  CancellationToken token, {
+  required bool mergeProviders,
+}) {
   if (!mergeProviders) return _firstAnswer(ordered, ask, token);
 
   final others = [
@@ -79,9 +92,26 @@ getOccurrencesAcrossMultipleModels(
   Position position,
   CancellationToken token,
   List<ITextModel> otherModels,
-) => _firstAnswer(
+) => _askForOccurrencesInAll(
   registry.ordered(model),
-  (provider) => provider.provideMultiDocumentHighlights(model, position, [
+  (provider, others) =>
+      provider.provideMultiDocumentHighlights(model, position, others, token),
+  token,
+  otherModels,
+);
+
+FutureOr<Map<ResourceUri, List<DocumentHighlight>>?> _askForOccurrencesInAll(
+  List<IMultiDocumentHighlightProvider> ordered,
+  FutureOr<Map<ResourceUri, List<DocumentHighlight>>?> Function(
+    IMultiDocumentHighlightProvider provider,
+    List<ITextModel> otherModels,
+  )
+  ask,
+  CancellationToken token,
+  List<ITextModel> otherModels,
+) => _firstAnswer(
+  ordered,
+  (provider) => ask(provider, [
     for (final other in otherModels)
       if (shouldSynchronizeModel(other) &&
           provider.selector.score(
@@ -91,7 +121,7 @@ getOccurrencesAcrossMultipleModels(
               ) >
               0)
         other,
-  ], token),
+  ]),
   token,
 );
 
@@ -161,6 +191,19 @@ class _Search(
   Map<ResourceUri, List<DocumentHighlight>>? _found;
   final _marks = <ResourceUri, List<ModelDeltaDecoration>>{};
 
+  /// Where the word itself is looked for, as nobody knows more. Each editor does that
+  /// when it shows the marks, since it can depend on the lines that it shows.
+  Set<ITextModel> _textsWithWord = const {};
+  late String _wordText;
+
+  /// Whether some text has more places than can be marked.
+  bool _isCutOff = false;
+
+  void lookForWord(List<ITextModel> texts) {
+    _textsWithWord = {...texts};
+    _wordText = this.texts.first.getValueInRange(word);
+  }
+
   bool get isAnswered => _found != null;
   bool get isShown => isAnswered && delay == null;
 
@@ -197,18 +240,59 @@ class _Search(
     return true;
   }
 
-  List<ModelDeltaDecoration> marksIn(ITextModel text) =>
-      !isShown || !isFor(text)
-      ? const []
-      : _marks[text.uri] ??= [
-          for (final DocumentHighlight(:range, :kind)
-              in _found![text.uri] ?? const [])
-            ModelDeltaDecoration(
-              range: range,
-              options: HighlightDecorations.of(kind),
-            ),
-        ];
+  /// The marks for [editor]. Those of a text that are not all have the search with which
+  /// the others can be found.
+  _Marks marksIn(CodeEditor editor) {
+    final text = editor.text;
+    if (!isShown || !isFor(text)) return _noMarks;
+    final known = _marks[text.uri];
+    if (known != null) return (decorations: known, places: null, search: null);
+    if (!_textsWithWord.contains(text)) {
+      final decorations = _marks[text.uri] = [
+        for (final DocumentHighlight(:range, :kind)
+            in _found![text.uri] ?? const [])
+          ModelDeltaDecoration(
+            range: range,
+            options: HighlightDecorations.of(kind),
+          ),
+      ];
+      return (decorations: decorations, places: null, search: null);
+    }
+    final search = PlaceSearch(
+      text,
+      _wordText,
+      matchCase: true,
+      wordSeparators: kUsualWordSeparators,
+    );
+    final places = search.findNear(
+      editor.viewModel.partlyVisibleRanges,
+      editor.position,
+      hasMore: _isCutOff,
+    );
+    _isCutOff = !places.isComplete;
+    final decorations = [
+      for (final range in places.ranges)
+        ModelDeltaDecoration(
+          range: range,
+          options: HighlightDecorations.of(.text),
+        ),
+    ];
+    if (places.isComplete) _marks[text.uri] = decorations;
+    return (
+      decorations: decorations,
+      places: places,
+      search: places.isComplete ? null : search,
+    );
+  }
 }
+
+typedef _Marks = ({
+  List<ModelDeltaDecoration> decorations,
+  NearPlaces? places,
+  PlaceSearch? search,
+});
+
+const _Marks _noMarks = (decorations: [], places: null, search: null);
 
 /// The marks that all editors of an application show together: those for the one in which
 /// the user is.
@@ -283,10 +367,20 @@ class _SharedMarks._(final EditorServices _services) {
     final _Search(texts: [text, ...others], :token) = search;
     final position = editor.position;
     if (others.isNotEmpty) {
-      return getOccurrencesAcrossMultipleModels(
-        features.multiDocumentHighlight,
-        text,
-        position,
+      return _askForOccurrencesInAll(
+        features.multiDocumentHighlight.ordered(text),
+        (provider, others) {
+          if (provider is! TextualHighlightProvider) {
+            return provider.provideMultiDocumentHighlights(
+              text,
+              position,
+              others,
+              token,
+            );
+          }
+          search.lookForWord([text, ...others]);
+          return const {};
+        },
         token,
         others,
       );
@@ -295,10 +389,15 @@ class _SharedMarks._(final EditorServices _services) {
       List<DocumentHighlight>? highlights,
     ) => highlights == null ? null : {text.uri: highlights};
 
-    final answer = getOccurrencesAtPosition(
-      features.documentHighlight,
-      text,
-      position,
+    final answer = _askForOccurrences(
+      features.documentHighlight.ordered(text),
+      (provider) {
+        if (provider is! TextualHighlightProvider) {
+          return provider.provideDocumentHighlights(text, position, token);
+        }
+        search.lookForWord([text]);
+        return const [];
+      },
       token,
       mergeProviders: editor.getOption(.occurrencesHighlightFromAllProviders),
     );
@@ -375,6 +474,15 @@ class WordHighlighter(
 
   /// The decorations in the text that the editor shows.
   List<String> _shown = const [];
+
+  /// Looks for the places that [_shown] does not have. Null if it has all of them.
+  PlaceSearch? _search;
+  late final _watcher = registerDisposable(
+    NearPlacesWatcher(_editor, () {
+      // In a text that has changed they stay where they are, as all others.
+      if (_shared.search?.isFor(_editor.text) ?? false) _show();
+    }),
+  );
   bool _isMoving = false;
 
   bool get _isOff => _editor.getOption(.occurrencesHighlight) == .off;
@@ -532,12 +640,14 @@ class WordHighlighter(
       _marks.any((range) => range.containsPosition(position));
 
   void _show() {
-    final marks = _isOff || !_editor.hasOpenText
-        ? const <ModelDeltaDecoration>[]
-        : _shared.search?.marksIn(_editor.text) ?? const [];
-    if (_shown.isEmpty && marks.isEmpty) return;
+    final (:decorations, :places, :search) = _isOff || !_editor.hasOpenText
+        ? _noMarks
+        : _shared.search?.marksIn(_editor) ?? _noMarks;
+    _search = search;
+    _watcher.watch(places);
+    if (_shown.isEmpty && decorations.isEmpty) return;
     _editor.changeDecorations((accessor) {
-      _shown = accessor.deltaDecorations(_shown, marks);
+      _shown = accessor.deltaDecorations(_shown, decorations);
     });
   }
 
@@ -546,19 +656,30 @@ class WordHighlighter(
   bool get hasMarks => _shown.isNotEmpty;
 
   /// Brings the cursor to the next mark, or to the one before, and from the last one to
-  /// the first.
+  /// the first. If not all places are marked, it is the next place.
   void goToMark({required bool isNext}) {
-    final marks = _marks.toList()..sort(Range.compareRangesUsingStarts);
-    if (marks.isEmpty) return;
-    final index = _findMark(marks, _editor.position, isNext: isNext);
-    final target = marks[index];
-    final CodeEditor(:text, :services) = _editor;
+    if (!hasMarks) return;
+    final CodeEditor(:text, :services, :position) = _editor;
+    final Range target;
+    var number = '';
+    if (_search case final search?) {
+      final next = isNext
+          ? search.findNext(position)
+          : search.findPrevious(position);
+      if (next == null) return;
+      target = next;
+    } else {
+      final marks = _marks.toList()..sort(Range.compareRangesUsingStarts);
+      if (marks.isEmpty) return;
+      final index = _findMark(marks, position, isNext: isNext);
+      target = marks[index];
+      number = '${index + 1} of ${marks.length} ';
+    }
     final start = target.startPosition;
     final message = switch (text.getWordAtPosition(start)) {
       final word? =>
         '${text.getLineContent(start.lineNumber)}, '
-            '${index + 1} of ${marks.length} '
-            "for '${word.word}'",
+            "${number}for '${word.word}'",
       null => null,
     };
     _isMoving = true;

@@ -968,6 +968,47 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a larger editor marks more places at once', (tester) async {
+    final text = createText(List.filled(5000, 'one').join('\n'));
+    final (a, b) = (create(null)..setText(text), create(null)..setText(text));
+    Future<void> showWith(double height) => show(tester, [
+      for (final editor in [a, b])
+        Align(
+          alignment: .topLeft,
+          child: SizedBox(
+            height: height,
+            child: CodeEditorView(editor: editor),
+          ),
+        ),
+    ]);
+    List<int> marks(CodeEditor editor) => [
+      for (final ModelDecoration(:options, :range) in text.getAllDecorations(
+        ownerId: editor.id,
+      ))
+        if (options.className == 'selectionHighlight') range.startLineNumber,
+    ]..sort();
+
+    await showWith(48);
+    for (final editor in [a, b]) {
+      editor.selection = const Selection(1, 1, 1, 4);
+      expect(marks(editor).last, 999);
+      editor.scrollTo(top: 24.0 * 996);
+      expect(marks(editor).last, 999);
+    }
+    await tester.pump();
+    await showWith(200);
+    expect(tester.takeException(), isNull);
+    for (final editor in [a, b]) {
+      expect(marks(editor).last, greaterThan(1006));
+    }
+    for (final viewport in tester.widgetList<EditorViewport>(
+      find.byType(EditorViewport),
+    )) {
+      expect(viewport.view.needsRender, isFalse);
+    }
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('who hears of its size can close the text', (tester) async {
     final errors = expectReportedErrors();
     addTearDown(() => tester.pumpWidget(const SizedBox()));

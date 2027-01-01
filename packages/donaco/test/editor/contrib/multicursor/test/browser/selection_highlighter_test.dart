@@ -75,6 +75,53 @@ void main() {
       expect(marks(editor), [(1, 5), (2, 2), (2, 6)]);
     });
 
+    test('are those around the lines in view if there are too many', () {
+      final editor = create(List.filled(3000, 'foo Foo').join('\n'))
+        ..selection = const Selection(3, 1, 3, 4);
+      void showLine(int line) => editor.scrollTo(
+        top: editor.viewModel.viewLayout
+            .getVerticalOffsetForLineNumber(line)
+            .toDouble(),
+      );
+      // 999 with the selected one
+      expect(marks(editor), hasLength(998));
+      expect(marks(editor).last, (500, 1));
+      expect(changesIn(editor, () => showLine(400)), 0);
+      expect(changesIn(editor, () => showLine(2001)), 1);
+      expect(marks(editor), hasLength(999));
+      expect(marks(editor).first, (1756, 5));
+      expect(marks(editor).last, (2255, 5));
+
+      // The selected place is not in a mark when it comes back.
+      showLine(1);
+      expect(marks(editor), hasLength(998));
+      expect(marks(editor), isNot(contains((3, 1))));
+      editor.selection = const Selection(3, 1, 3, 1);
+      expect(marks(editor), isEmpty);
+      showLine(2001);
+      expect(marks(editor), isEmpty);
+    });
+
+    test('around the lines in view wait for the pause after a change', () {
+      withTimers((timers) {
+        final editor = create(List.filled(3000, 'foo bar').join('\n'))
+          ..selection = const Selection(3, 1, 3, 4);
+        editor.text.applyEdits([
+          const .new(range: Range(2001, 1, 2001, 4), text: 'baz'),
+        ]);
+        editor.scrollTo(
+          top: editor.viewModel.viewLayout
+              .getVerticalOffsetForLineNumber(1999)
+              .toDouble(),
+        );
+        expect(marks(editor).last, (999, 1));
+        timers.elapse(300);
+        expect(marks(editor), contains((2000, 1)));
+        expect(marks(editor), isNot(contains((2001, 1))));
+        expect(timers.activeCount, 0);
+      });
+    });
+
     test('are only those of whole words after the word at a cursor', () {
       final editor = create('foo Foo\nxfoo foo')
         ..selection = const Selection(1, 2, 1, 2);

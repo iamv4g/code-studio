@@ -821,12 +821,8 @@ class ViewModel({
   void visibleLinesStabilized() => _tellVisibleLines(stabilized: true);
 
   void _tellVisibleLines({required bool stabilized}) {
-    final PartialViewLinesViewportData(:startLineNumber, :endLineNumber) =
-        viewLayout.getLinesViewportData();
     _attachedView.setVisibleLines([
-      for (final Range(:startLineNumber, :endLineNumber) in _toVisibleRanges(
-        _getLinesRange(startLineNumber, endLineNumber),
-      ))
+      for (final Range(:startLineNumber, :endLineNumber) in partlyVisibleRanges)
         (startLineNumber: startLineNumber, endLineNumber: endLineNumber),
     ], stabilized: stabilized);
   }
@@ -872,6 +868,13 @@ class ViewModel({
 
   /// The parts of the text that can be seen as a whole.
   List<Range> get visibleRanges => _toVisibleRanges(completelyVisibleViewRange);
+
+  /// The parts of the text of which something can be seen.
+  List<Range> get partlyVisibleRanges {
+    final PartialViewLinesViewportData(:startLineNumber, :endLineNumber) =
+        viewLayout.getLinesViewportData();
+    return _toVisibleRanges(_getLinesRange(startLineNumber, endLineNumber));
+  }
 
   /// [visibleRanges] with about as many lines above and below.
   List<Range> get visibleRangesPlusViewportAboveBelow {
