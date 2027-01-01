@@ -41,17 +41,18 @@ EditorServices createTestServices({
 
 void _say(String message) {}
 
-/// A real editor on [text] with its contributions, for the rest of the test. In view
-/// are [linesInView] lines.
+/// A real editor on [text], or on [model], with its contributions, for the rest of the
+/// test. In view are [linesInView] lines.
 CodeEditor createWholeEditor(
   String text, {
   EditorServices? services,
   EditorOptions? options,
   int linesInView = 10,
   String language = kPlaintextLanguageId,
+  ITextModel? model,
 }) {
   services ??= createTestServices();
-  final model = services.createText(text, language: language);
+  model ??= services.createText(text, language: language);
   final editor = CodeEditor(services, text: model, options: options);
   editor.configuration.environment = EditorEnvironment(
     width: 500,
@@ -59,7 +60,7 @@ CodeEditor createWholeEditor(
   );
   addTearDown(() {
     editor.dispose();
-    model.dispose();
+    model!.dispose();
   });
   return editor;
 }

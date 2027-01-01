@@ -243,6 +243,33 @@ const _kSettable = <EditorOption<Object?>, (Object?, Object?, Object?)>{
     ),
     {'selectLeadingAndTrailingWhitespace': false, 'selectSubwords': false},
   ),
+  .find: (
+    EditorFindOptions(),
+    EditorFindOptions(
+      cursorMoveOnType: false,
+      findOnType: false,
+      seedSearchStringFromSelection: .selection,
+      autoFindInSelection: .multiline,
+      globalFindClipboard: true,
+      addExtraSpaceOnTop: false,
+      loop: false,
+      closeOnResult: true,
+      history: .never,
+      replaceHistory: .never,
+    ),
+    {
+      'cursorMoveOnType': false,
+      'findOnType': false,
+      'seedSearchStringFromSelection': 'selection',
+      'autoFindInSelection': 'multiline',
+      'globalFindClipboard': true,
+      'addExtraSpaceOnTop': false,
+      'loop': false,
+      'closeOnResult': true,
+      'history': 'never',
+      'replaceHistory': 'never',
+    },
+  ),
   .quickSuggestions: (
     EditorQuickSuggestionsOptions(),
     EditorQuickSuggestionsOptions(other: .off, comments: .on, strings: .inline),
@@ -490,6 +517,18 @@ final _allSet = EditorOptions(
   smartSelect: const EditorSmartSelectOptions(
     selectLeadingAndTrailingWhitespace: false,
     selectSubwords: false,
+  ),
+  find: const EditorFindOptions(
+    cursorMoveOnType: false,
+    findOnType: false,
+    seedSearchStringFromSelection: .selection,
+    autoFindInSelection: .multiline,
+    globalFindClipboard: true,
+    addExtraSpaceOnTop: false,
+    loop: false,
+    closeOnResult: true,
+    history: .never,
+    replaceHistory: .never,
   ),
   quickSuggestions: const EditorQuickSuggestionsOptions(
     other: .off,
@@ -1484,6 +1523,36 @@ void main() {
         (it) => it.selectSubwords,
       ),
     ], (value) => EditorOptions(smartSelect: value));
+    check<EditorFindOptions>(.find, [
+      (
+        const EditorFindOptions(cursorMoveOnType: false),
+        (it) => it.cursorMoveOnType,
+      ),
+      (const EditorFindOptions(findOnType: false), (it) => it.findOnType),
+      (
+        const EditorFindOptions(seedSearchStringFromSelection: .never),
+        (it) => it.seedSearchStringFromSelection,
+      ),
+      (
+        const EditorFindOptions(autoFindInSelection: .always),
+        (it) => it.autoFindInSelection,
+      ),
+      (
+        const EditorFindOptions(globalFindClipboard: true),
+        (it) => it.globalFindClipboard,
+      ),
+      (
+        const EditorFindOptions(addExtraSpaceOnTop: false),
+        (it) => it.addExtraSpaceOnTop,
+      ),
+      (const EditorFindOptions(loop: false), (it) => it.loop),
+      (const EditorFindOptions(closeOnResult: true), (it) => it.closeOnResult),
+      (const EditorFindOptions(history: .never), (it) => it.history),
+      (
+        const EditorFindOptions(replaceHistory: .never),
+        (it) => it.replaceHistory,
+      ),
+    ], (value) => EditorOptions(find: value));
     check<EditorQuickSuggestionsOptions>(.quickSuggestions, [
       (const EditorQuickSuggestionsOptions(other: .off), (it) => it.other),
       (
