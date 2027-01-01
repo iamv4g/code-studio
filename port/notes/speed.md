@@ -71,7 +71,6 @@ For a round at the end of stage 3, on a text model with real tokens and brackets
 - **Opening a small file, on the web,** takes 1.1 times as long, see "Whole actions". A large file opens as fast as in upstream or faster. What a user would gain most from is a tree that is only built as far as the view needs it: all of the first tree of 100000 lines is built for the first 50. It was not tried. A bracket is red if its partner is missing, so that such a tree has to go on until the pairs of the view are closed, and edits have to meet a tree without an end.
 - **To replace a few decorations among many others,** 1.2 to 1.4 times as long on the VM and 1.1 to 1.2 times on the web. To fill the interval tree one by one takes 1.2 to 1.3 times as long on both sides, and this is a part of it. Many at once go through the tree in one pass, see "Decorations". To find a text and mark its 10 matches in 100 lines takes 1.7 times as long on the VM and 1.3 on the web, 3 and 1 µs more. In 100000 lines, with 10000 matches, it takes 0.8 to 1.0 times as long on the VM and 0.6 on the web, see "The marks of the find box".
 - **A search with many matches, on the VM:** each match costs a call of the regular expression, 0.35 to 0.5 µs, however plain the text is, while the text between the matches costs 0.15 ns for each character. In the profile of "find a text and mark the matches" these calls are 36 to 40% of the whole time. Two searches in Dart were tried in a small program on 2026-12-25, with 100 and 10000 lines, and left. One that skips ahead by the length of the word took 0.53 to 0.62 times as long for "compute", which is in each tenth line, but 4 to 8 times for a word that is not there, and 1.8 to 7 times on the web. `String.indexOf` took 1.8 to 4.6 times as long for "compute" and up to 63 times for a word that is not there. A single character is found without the expression, see [model.md](model.md), "Search"; its places take 0.6 to 0.9 times as long as upstream. No profile of the rest yet.
-- **An expression in the find box** takes 2.3 times as long on the VM and 1.5 times on the web in 100000 lines, 21 ms for a letter in the box and not 9, see "The find box". It is looked for in one line after the other, as upstream does, and on the VM 100000 calls of `RegExp` take 16 ms. One call for the whole text takes 3 ms and finds the same if nothing in the expression can match a line break: then `\s` would have to be `[^\S\n]`, `[^a]` to be `[^a\n]`, and `^` and `$` to look for the line breaks. Not tried yet.
 - **To find the places of a letter, on the web:** 0.6 times as long as upstream in 100000 lines, but 1.1 times in 100 lines, 2 µs more, and 1.7 times in a line of 100000 characters, 0.16 ms more. In the profile of the long line no single part stands out: `indexOf` takes 17% of the time, the loop over the forms with the calls around it 25%, garbage 12%, and the rest goes into the ranges and the matches.
 - **To replace many matches and undo it, on the web:** 1.04 to 1.08 times as long as upstream with 10000 matches in 100000 lines and 1.16 with Vietnamese. It was 1.92 and 1.94 before the texts of an undo step were read with less work, and 1.16 and 1.48 before a change counted its line endings once. In the profile from before that last step, 36% go into bringing the tree of the brackets up to date, as in upstream, 14% into garbage, and up to 12% into writing and reading the texts of the undo step.
 - **The last element of the undo stack, on the VM,** takes 2 times as long, 11 ns, see "Undo".
@@ -1022,7 +1021,7 @@ The rows of `user_actions` that search, on 2026-12-26, 3 runs, load 3 to 7, `de1
 
 ### The find box
 
-The program is `find_model`: what each action in the box does to the editor, without the drawing. One action is two searches where the name has two, and one line of ten has the word. On 2026-12-31, 1 run, on the M1; the four rows with "replace" on an M1 Pro, load 3.
+The program is `find_model`: what each action in the box does to the editor, without the drawing. One action is two searches where the name has two, and one line of ten has the word. On 2026-12-31, 1 run, on the M1; the rows with "replace" and with a regular expression on an M1 Pro, load 3.
 
 | | Upstream, ns | AOT | Web |
 |---|---:|---:|---:|
@@ -1030,7 +1029,7 @@ The program is `find_model`: what each action in the box does to the editor, wit
 | 100 lines: look for value, then value1 | 23739 | 0.93 | 1.44 |
 | 100 lines: look for c, then co | 34446 | 1.07 | 1.42 |
 | 100 lines: look for a word that is not there | 3222 | 1.87 | 1.51 |
-| 100 lines: look for a regular expression | 23777 | 2.11 | 1.80 |
+| 100 lines: look for a regular expression | 24603 | 0.85 | 1.10 |
 | 100 lines: the next match | 2874 | 0.79 | 1.33 |
 | 100 lines: the match before | 2858 | 0.80 | 1.35 |
 | 100 lines: a letter in the text | 49807 | 0.62 | 0.74 |
@@ -1040,14 +1039,15 @@ The program is `find_model`: what each action in the box does to the editor, wit
 | 100000 lines: look for value, then value1 | 22662604 | 0.74 | 0.82 |
 | 100000 lines: look for c, then co | 22062812 | 0.80 | 0.70 |
 | 100000 lines: look for a word that is not there | 447406 | 11.16 | 0.97 |
-| 100000 lines: look for a regular expression | 18934980 | 2.27 | 1.52 |
+| 100000 lines: look for a regular expression | 18504271 | 0.77 | 0.45 |
 | 100000 lines: the next match | 176681 | 0.02 | 0.03 |
 | 100000 lines: the match before | 219362 | 0.01 | 0.03 |
 | 100000 lines: a letter in the text | 12899347 | 0.89 | 0.58 |
 | 100000 lines: replace one, undo | 15227021 | 0.84 | 0.48 |
 | 100000 lines: replace all, undo | 279508917 | 0.42 | 0.60 |
 
-- **In 100 lines a search takes up to 1.9 times as long, an expression 2.1 times.** That is 25 µs at most for a letter in the box. `ReplacePattern`, the marks and the list of matches are made anew for each, and on the VM each match costs a call of `RegExp`, see "Open".
+- **In 100 lines a search takes up to 1.9 times as long.** For two searches that is 5 µs more at most on the VM and 15 on the web. `ReplacePattern`, the marks and the list of matches are made anew for each, and on the VM each match costs a call of `RegExp`, see "Open".
+- **An expression is looked for in one pass over the text,** see [model.md](model.md), "Search". Line by line, as upstream does it, it took 2.3 times as long on the VM and 1.5 times on the web in 100000 lines: there 100000 calls of `RegExp` cost 16 ms, one call for each match 3 ms.
 - **A word that is not there, on the VM:** 2.5 ms for a search in 2.6 MB, upstream 0.2. All of it is `RegExp`, whose time depends on the word: 1.6 ns for each character with `computers`, whose first letters are in each tenth line, 0.14 ns with `qqqq`. A search in Dart that skips by the length of the word took 0.6 ns with the first and 1.3 with the second.
 - **Replace All with the faster edits of `perf/many-edits`**, tried together: 0.27 in place of 0.42 on the VM, 0.30 in place of 0.60 on the web, for 10000 matches in 100000 lines.
 

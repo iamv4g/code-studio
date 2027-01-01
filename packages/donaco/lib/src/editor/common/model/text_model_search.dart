@@ -7,6 +7,7 @@ import '../core/position.dart';
 import '../core/range.dart';
 import '../core/word_character_classifier.dart';
 import '../model.dart';
+import 'line_expression_search.dart';
 
 /// How many matches a search backward over several lines looks at, divided by
 /// 10.
@@ -274,6 +275,19 @@ class const TextModelSearch(final ITextModel _model) {
   }) {
     final Range(:startLineNumber, :startColumn, :endLineNumber, :endColumn) =
         searchRange;
+    final atOnce =
+        LineExpressionSearch.of(
+          _model,
+          searchData.regex,
+          lineCount: endLineNumber - startLineNumber + 1,
+        )?.find(
+          searchRange,
+          searchData.wordSeparators,
+          captureMatches: captureMatches,
+          limit: limitResultCount,
+        );
+    if (atOnce != null) return atOnce;
+
     final searcher = Searcher(searchData.wordSeparators, searchData.regex);
     final result = <FindMatch>[];
 
@@ -285,7 +299,6 @@ class const TextModelSearch(final ITextModel _model) {
       final line = _model.getLineContent(lineNumber);
       final deltaOffset = lineNumber == startLineNumber ? startColumn - 1 : 0;
       _findMatchesInLine(
-        searchData,
         searcher,
         line.substring(
           deltaOffset,
@@ -305,7 +318,6 @@ class const TextModelSearch(final ITextModel _model) {
   }
 
   void _findMatchesInLine(
-    SearchData searchData,
     Searcher searcher,
     String text,
     int lineNumber,
@@ -320,25 +332,6 @@ class const TextModelSearch(final ITextModel _model) {
       lineNumber,
       end + 1 + deltaOffset,
     );
-
-    if (searchData.simpleSearch case final searchString? when !captureMatches) {
-      final wordSeparators = searchData.wordSeparators;
-      final searchLength = searchString.length;
-      for (
-        var index = text.indexOf(searchString);
-        index != -1;
-        index = text.indexOf(searchString, index + searchLength)
-      ) {
-        if (wordSeparators == null ||
-            isValidMatch(wordSeparators, text, index, searchLength)) {
-          result.add(FindMatch(rangeOf(index, index + searchLength), null));
-          if (result.length >= limitResultCount) {
-            return;
-          }
-        }
-      }
-      return;
-    }
 
     // Reset regex to search from the beginning
     searcher.reset(0);
