@@ -603,7 +603,7 @@ src/vs/editor/contrib/folding/browser/folding.ts	FoldingArguments	value	FoldingA
 src/vs/editor/contrib/folding/browser/folding.ts	FoldingLimitReporter	merged	FoldingLimit	Only the class RangesLimitReporter is one.
 src/vs/editor/contrib/folding/browser/folding.ts	FoldingStateMemento	value	FoldingViewState	Without lineCount and provider, which nobody reads.
 src/vs/editor/contrib/folding/browser/folding.ts	RangeProvider	contract	IRegionProvider	
-src/vs/editor/contrib/folding/browser/folding.ts	SelectedLines	value	SelectedLines	
+src/vs/editor/contrib/folding/browser/folding.ts	SelectedLines	value	SelectedLines	Only toSelectedLines makes one, of the selections of an editor.
 src/vs/editor/contrib/folding/browser/foldingModel.ts	FoldingModelChangeEvent	omitted		The event says nothing. No file of upstream that we have reads collapseStateChanged.
 src/vs/editor/contrib/folding/browser/foldingModel.ts	IDecorationProvider	contract	IDecorationProvider	
 src/vs/editor/contrib/folding/browser/foldingModel.ts	ILineMemento	value	FoldMemento	
