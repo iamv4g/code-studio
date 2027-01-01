@@ -79,6 +79,7 @@ import { rect } from './rect.js';
 import { regex, regexScanner, regexSyntax } from './regex.js';
 import { findController } from './findController.js';
 import { findModel } from './findModel.js';
+import { foldingModel } from './foldingModel.js';
 import { foldingRegions } from './foldingRegions.js';
 import { replacePattern } from './replacePattern.js';
 import { rgba } from './rgba.js';
@@ -227,6 +228,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	regexSyntax,
 	findController,
 	findModel,
+	foldingModel,
 	foldingRegions,
 	replacePattern,
 	rgba,
