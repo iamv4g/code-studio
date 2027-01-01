@@ -1757,17 +1757,24 @@ void main() {
     });
   });
 
-  test('a text that is too long for a RegExp finds nothing', () {
-    for (final (length, isNone) in [(16001, false), (100000, true)]) {
+  test('a long text is found until it is too long for a RegExp', () {
+    for (final (length, isFound) in [(20000, true), (100000, false)]) {
+      final text = 'ab' * (length ~/ 2);
+      final model = createTextModel('x${text.toUpperCase()}');
       for (final isRegex in [true, false]) {
-        final data = SearchParams(
-          'ab' * (length ~/ 2),
+        final matches = model.findMatches(
+          text,
           isRegex: isRegex,
           matchCase: false,
           wordSeparators: null,
-        ).parseSearchRequest();
-        expect(data == null, isNone);
+          captureMatches: false,
+        );
+        expect(
+          [for (final match in matches) match.range],
+          [if (isFound) Range(1, 2, 1, length + 2)],
+        );
       }
+      model.dispose();
     }
   });
 
