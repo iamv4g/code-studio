@@ -17,6 +17,17 @@ void main() {
     expect([for (var i = 0; i < 3; i++) regions.getParentIndex(i)], [-1, 0, 0]);
   });
 
+  test('a region hides its lines but the first', () {
+    final region = create([(1, 2), (4, 6)]).toRegion(1);
+    expect([3, 4, 5, 6, 7].map(region.hidesLine), [
+      false,
+      false,
+      true,
+      true,
+      false,
+    ]);
+  });
+
   test('all regions of one kind are folded', () {
     final regions = create(
       [(1, 2), (3, 4), (5, 6)],
