@@ -594,6 +594,12 @@ const wideEnough = document.createElement('style');
 wideEnough.textContent = '.monaco-editor.hc-black .has-selection .cursor, .monaco-editor.hc-light .has-selection .cursor { min-width: 3px; }';
 document.head.appendChild(wideEnough);
 
+// The mouse of the browser can be in the corner of the page, as it seems to be on Linux, and so over the margin of an
+// editor. Then all arrows that fold lines are seen. The port has no mouse there, and what it changes is not compared.
+const withoutMouse = document.createElement('style');
+withoutMouse.textContent = '.monaco-editor .margin-view-overlays:hover .codicon:is(.codicon-folding-expanded, .codicon-folding-manual-expanded):not(.alwaysShowFoldIcons) { opacity: 0; }';
+document.head.append(withoutMouse);
+
 // When the text scrolls while VS Code makes a frame, what is behind the lines was
 // prepared for those in view before, and is painted at others. The port prepares
 // it again, see port/notes/view.md.
