@@ -27,6 +27,7 @@ EditorServices createTestServices({
   INotificationService? notifications,
   LanguageFeatures? languageFeatures,
   SnippetEnvironment? snippetEnvironment,
+  IEditorClipboard? clipboard,
 }) {
   final font = _Font();
   themes ??= TestThemeService();
@@ -34,7 +35,7 @@ EditorServices createTestServices({
     fontMeasurements: font,
     themes: themes,
     scheduleAtNextAnimationFrame: (_) => Disposable.none,
-    clipboard: TestClipboard(),
+    clipboard: clipboard ?? TestClipboard(),
     announce: announce,
     contributions: contributions,
     findClipboard: findClipboard,

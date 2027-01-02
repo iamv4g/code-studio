@@ -1095,6 +1095,8 @@ packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_controller.dart	f
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: 0 => 1 #4	No expression finds its end with one step: each has three at least.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: false => true #2	The result only gets longer, and run drops one that is too long. To stop at once saves time and memory.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_session.dart	placesLeft: 0 => 1 #1	Only before the snippets are in the text. SnippetController.finish asks isInSnippet before it goes on, which is false then.
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	_hasShownItems: false => true #1	The first trigger of a model is not a retrigger, which only follows a list, and sets it before anybody reads it
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	_slice: 4 => 5 #1	The length of a slice: what the list has in the end is the same
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_hasPreselect: false => true #1	Then the memory looks for an item to preselect and finds none; the list is the same
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_invalid: 1 => 2 #1	Any number that is no place in the list of origins does
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	prepare: clock.elapsed >= time => clock.elapsed > time #1	A clock that is read a microsecond later
@@ -1111,6 +1113,8 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_item.dart	charact
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	_countBest: 0 => 1 #2	If the first two differ none counts, and the first one comes out, as with one that counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: false => true #1	Then it looks at the items, and finds none of which one was taken
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: lengths[kind.index] & _bitOf(label) => lengths[kind.index] | _bitOf(label) #1	Then it looks each label up; the bits only spare that
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	_sliceInKey: 2 => 3 #1	The length of a slice: what the list has in the end is the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	_ask: false => true #1	It counts only if the cursor is before where the list was asked for, and going there has ended the list by then
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: 0 => 1 #2	The depth counts for texts only, and this part is divided by kinds
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: length >= _itemsBetweenLooks => length > _itemsBetweenLooks #1	A part of that length is divided at once then, which is the same work
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: untilLook <= 0 => untilLook < 0 #1	One item more or less before the next look at the clock

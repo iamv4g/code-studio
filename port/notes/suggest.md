@@ -41,3 +41,14 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 
 - **There are three distances.** Upstream counts the pairs of brackets, but ends at the innermost pair if the word is not inside of it, so that all words beside it are equally far.
 - The words between the brackets are read in slices, upstream in its worker. Without the option `suggest.localityBonus`, which is off, nothing is read.
+
+## While the user types (`suggestModel.ts`)
+
+- **An answer belongs to its request.** Everything of a list is in one `_Session`, and what comes for another one is disposed of. Upstream looks only whether some list is wanted when it had to wait for the clipboard, so that an old list can replace a newer one.
+- **The clipboard holds up nothing for more than half a second.** If it does not answer, or may not be read, the snippet gets no text from it. Upstream shows no list at all then.
+- **A long list is filtered in slices of 4 ms, of which the one within the key has 2.** A letter that comes in between begins anew, and what fitted last stays until then. Who takes an item calls `finishFilter` first.
+- **No timer runs if no provider knows the language.** Upstream waits, and then finds nobody.
+- **The snippets that count are those of now.** Upstream notes who gives them when another provider comes or goes.
+- `quickSuggestions` can be `offWhenInlineCompletions`. There are no inline completions here, so that it is the same as `on`.
+- **With another language or text the cursor is taken anew.** Upstream goes on comparing with where it was before, so that the next Backspace can look like typing.
+- The scenario `suggestModel` lets a user type, delete, compose, move and undo in both editors, with providers that answer now, late, with nothing or with an error.

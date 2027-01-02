@@ -635,6 +635,10 @@ src/vs/editor/contrib/suggest/browser/suggest.ts	ISuggestItemPreselector	omitted
 src/vs/editor/contrib/suggest/browser/suggest.ts	SuggestController	omitted		What one function needs of the controller, to avoid a circle of imports.
 src/vs/editor/contrib/suggest/browser/suggestMemory.ts	ISuggestMemoryService	omitted		SuggestMemory is the class itself. What an application replaces is ISuggestMemoryStorage.
 src/vs/editor/contrib/suggest/browser/suggestMemory.ts	MemItem	omitted		A private record of suggest_memory.dart.
+src/vs/editor/contrib/suggest/browser/suggestModel.ts	ICancelEvent	omitted		A record with isRetrigger
+src/vs/editor/contrib/suggest/browser/suggestModel.ts	ISuggestEvent	omitted		The record SuggestedEvent
+src/vs/editor/contrib/suggest/browser/suggestModel.ts	ITriggerEvent	omitted		The event has the SuggestTrigger
+src/vs/editor/contrib/suggest/browser/suggestModel.ts	SuggestTriggerOptions	omitted		The class SuggestTrigger, with the completionOptions in it
 src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IOccurenceAtPositionRequest	omitted		Implemented by one abstract class with a subclass for one text and one for several; here _SharedMarks asks for both, and _Search has what is looked for and its token. Nobody calls isValid.
 src/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.ts	IWordHighlighterQuery	omitted		The last place that was asked about, for all editors. _Search keeps the word and the texts as long as the marks are there.
 src/vs/editor/contrib/wordOperations/browser/wordOperations.ts	DeleteWordOptions	omitted		The parameters of the constructor of `DeleteWordCommand` and of the classes below it.
