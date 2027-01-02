@@ -183,9 +183,7 @@ class FuzzyPattern(
     if (at == i - start || _beginsUpperCase(word, wordLow, at)) {
       return text.codeUnitAt(i) == word.codeUnitAt(at) ? 7 : 5;
     }
-    return _beginsSeparators(wordLow, at) || _isAfterSeparator(wordLow, at)
-        ? 5
-        : 1;
+    return _isSeparator(wordLow, at) || _isAfterSeparator(wordLow, at) ? 5 : 1;
   }
 
   /// The score of [_match], without the way there.
@@ -368,10 +366,9 @@ class FuzzyPattern(
     var run = 0;
     while (row >= 1) {
       var matched = column;
-      while (matched >= 1) {
-        final arrow = arrows[row * _width + matched];
-        if (arrow == 0) break;
-        matched -= arrow;
+      // The way into a row is always a match.
+      while (arrows[row * _width + matched] != 0) {
+        matched -= arrows[row * _width + matched];
       }
       // More characters beside each other, if the way back finds them.
       if (run > 1 &&
@@ -417,9 +414,6 @@ bool _isUpperCase(String word, String low, int at) =>
 bool _beginsUpperCase(String word, String low, int at) =>
     _isUpperCase(word, low, at) &&
     (at == 0 || !_isUpperCase(word, low, at - 1));
-
-bool _beginsSeparators(String low, int at) =>
-    _isSeparator(low, at) && (at == 0 || !_isSeparator(low, at - 1));
 
 bool _isAfterSeparator(String low, int at) =>
     at > 0 &&

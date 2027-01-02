@@ -911,6 +911,26 @@ packages/donaco/lib/src/base/common/collation.dart	_isAlone: index == text.lengt
 packages/donaco/lib/src/base/common/collation.dart	_readParts: i - firstMark => i + firstMark #1	Fewer than two marks are then sorted as well, or none, which changes nothing. Only the time differs.
 packages/donaco/lib/src/base/common/collation.dart	_readParts: i - firstMark > 1 => i - firstMark >= 1 #1	One mark is then sorted as well, which changes nothing. Only the time differs.
 packages/donaco/lib/src/base/common/collation.dart	_findRun: 1 => 2 #4	The answer is then -2 for a character without a run. Only _Reader.next asks runOf, and it looks whether the answer is below 0.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #1	For the first character of the pattern nobody reads it, and each row sets it.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #2	The first character is somewhere in the word, and its place sets it.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #3	The first character is somewhere in the word, and its place sets it.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #6	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #7	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #8	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #9	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #10	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 0 => 1 #11	Each row begins at a place that has the character. There the way from above is always taken, and sets this.
+packages/donaco/lib/src/base/common/filters.dart	_score: 1 => 2 #1	One place more, and the loop ends there: behind the last match comes a cell without one, and after it nothing changes.
+packages/donaco/lib/src/base/common/filters.dart	_score: at > to => at >= to #1	The last place has the character, and the condition around it is for places without it.
+packages/donaco/lib/src/base/common/filters.dart	_score: 1 => 2 #7	_baseScoreAt gives 1, 5 or 7.
+packages/donaco/lib/src/base/common/filters.dart	_score: 1 => 2 #8	It is only asked whether it is greater than 0.
+packages/donaco/lib/src/base/common/filters.dart	_match: 1 => 2 #1	The row before the last one then gets more cells, which nobody reads.
+packages/donaco/lib/src/base/common/filters.dart	_match: 1 => 2 #6	_baseScoreAt gives 1, 5 or 7.
+packages/donaco/lib/src/base/common/filters.dart	_match: 0 => 1 #9	Each of them is set on the way back.
+packages/donaco/lib/src/base/common/filters.dart	_width: 1 => 2 #1	The tables have one more column, which nobody reads.
+packages/donaco/lib/src/base/common/filters.dart	_rowA: 4 => 5 #1	The row is longer than needed.
+packages/donaco/lib/src/base/common/filters.dart	_rowB: 4 => 5 #1	The row is longer than needed.
+packages/donaco/lib/src/base/common/filters.dart	_isSeparator: 128 => 129 #1	U+0080 is no emoji either.
 packages/donaco/lib/src/editor/contrib/anchor_select/browser/anchor_select.dart	position: _editor.hasOpenText && text == _editor.text => _editor.hasOpenText || text == _editor.text #1	The editor takes its decorations out of a text that it lets go of, and asks that text for the id. So the place of an anchor in another text is null on both sides.
 packages/donaco/lib/src/editor/contrib/lines_operations/browser/sort_lines_command.dart	_getEdit: start >= end => start > end #1	A single line is then sorted, which gives the same line, and that is null as well. Only the time differs.
 packages/donaco/lib/src/editor/contrib/lines_operations/browser/sort_lines_command.dart	insertsAutoWhitespace: false => true #1	The text buffer looks at this only for an edit with an empty range, and this command replaces two or more lines.

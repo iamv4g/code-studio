@@ -616,6 +616,14 @@ void main() {
     },
   );
 
+  test('a word may have the same character everywhere', () {
+    final word = 'a' * FuzzyPattern.maxLength;
+    for (final typed in ['a', 'aa', word]) {
+      final pattern = FuzzyPattern(typed);
+      expect(pattern.scoreOf(word, word), pattern.matchIn(word, word)!.score);
+    }
+  });
+
   test('configurable full match boost', () {
     const a = 'createModelServices';
     const b = 'create';
