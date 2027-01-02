@@ -116,6 +116,21 @@ class TimeSlices({final Duration length = const Duration(milliseconds: 4)}) {
   }
 }
 
+/// Does [work] on [count] things, [length] of them at a time, and can stop after each full
+/// part. What is shorter is done at once, also if the machine is busy.
+Iterable<void> inParts(
+  int count,
+  void Function(int from, int to) work, {
+  int length = 512,
+}) sync* {
+  var from = 0;
+  for (; count - from >= length; from += length) {
+    work(from, from + length);
+    yield null;
+  }
+  if (from < count) work(from, count);
+}
+
 /// Calls a function when nothing more important is to be done, with the time
 /// that it may take. A function that takes more holds up the user. Disposing of
 /// the result cancels the call.

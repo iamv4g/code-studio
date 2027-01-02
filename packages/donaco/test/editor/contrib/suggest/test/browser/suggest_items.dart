@@ -86,6 +86,7 @@ CompletionModel createCompletionModel(
   int characterCountDelta = 0,
   SnippetSuggestions snippets = .inline,
   WordDistance distance = .none,
+  bool filterGraceful = true,
 }) => CompletionModel(
   items,
   column: column,
@@ -95,6 +96,8 @@ CompletionModel createCompletionModel(
   ),
   snippetSuggestions: snippets,
   wordDistance: distance,
+  filterGraceful: filterGraceful,
+  matchOnWordStartOnly: true,
 );
 
 extension LabelsOfSuggestItems on Iterable<SuggestItem> {

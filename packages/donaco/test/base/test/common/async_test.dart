@@ -240,6 +240,49 @@ void main() {
       },
     );
   });
+
+  group('inParts, not in upstream:', () {
+    List<(int, int)> partsOf(int count, {int? length}) {
+      final result = <(int, int)>[];
+      void work(int from, int to) => result.add((from, to));
+      final parts = length == null
+          ? inParts(count, work)
+          : inParts(count, work, length: length);
+      // A stop is asked for with (-1, -1).
+      for (final _ in parts) {
+        result.add((-1, -1));
+      }
+      return result;
+    }
+
+    const stop = (-1, -1);
+    test('stops after each full part', () {
+      expect(partsOf(0, length: 3), isEmpty);
+      expect(partsOf(2, length: 3), [(0, 2)]);
+      expect(partsOf(3, length: 3), [(0, 3), stop]);
+      expect(partsOf(7, length: 3), [(0, 3), stop, (3, 6), stop, (6, 7)]);
+      expect(partsOf(1024), [(0, 512), stop, (512, 1024), stop]);
+    });
+
+    test('does nothing before somebody goes on', () {
+      var done = 0;
+      final parts = inParts(6, (_, to) => done = to, length: 2).iterator;
+      expect(done, 0);
+      parts.moveNext();
+      expect(done, 2);
+    });
+  });
+
+  test('TimeSlices, not in upstream: a slice begins after each rest', () async {
+    final slices = TimeSlices(length: const Duration(milliseconds: 1));
+    expect(TimeSlices(length: Duration.zero).isOver, isTrue);
+    expect(TimeSlices(length: const Duration(hours: 1)).isOver, isFalse);
+    while (!slices.isOver) {}
+    var turns = 0;
+    Timer.run(() => turns++);
+    await slices.rest();
+    expect(turns, 1);
+  });
 }
 
 class _LateStopwatch() implements Stopwatch {

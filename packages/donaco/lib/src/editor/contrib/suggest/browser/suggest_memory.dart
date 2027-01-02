@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../../../../base/common/async.dart';
 import '../../../../base/common/lifecycle.dart';
@@ -6,6 +7,7 @@ import '../../../common/config/editor_options.dart';
 import '../../../common/core/position.dart';
 import '../../../common/languages.dart';
 import '../../../common/model.dart';
+import 'completion_model.dart';
 import 'suggest_item.dart';
 
 /// Where an application keeps what the user took from the lists, to have it again after a
@@ -106,20 +108,25 @@ abstract class SuggestSelectionMemory.withoutMemory() {
   void memorize(ITextModel model, Position position, SuggestItem item);
 
   /// The first of the best items for which the provider asks, or else the first one.
-  int select(ITextModel model, Position position, List<SuggestItem> items) {
-    for (final (i, item) in _bestOf(items)) {
-      if (item.completion.preselect) return i;
+  int select(ITextModel model, Position position, List<SuggestItem> items) =>
+      _preselectedOf(items, _countBest(items)) ?? 0;
+
+  static int? _preselectedOf(List<SuggestItem> items, int count) {
+    if (items is RankedItems && !items.hasPreselect) return null;
+    for (var i = 0; i < count; i++) {
+      if (items[i].completion.preselect) return i;
     }
-    return 0;
+    return null;
   }
 
-  static Iterable<(int, SuggestItem)> _bestOf(List<SuggestItem> items) sync* {
-    int? score;
-    for (var i = 0; i < items.length; i++) {
-      final item = items[i];
-      if (item.score != (score ??= item.score)) return;
-      yield (i, item);
+  /// How many at the beginning fit equally well.
+  static int _countBest(List<SuggestItem> items) {
+    if (items is RankedItems) return items.bestCount;
+    var count = 0;
+    while (count < items.length && items[count].score == items[0].score) {
+      count++;
     }
+    return count;
   }
 
   /// What [restore] reads.
@@ -209,18 +216,38 @@ class _LabelMemory() extends _RecentMemory {
       return super.select(model, position, items);
     }
     final language = model.languageId;
-    final byLabel = <(String, String), int>{};
-    for (final (i, item) in SuggestSelectionMemory._bestOf(items)) {
-      if (item.completion.preselect) return i;
-      final key = (language, item.completion.label);
-      if (_isSame(_taken[key], item)) byLabel.putIfAbsent(key, () => i);
+    final count = SuggestSelectionMemory._countBest(items);
+    final preselected = SuggestSelectionMemory._preselectedOf(items, count);
+    if (preselected != null) return preselected;
+
+    // Most items differ in kind or length from all that were taken.
+    var hasTaken = false;
+    final lengths = Uint32List(CompletionItemKind.values.length);
+    for (final MapEntry(key: (ofLanguage, label), value: taken)
+        in _taken.entries) {
+      if (ofLanguage != language) continue;
+      hasTaken = true;
+      lengths[taken.kind.index] |= _bitOf(label);
+    }
+    if (!hasTaken) return 0;
+    final byLabel = <String, int>{};
+    for (var i = 0; i < count; i++) {
+      final item = items[i];
+      final CompletionItem(:label, :kind) = item.completion;
+      if (lengths[kind.index] & _bitOf(label) != 0 &&
+          _isSame(_taken[(language, label)], item)) {
+        byLabel.putIfAbsent(label, () => i);
+      }
     }
     if (byLabel.isEmpty) return 0;
-    for (final key in _taken.keys.toList().reversed) {
-      if (byLabel[key] case final i?) return i;
+    for (final (ofLanguage, label) in _taken.keys.toList().reversed) {
+      if (ofLanguage != language) continue;
+      if (byLabel[label] case final i?) return i;
     }
     return 0;
   }
+
+  static int _bitOf(String label) => 1 << (label.length & 31);
 
   /// Looks at the end of the line, or of a part of it, and not only at the cursor. The
   /// tests of upstream want that.

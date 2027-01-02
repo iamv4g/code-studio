@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_item.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_memory.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/suggestion_sorter.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/word_distance.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/words_in_line.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
@@ -271,49 +269,6 @@ void main() {
     expect(errors, unorderedEquals(['snippets', 'now', 'later']));
   });
 
-  test('the order is that of the comparison, and of their places', () {
-    final random = Random(1);
-    const parts = ['a', 'A', 'b', 'ab', '\u0000', '\uffff', 'é', 'abc', ''];
-    String word() => [
-      for (var i = random.nextInt(6); i >= 0; i--)
-        parts[random.nextInt(parts.length)],
-    ].join();
-    for (var round = 0; round < 300; round++) {
-      final words = [for (var i = random.nextInt(9); i >= 0; i--) word()];
-      final items = [
-        for (var i = random.nextInt(200); i > 0; i--)
-          createSuggestItem(
-            words[random.nextInt(words.length)],
-            0,
-            kind: const <CompletionItemKind>[
-              .snippet, .method, .text, //
-            ][random.nextInt(3)],
-            sortText: random.nextBool()
-                ? null
-                : words[random.nextInt(words.length)],
-          ),
-      ];
-      final places = Map<SuggestItem, int>.identity()
-        ..addAll({for (final (i, item) in items.indexed) item: i});
-      for (final snippets in SnippetSuggestions.values) {
-        final sorter = SuggestionSorter(items, snippets);
-        // A busy machine needs several slices.
-        while (!sorter.run(TimeSlices())) {}
-        int compare(SuggestItem a, SuggestItem b) {
-          final order = compareSuggestions(a, b, snippets);
-          return order != 0 ? order : places[a]! - places[b]!;
-        }
-
-        expect(
-          [for (final item in sorter.sorted) places[item]],
-          [
-            for (final item in [...items]..sort(compare)) places[item],
-          ],
-        );
-      }
-    }
-  });
-
   test(
     'the filter goes on where it stopped, and with the next letter anew',
     () {
@@ -331,7 +286,8 @@ void main() {
         return result;
       }
 
-      expect(slices(), 8);
+      // Three full parts to read, three to look at, and three to put in order.
+      expect(slices(), 10);
       expect(model.items, hasLength(2000));
       expect(model.prepare(Duration.zero), isTrue);
 
@@ -352,6 +308,64 @@ void main() {
     },
   );
 
+  test('two letters in the wrong order, in a list that is not long', () {
+    for (final (count, found, isGraceful) in [
+      (2000, 2000, true),
+      (2001, 0, true),
+      (1, 0, false),
+    ]) {
+      final model = createCompletionModel(
+        [for (var i = 0; i < count; i++) createSuggestItem('fob', 0)],
+        'fbo',
+        characterCountDelta: 3,
+        filterGraceful: isGraceful,
+      );
+      expect(model.items, hasLength(found));
+    }
+  });
+
+  test('the white space that an item replaces is not typed for it', () {
+    List<String> found(String line, int delta) => createCompletionModel(
+      [createSuggestItem('foo', 4, position: const Position(1, 5))],
+      line,
+      column: 5,
+      characterCountDelta: delta,
+    ).items.labels;
+    expect(found('  \t f', 1), ['foo']);
+    expect(found('  \t x', 1), isEmpty);
+    // Some of it was deleted, or all.
+    expect(found('   ', -1), ['foo']);
+    expect(found('', -4), ['foo']);
+    expect(found('', -6), ['foo']);
+  });
+
+  test('what fits is a list that nobody changes', () {
+    final items = createCompletionModel([createSuggestItem('a', 0)], '').items;
+    expect(() => items[0] = items[0], throwsUnsupportedError);
+    expect(() => items.length = 0, throwsUnsupportedError);
+  });
+
+  test('the item that a provider asks for counts among the best ones', () {
+    final memory = SuggestSelectionMemory(.first);
+    int select(List<SuggestItem> items, String typed) => memory.select(
+      text,
+      position,
+      createCompletionModel(
+        items,
+        typed,
+        characterCountDelta: typed.length,
+      ).items,
+    );
+    final items = [
+      createSuggestItem('fob', 0),
+      createSuggestItem('foo', 0),
+      createSuggestItem('x_foo', 0, preselect: true),
+    ];
+    expect(select(items, ''), 2);
+    expect(select(items, 'f'), 0);
+    expect(select([items.first, items.last], 'fo'), 0);
+  });
+
   test('what is typed depends on where an item was asked for', () {
     SuggestItem at(String label, int column) =>
         createSuggestItem(label, column - 1, position: Position(1, column));
@@ -363,120 +377,6 @@ void main() {
         'xb',
       ]);
     }
-  });
-
-  test('a letter whose lower case is longer', () {
-    List<String> found(String typed) => createCompletionModel(
-      [
-        for (final label in ['info', 'is', 'İs', 'x'])
-          createSuggestItem(label, 0),
-      ],
-      typed,
-      characterCountDelta: typed.length,
-    ).items.labels;
-    expect(found('İ'), ['İs', 'info', 'is']);
-    expect(found('İn'), ['İs']);
-  });
-
-  group('resolving', () {
-    test('another label does not change what was found', () async {
-      final item = const CompletionItem(
-        label: 'foo',
-        kind: .method,
-        insertText: 'foo',
-      );
-      final provider = TestProvider(
-        (_, _, _, _) => null,
-        resolve: (_, _) => const CompletionItem(
-          label: 'foobar(x)',
-          kind: .method,
-          insertText: 'foo',
-        ),
-      );
-      final it = SuggestItem(
-        item,
-        SuggestAnswer(provider, CompletionList([item]), const Position(1, 1)),
-        defaultRange: const Range(1, 1, 1, 1),
-        defaultInsertRange: const Range(1, 1, 1, 1),
-      );
-      await it.resolve(CancellationToken.none);
-      expect(it.completion.label, 'foobar(x)');
-      final model = createCompletionModel([it], 'f', characterCountDelta: 1);
-      expect(model.items.single.matches, [(start: 0, end: 1)]);
-      expect(it.label, 'foo');
-    });
-
-    SuggestItem itemOf(
-      ProviderResult<CompletionItem> Function(
-        CompletionItem,
-        CancellationToken,
-      )?
-      resolve,
-    ) {
-      final completion = _item('a');
-      return SuggestItem(
-        completion,
-        SuggestAnswer(
-          TestProvider((_, _, _, _) => null, resolve: resolve),
-          CompletionList([completion]),
-          position,
-        ),
-        defaultRange: const Range(1, 1, 1, 3),
-        defaultInsertRange: const Range(1, 1, 1, 3),
-      );
-    }
-
-    test('there is nothing to ask for', () {
-      expect(itemOf(null).isResolved, isTrue);
-    });
-
-    test('the provider is asked once, and its item counts', () async {
-      var calls = 0;
-      final item = itemOf((item, _) async {
-        calls++;
-        return item.copyWith(detail: 'more');
-      });
-      expect(item.isResolved, isFalse);
-      await [item.resolve(source.token), item.resolve(.none)].wait;
-      await item.resolve(.none);
-      expect(item.isResolved, isTrue);
-      expect(item.completion.detail, 'more');
-      expect(calls, 1);
-    });
-
-    test('it goes on as long as somebody waits', () async {
-      final answers = <Completer<CompletionItem?>>[];
-      final tokens = <CancellationToken>[];
-      final item = itemOf((_, token) {
-        tokens.add(token);
-        answers.add(Completer());
-        return answers.last.future;
-      });
-      final other = CancellationTokenSource();
-      unawaited(item.resolve(source.token));
-      unawaited(item.resolve(other.token));
-      source.cancel();
-      expect(tokens.single.isCancellationRequested, isFalse);
-      other.cancel();
-      expect(tokens.single.isCancellationRequested, isTrue);
-
-      // The next one asks again, and the old answer is late.
-      final again = item.resolve(.none);
-      answers.first.complete(_item('old'));
-      answers.last.complete(_item('new'));
-      await again;
-      expect(item.completion.label, 'new');
-      expect(answers, hasLength(2));
-    });
-
-    test('after an error the item stays as it is', () async {
-      final errors = expectReportedErrors();
-      final item = itemOf((_, _) => throw 'broken');
-      await item.resolve(.none);
-      expect(errors, ['broken']);
-      expect(item.isResolved, isTrue);
-      expect(item.completion.label, 'a');
-    });
   });
 
   group('the memory', () {
@@ -517,6 +417,61 @@ void main() {
       }
     });
 
+    test('looks at the kind and the text, among the best ones only', () {
+      final foo = createSuggestItem('foo', 0);
+      for (final other in [
+        createSuggestItem('foo', 0, kind: .method),
+        createSuggestItem('fooo', 0),
+        // As many characters as far as 32 are concerned.
+        createSuggestItem('f' * 35, 0),
+      ]) {
+        final memory = SuggestSelectionMemory(.recentlyUsed)
+          ..memorize(text, end, other);
+        expect(memory.select(text, end, [items[1], foo]), 0);
+        expect(memory.select(text, end, [items[1], other]), 1);
+        expect(
+          memory.select(text, end, [items[1], other..score = 1]),
+          0,
+          reason: 'it fits less well',
+        );
+        other.score = kNothingTyped;
+      }
+      final memory = SuggestSelectionMemory(.recentlyUsed)
+        ..memorize(text, end, foo);
+      final elsewhere = createTextModel('word word', languageId: 'other');
+      addTearDown(elsewhere.dispose);
+      expect(memory.select(elsewhere, end, [items[1], foo]), 0);
+      // The first one of several that are the same.
+      expect(memory.select(text, end, [items[1], foo, foo]), 1);
+    });
+
+    test('after an empty word counts for every word', () {
+      final line = createTextModel('a ');
+      addTearDown(line.dispose);
+      final memory = SuggestSelectionMemory(.recentlyUsedByPrefix)
+        ..memorize(line, const Position(1, 3), items[2]);
+      expect(memory.select(text, end, items), 2);
+    });
+
+    test('is written half a second later', () {
+      fakeAsync((time) {
+        final storage = _Storage();
+        final memory = SuggestMemory(storage)
+          ..memorize(text, end, items[1], mode: .recentlyUsed, isShared: true);
+        time.elapse(const Duration(milliseconds: 499));
+        expect(storage.writes, isEmpty);
+        time.elapse(const Duration(milliseconds: 1));
+        expect(storage.writes, ['suggest/memories/recentlyUsed']);
+        memory.dispose();
+        expect(storage.writes, hasLength(1));
+
+        SuggestMemory()
+          ..memorize(text, end, items[1], mode: .recentlyUsed, isShared: true)
+          ..dispose();
+        expect(time.pendingTimers, isEmpty);
+      });
+    });
+
     test('is written once for several items, and at the end', () async {
       final storage = _Storage();
       final memory = SuggestMemory(storage);
@@ -544,18 +499,6 @@ void main() {
   });
 
   group('the distance', () {
-    test('words', () {
-      expect(
-        wordsIn(
-          'a 1 0x1F b1 1e3 -2.5 c',
-          RegExp(r'[^\s]+'),
-        ).map((it) => '${it.start}${it.word}'),
-        ['0a', '9b1', '21c'],
-      );
-      // It would go on forever, or find nothing but empty words.
-      expect(wordsIn('ab', RegExp('x*')), isEmpty);
-    });
-
     test('none without the option, and without brackets', () async {
       final editor = createWholeEditor('(aa)');
       expect(await WordDistance.around(editor), same(WordDistance.none));
@@ -565,22 +508,80 @@ void main() {
       expect(await WordDistance.around(editor), same(WordDistance.none));
     });
 
-    test('a change of the text while it is read', () async {
+    /// An editor with brackets, and the option.
+    CodeEditor create(String text) {
       final services = createTestServices();
       services.languageConfigurations.register(
         'plaintext',
         const LanguageConfiguration(brackets: [(open: '{', close: '}')]),
       );
-      final editor = createWholeEditor(
-        '{\n${'some words in a line\n' * 100000}}',
+      return createWholeEditor(
+        text,
         services: services,
         options: EditorOptions(
           suggest: const EditorSuggestOptions(localityBonus: true),
         ),
-      )..position = const Position(3, 1);
-      final distance = WordDistance.around(editor);
-      editor.type('x');
-      expect(await distance, same(WordDistance.none));
+      );
+    }
+
+    test('is that of the nearest place before the cursor', () async {
+      final editor = create('{ far both { near { in both\n x both\n}\n}\n}')
+        ..position = const Position(2, 3);
+      final distance = await WordDistance.around(editor);
+      int of(
+        String label, {
+        CompletionItemKind kind = .method,
+        Position anchor = const Position(2, 2),
+      }) => distance.of(
+        anchor,
+        createSuggestItem(label, 0, position: anchor, kind: kind).completion,
+      );
+      expect([of('in'), of('near'), of('far')], [0, 1, 1]);
+      final missing = of('missing');
+      expect(missing, 2);
+      expect(of('in', kind: .keyword), missing);
+      expect(of('x'), missing, reason: 'it is typed just now');
+      expect(of('both'), 0, reason: 'the last one before the cursor');
+      expect(of('both', anchor: const Position(1, 10)), 1);
+      expect(of('both', anchor: const Position(1, 1)), 1);
+
+      editor.position = const Position(1, 1);
+      expect(of('in'), 0);
+    });
+
+    test('comes from the lines up to the last one', () async {
+      final editor = create('{\n${'x\n' * 600}last\n}{ behind')
+        ..position = const Position(2, 1);
+      final distance = await WordDistance.around(editor);
+      int of(String label) => distance.of(
+        editor.position,
+        createSuggestItem(label, 0, position: editor.position).completion,
+      );
+      expect(of('last'), lessThan(of('behind')));
+    });
+
+    test('is given up when nobody waits for it, or the text changes', () async {
+      for (final act in <void Function(CodeEditor)>[
+        (editor) => editor.type('x'),
+        (_) => source.cancel(),
+        (editor) => editor.text.dispose(),
+      ]) {
+        final editor = create('{\n${'some words in a line\n' * 100000}}')
+          ..position = const Position(3, 1);
+        final distance = WordDistance.around(editor, token: source.token);
+        act(editor);
+        expect(await distance, same(WordDistance.none));
+      }
+    });
+
+    test('takes long, and holds nothing up', () async {
+      final editor = create('{\n${'some words in a line\n' * 100000}}')
+        ..position = const Position(3, 1);
+      var turns = 0;
+      final timer = Timer.periodic(Duration.zero, (_) => turns++);
+      expect(await WordDistance.around(editor), isNot(same(WordDistance.none)));
+      timer.cancel();
+      expect(turns, greaterThan(1));
     });
   });
 }

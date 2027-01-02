@@ -103,14 +103,11 @@ Future<Suggestions?> provideSuggestions(
   final lists = <CompletionList>[];
   var needsClipboard = false;
 
-  /// Adds the items from the one at [next] on, until the slice is over, and returns the
-  /// next one.
-  int addSome(SuggestAnswer answer, int next, TimeSlices slices) {
+  /// Adds the items of [answer] from the one at [from] on, up to the one before [to].
+  void addSome(SuggestAnswer answer, int from, int to) {
     final completions = answer.list.suggestions;
-    final length = completions.length;
-    for (; next < length; next++) {
-      if (next & 0xff == 0xff && slices.isOver) break;
-      final completion = completions[next];
+    for (var i = from; i < to; i++) {
+      final completion = completions[i];
       final kind = completion.kind;
       if (hiddenKinds.contains(kind) ||
           kind == .snippet && snippets == .none ||
@@ -130,7 +127,6 @@ Future<Suggestions?> provideSuggestions(
         ),
       );
     }
-    return next;
   }
 
   /// Waits for the lists of [providers], and adds them in this order. It says whether
@@ -170,14 +166,15 @@ Future<Suggestions?> provideSuggestions(
       final list = received[i];
       if (list == null) continue;
       final answer = SuggestAnswer(provider, list, position);
-      var next = 0;
-      while (true) {
+      final parts = inParts(list.suggestions.length, (from, to) {
         final before = items.length;
-        next = addSome(answer, next, slices);
+        addSome(answer, from, to);
         hasAdded |= items.length > before;
-        if (next >= list.suggestions.length) break;
+      });
+      for (final _ in parts) {
+        if (!slices.isOver) continue;
         await slices.rest();
-        if (token.isCancellationRequested) return false;
+        if (token.isCancellationRequested) return hasAdded;
       }
     }
     return hasAdded;

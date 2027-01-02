@@ -56,6 +56,11 @@ class CompletionModelScenario extends Scenario {
     'foo',
     'foo.',
     'x = ',
+    // The memory looks at the last ten characters.
+    'var name =',
+    'var names =',
+    'const x = ',
+    'return foo.',
     '\t',
     'get',
     'é',

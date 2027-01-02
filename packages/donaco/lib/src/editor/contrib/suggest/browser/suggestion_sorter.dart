@@ -26,41 +26,61 @@ class SuggestionSorter(
 
   /// The parts that are not in order yet.
   final _parts = <_Part>[];
-  bool _hasBegun = false;
   int _random = 1;
 
-  /// So many items are divided before the next look at the clock.
+  /// So many items are looked at before the next look at the clock.
   static const _itemsBetweenLooks = 2048;
 
   /// Goes on until all is in order, or the slice is over. It says whether that was all.
   bool run(TimeSlices slices) {
-    if (!_hasBegun) {
-      _hasBegun = true;
-      for (var i = 0; i < _count; i++) {
-        _places[i] = i;
-      }
-      // Many providers sort their lists.
-      var i = 1;
-      while (i < _count && _compare(i - 1, i) < 0) {
-        i++;
-      }
-      if (i < _count) _add(0, _count, .kind, 0);
-    }
-    // A short list is done at once, also if the machine was busy with something else.
-    var untilLook = _itemsBetweenLooks;
-    while (_parts.isNotEmpty) {
-      if (untilLook <= 0) {
-        if (slices.isOver) return false;
-        untilLook = _itemsBetweenLooks;
-      }
-      final part = _parts.removeLast();
-      untilLook -= part.end - part.start;
-      _divide(part);
+    while (_work.moveNext()) {
+      if (slices.isOver) return false;
     }
     return true;
   }
 
-  List<SuggestItem> get sorted => [for (final place in _places) _items[place]];
+  /// All of them in order, when [run] has said that it is done.
+  final sorted = <SuggestItem>[];
+
+  late final _work = _sort().iterator;
+
+  Iterable<void> _sort() sync* {
+    // Many providers sort their lists.
+    var inOrder = 0;
+    yield* _inParts(_count, (from, to) {
+      for (var i = from; i < to; i++) {
+        _places[i] = i;
+        if (inOrder == i && (i == 0 || _compare(i - 1, i) < 0)) inOrder++;
+      }
+    });
+    if (inOrder < _count) _add(0, _count, .kind, 0);
+
+    var untilLook = _itemsBetweenLooks;
+    while (_parts.isNotEmpty) {
+      final part = _parts.removeLast();
+      final length = part.end - part.start;
+      if (length >= _itemsBetweenLooks) {
+        yield* _divideInParts(part);
+        continue;
+      }
+      _divide(part);
+      untilLook -= length;
+      if (untilLook <= 0) {
+        untilLook = _itemsBetweenLooks;
+        yield null;
+      }
+    }
+    yield* _inParts(_count, (from, to) {
+      for (var i = from; i < to; i++) {
+        sorted.add(_items[_places[i]]);
+      }
+    });
+  }
+
+  static Iterable<void> _inParts(
+    int count,
+    void Function(int from, int to) work,
+  ) => inParts(count, work, length: _itemsBetweenLooks);
 
   void _add(int start, int end, _By by, int depth, {bool hasKeys = false}) {
     if (end - start < 2) return;
@@ -86,25 +106,57 @@ class SuggestionSorter(
     return order != 0 ? order : a - b;
   }
 
-  /// Puts what is less than one of the keys in front, what is equal in the middle, and
-  /// what is greater behind.
   void _divide(_Part part) {
-    final (:start, :end, :by, :depth, :hasKeys) = part;
+    if (!part.hasKeys) _readKeys(part, part.start, part.end);
+    final pivot = _pivotOf(part);
+    _addDivided(
+      part,
+      pivot,
+      _move(pivot, (at: part.start, less: part.start, greater: part.end)),
+    );
+  }
+
+  /// As [_divide], with a stop now and then.
+  Iterable<void> _divideInParts(_Part part) sync* {
+    final start = part.start;
+    if (!part.hasKeys) {
+      yield* _inParts(
+        part.end - start,
+        (from, to) => _readKeys(part, start + from, start + to),
+      );
+    }
+    final pivot = _pivotOf(part);
+    var borders = (at: start, less: start, greater: part.end);
+    while (borders.at < borders.greater) {
+      borders = _move(pivot, borders, steps: _itemsBetweenLooks);
+      yield null;
+    }
+    _addDivided(part, pivot, borders);
+  }
+
+  void _readKeys(_Part part, int from, int to) {
+    final (start: _, end: _, :by, :depth, hasKeys: _) = part;
+    for (var i = from; i < to; i++) {
+      _keys[i] = _keyOf(_places[i], by, depth);
+    }
+  }
+
+  double _pivotOf(_Part part) {
+    final (:start, :end, by: _, depth: _, hasKeys: _) = part;
+    return _median(
+      _keys[_any(start, end)],
+      _keys[_any(start, end)],
+      _keys[_any(start, end)],
+    );
+  }
+
+  /// Puts what is less than [pivot] in front, what is equal in the middle, and what is
+  /// greater behind. It looks at [steps] items at most, and says how far it came.
+  _Borders _move(double pivot, _Borders borders, {int? steps}) {
+    var (at: i, :less, :greater) = borders;
     final places = _places;
     final keys = _keys;
-    if (!hasKeys) {
-      for (var i = start; i < end; i++) {
-        keys[i] = _keyOf(places[i], by, depth);
-      }
-    }
-    final pivot = _median(
-      keys[_any(start, end)],
-      keys[_any(start, end)],
-      keys[_any(start, end)],
-    );
-    var less = start;
-    var greater = end;
-    for (var i = start; i < greater;) {
+    for (var left = steps ?? greater - i; left > 0 && i < greater; left--) {
       final key = keys[i];
       if (key == pivot) {
         i++;
@@ -118,6 +170,12 @@ class SuggestionSorter(
       keys[to] = key;
       if (key < pivot) i++;
     }
+    return (at: i, less: less, greater: greater);
+  }
+
+  void _addDivided(_Part part, double pivot, _Borders borders) {
+    final (:start, :end, :by, :depth, hasKeys: _) = part;
+    final (at: _, :less, :greater) = borders;
     _add(start, less, by, depth, hasKeys: true);
     _add(greater, end, by, depth, hasKeys: true);
     // The last character of a key is 0 if the text ends there.
@@ -168,6 +226,10 @@ class SuggestionSorter(
 /// Items that belong together, and what they are compared by next. With [hasKeys] that is
 /// known for them already.
 typedef _Part = ({int start, int end, _By by, int depth, bool hasKeys});
+
+/// How far a part is divided: those before [less] are less than the pivot, those from
+/// [greater] on are greater, and [at] is the next one to look at.
+typedef _Borders = ({int at, int less, int greater});
 
 /// What items are compared by, one after the other.
 enum _By({final bool isText = false}) {

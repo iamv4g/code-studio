@@ -15,10 +15,10 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 
 ## The list while the user types (`completionModel.ts`)
 
-- **`CompletionModel` works when somebody asks for `items`, or a slice at a time with `prepare`.** So a letter is never held up by a list of 100,000 items.
+- **`CompletionModel` works when somebody asks for `items`, or a slice at a time with `prepare`.** So a letter is never held up by a list of 100,000 items. That is also so for what comes before and after the filter: what is known about each item, the order, and with `SuggestMemory.select` the one to select, which looks only at the items that fit best, and at none if nothing was taken and no provider asks for one.
 - **The score of an item and the characters that are marked are there when somebody reads the item.** The model keeps numbers in two arrays; upstream writes a list of numbers into each item, with each letter.
 - **32 kinds of characters are a number in each item,** one bit for each letter from a to z. An item without one of the typed letters is left out with one comparison.
-- **The order is counted, not compared:** score, distance and kind are small numbers. `WordDistance.of` therefore gives a number that is one greater than all others for a word that is not there, upstream 2,097,152.
+- **The order is counted, not compared:** score, distance and kind are small numbers. `WordDistance.of` therefore gives 2 for a word that is not there, upstream 2,097,152.
 - **Typing less and then more looks at all items,** also if nobody asked for the list in between. Upstream then looks only at those of the longer word.
 - `stats.pLabelLen` is `longestLabel`. Upstream wants to leave out the longest 15 %, but takes 0.85 off the count instead of multiplying with it, and so always gets the longest one.
 
@@ -39,4 +39,5 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 
 ## Words near the cursor (`wordDistance.ts`)
 
+- **There are three distances.** Upstream counts the pairs of brackets, but ends at the innermost pair if the word is not inside of it, so that all words beside it are equally far.
 - The words between the brackets are read in slices, upstream in its worker. Without the option `suggest.localityBonus`, which is off, nothing is read.

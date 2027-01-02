@@ -116,6 +116,9 @@ Future<void> main() async {
       items,
       column: 1,
       line: (leadingContent: '', characterCountDelta: 0),
+      filterGraceful: true,
+      matchOnWordStartOnly: true,
+      snippetSuggestions: .inline,
     );
     void row(String name, int operations, int Function() run) {
       measure('$count items: $name', operations, (_) => keep(run()));

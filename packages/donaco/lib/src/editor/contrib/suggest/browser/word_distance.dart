@@ -34,29 +34,35 @@ abstract class const WordDistance() {
         .wordDefinition;
     final places = <String, List<Position>>{};
     final slices = TimeSlices();
-    final Range(:startLineNumber, :endLineNumber) = ranges.first;
-    for (var line = startLineNumber; line < endLineNumber; line++) {
-      if ((line - startLineNumber) & 0x1f == 0x1f && slices.isOver) {
-        await slices.rest();
-        if (token.isCancellationRequested ||
-            text.isDisposed ||
-            text.versionId != version) {
-          return none;
+    final innermost = ranges.first;
+    final Range(:startLineNumber, :endLineNumber) = innermost;
+    final parts = inParts(endLineNumber - startLineNumber, (from, to) {
+      for (var i = from; i < to; i++) {
+        final line = startLineNumber + i;
+        for (final (:word, :start) in wordsIn(
+          text.getLineContent(line),
+          definition,
+        )) {
+          (places[word] ??= []).add(Position(line, start + 1));
         }
       }
-      for (final (:word, :start) in wordsIn(
-        text.getLineContent(line),
-        definition,
-      )) {
-        (places[word] ??= []).add(Position(line, start + 1));
+    });
+    for (final _ in parts) {
+      if (!slices.isOver) continue;
+      await slices.rest();
+      if (token.isCancellationRequested ||
+          text.isDisposed ||
+          text.versionId != version) {
+        return none;
       }
     }
     places.remove(text.getWordUntilPosition(position).word);
-    return _BracketDistance(editor, position, ranges, places);
+    return _BracketDistance(editor, position, innermost, places);
   }
 
-  /// How many pairs of brackets the cursor is further inside than the nearest place with
-  /// the word, a small number. [anchor] is where the list was asked for.
+  /// A small number: 0 if the nearest place with the word is between the brackets, 1 if it
+  /// is beside them in the same lines, and 2 if none is there. [anchor] is where the list
+  /// was asked for.
   int of(Position anchor, CompletionItem item);
 }
 
@@ -69,8 +75,8 @@ class _BracketDistance(
   final CodeEditor _editor,
   final Position _position,
 
-  /// The text between the brackets around the cursor, from the innermost ones on.
-  final List<Range> _ranges,
+  /// The text between the innermost brackets around the cursor.
+  final Range _innermost,
 
   /// Where each word begins, from the first place to the last.
   final Map<String, List<Position>> _places,
@@ -79,8 +85,7 @@ class _BracketDistance(
   int of(Position anchor, CompletionItem item) {
     if (_position != _editor.position) return 0;
     final places = item.kind == .keyword ? null : _places[item.label];
-    // Farther than all that are there.
-    if (places == null) return _ranges.length + 1;
+    if (places == null) return 2;
 
     // The last one before the anchor, or else the first one.
     var (low, high) = (0, places.length);
@@ -93,13 +98,9 @@ class _BracketDistance(
       }
     }
     final Position(:lineNumber, :column) = places[math.max(0, low - 1)];
-    final range = Range(
-      lineNumber,
-      column,
-      lineNumber,
-      column + item.label.length,
-    );
-    return _ranges.length -
-        _ranges.takeWhile((around) => around.containsRange(range)).length;
+    final end = column + item.label.length;
+    return _innermost.containsRange(Range(lineNumber, column, lineNumber, end))
+        ? 0
+        : 1;
   }
 }
