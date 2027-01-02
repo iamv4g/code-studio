@@ -239,6 +239,9 @@ void main() {
 
   test('has room for twelve items before a view says more', () {
     expect((list.position, list.longestLabel), (const Position(1, 1), 0));
+    expect(list.scrollTop, 0);
+    show(items(30), hasFocus: false);
+    expect(list.scrollTop, 0);
     show(items(30));
     expect((list.scrollTop, list.longestLabel), (0, 'item000'.length));
     expect(list.position, const Position(1, 3));
