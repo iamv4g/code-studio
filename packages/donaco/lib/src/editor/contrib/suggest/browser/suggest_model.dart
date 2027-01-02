@@ -591,8 +591,8 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
       _onDidFilter(session, list, line, trigger);
     }
 
-    void goOn() {
-      if (list.prepare(_slice)) {
+    void goOn([Duration time = _slice]) {
+      if (list.prepare(time)) {
         show();
       } else {
         _filtering = (
@@ -605,10 +605,13 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
       }
     }
 
-    goOn();
+    goOn(_sliceInKey);
   }
 
   /// So long a letter is held up at most.
+  static const _sliceInKey = Duration(milliseconds: 2);
+
+  /// So long something else is held up while a long list is filtered.
   static const _slice = Duration(milliseconds: 4);
 
   void _onDidFilter(

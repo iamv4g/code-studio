@@ -46,7 +46,7 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 
 - **An answer belongs to its request.** Everything of a list is in one `_Session`, and what comes for another one is disposed of. Upstream looks only whether some list is wanted when it had to wait for the clipboard, so that an old list can replace a newer one.
 - **The clipboard holds up nothing for more than half a second.** If it does not answer, or may not be read, the snippet gets no text from it. Upstream shows no list at all then.
-- **A long list is filtered in slices of 4 ms.** A letter that comes in between begins anew, and what fitted last stays until then. Who takes an item calls `finishFilter` first.
+- **A long list is filtered in slices of 4 ms, of which the one within the key has 2.** A letter that comes in between begins anew, and what fitted last stays until then. Who takes an item calls `finishFilter` first.
 - **No timer runs if no provider knows the language.** Upstream waits, and then finds nobody.
 - **The snippets that count are those of now.** Upstream notes who gives them when another provider comes or goes.
 - `quickSuggestions` can be `offWhenInlineCompletions`. There are no inline completions here, so that it is the same as `on`.
