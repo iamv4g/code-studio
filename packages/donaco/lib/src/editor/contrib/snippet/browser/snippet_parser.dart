@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:meta/meta.dart';
+
 import '../../../../base/common/char_code.dart';
 import '../../../../base/common/js_number.dart';
 import '../../../../base/common/strings.dart';
@@ -505,6 +507,13 @@ class SnippetParser() {
   Token _token = const Token(.eof, start: 0, end: 0);
   int _nesting = 0;
 
+  /// Where the last `}` of the snippet is, without which nothing has an end.
+  late int _lastCurlyClose;
+
+  /// How many tokens the last snippet took, also those that were read again.
+  @visibleForTesting
+  int get readCount => _scanner.readCount;
+
   /// Reads the snippet [value].
   ///
   /// With [enforceFinalTabstop] it gets the last place to go to at its end if it has none,
@@ -532,6 +541,7 @@ class SnippetParser() {
     final added = TextmateSnippet();
     _scanner = Scanner(value);
     _token = _scanner.next();
+    _lastCurlyClose = value.lastIndexOf('}');
     while (_parse(added)) {}
 
     final offset = snippet._children.length;
@@ -818,7 +828,7 @@ class SnippetParser() {
 
   /// `<expression>/<format>/<flags>}`
   Transform? _parseTransform() {
-    if (_hasReadTooMuch) return null;
+    if (_hasReadTooMuch || _token.start > _lastCurlyClose) return null;
     final pattern = StringBuffer();
     while (_accept(.forwardSlash) == null) {
       final text = _take();
@@ -854,6 +864,8 @@ class SnippetParser() {
       final next = _take();
       if (next == null) return null;
       flags.write(next);
+      // No more can be valid together, and the rest of a long snippet can follow.
+      if (flags.length > 7) return null;
     }
     return .of(pattern.toString(), parts, flags: flags.toString());
   }

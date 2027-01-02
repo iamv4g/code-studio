@@ -20,7 +20,7 @@ Future<void> main(List<String> arguments) async {
       '--paginate',
       'repos/{owner}/{repo}/actions/runs/$run/jobs?per_page=100',
       '--jq',
-      '.jobs[] | select((.name | startswith("faults")) and '
+      '.jobs[] | select((.name | startswith("faults (")) and '
           '.status == "completed") | .id',
     ]);
     final logs = <String>[];
