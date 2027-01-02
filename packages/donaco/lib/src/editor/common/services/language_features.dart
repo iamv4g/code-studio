@@ -18,4 +18,11 @@ class LanguageFeatures() {
 
   /// Asked when the user expands the selection.
   final selectionRange = LanguageFeatureRegistry<ISelectionRangeProvider>();
+
+  /// Asked for what the user may want to type.
+  final completion = LanguageFeatureRegistry<ICompletionItemProvider>();
+
+  /// The snippets of the user and of extensions. It is asked beside those of
+  /// [completion], and what it says does not keep the editor from asking further ones.
+  ICompletionItemProvider? snippetCompletion;
 }

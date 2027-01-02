@@ -1844,6 +1844,44 @@ To insert at 1000 cursors takes 0.06 s, upstream 0.64. The template is read once
 
 A letter in 1000 mirrors in one line took 0.4 s, as upstream with a line that grows, and 1000 cursors in one line without a snippet took 0.36. The line has thousands of pieces then, and each place in it was looked for from its start. Now that goes through the tree after 16 pieces, and a letter together with its undo takes 3.5 ms.
 
+### Suggestions
+
+`suggest`: lists of 1000 to 100,000 items such as `getModelLine`, a ninth of them snippets. `each letter` is the filter and the order after one more letter, as an average over the word. Nanoseconds, one run on 2027-01-02 on an M1 Pro that was in use.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 1000 items: ask a provider and sort | 555542.0 | 276000.0 | 749000.0 | 0.50 | 1.35 |
+| 1000 items: make them | 68386.0 | 79422.2 | 92382.2 | 1.16 | 1.35 |
+| 1000 items: show all | 43567.0 | 15911.6 | 18891.6 | 0.37 | 0.43 |
+| 1000 items: type s, each letter | 154504.1 | 44903.0 | 45969.6 | 0.29 | 0.30 |
+| 1000 items: type set, each letter | 252162.5 | 94271.9 | 96720.4 | 0.37 | 0.38 |
+| 1000 items: type getmodel, each letter | 70956.6 | 26991.0 | 28780.7 | 0.38 | 0.41 |
+| 1000 items: type onDidChange, each letter | 42085.0 | 15709.1 | 17057.1 | 0.37 | 0.41 |
+| 1000 items: type zzz, each letter | 31781.6 | 3449.4 | 3760.6 | 0.11 | 0.12 |
+| 1000 items: the letters set at once | 607344.2 | 232093.8 | 243459.0 | 0.38 | 0.40 |
+| 10000 items: ask a provider and sort | 4890958.0 | 3676000.0 | 4384000.0 | 0.75 | 0.90 |
+| 10000 items: make them | 709345.2 | 832388.9 | 938906.3 | 1.17 | 1.32 |
+| 10000 items: show all | 432112.3 | 149710.0 | 169104.7 | 0.35 | 0.39 |
+| 10000 items: type s, each letter | 1598845.8 | 439470.6 | 439426.5 | 0.27 | 0.27 |
+| 10000 items: type set, each letter | 1983885.4 | 679568.2 | 667500.0 | 0.34 | 0.34 |
+| 10000 items: type getmodel, each letter | 753804.6 | 293231.5 | 300583.3 | 0.39 | 0.40 |
+| 10000 items: type onDidChange, each letter | 438482.6 | 156734.4 | 161192.7 | 0.36 | 0.37 |
+| 10000 items: type zzz, each letter | 327516.3 | 30816.9 | 30396.2 | 0.09 | 0.09 |
+| 10000 items: the letters set at once | 3042654.2 | 1155038.5 | 1193000.0 | 0.38 | 0.39 |
+| 100000 items: ask a provider and sort | 106846291.0 | 68683000.0 | 67749000.0 | 0.64 | 0.63 |
+| 100000 items: make them | 16571083.5 | 17106000.0 | 13156666.7 | 1.03 | 0.79 |
+| 100000 items: show all | 10126319.7 | 2762000.0 | 1671866.7 | 0.27 | 0.17 |
+| 100000 items: type s, each letter | 19775791.5 | 4623125.0 | 4546625.0 | 0.23 | 0.23 |
+| 100000 items: type set, each letter | 27666489.5 | 7587500.0 | 9911000.0 | 0.27 | 0.36 |
+| 100000 items: type getmodel, each letter | 8047597.2 | 2462944.4 | 3019333.3 | 0.31 | 0.38 |
+| 100000 items: type onDidChange, each letter | 4792142.3 | 1419333.3 | 1596250.0 | 0.30 | 0.33 |
+| 100000 items: type zzz, each letter | 4638567.6 | 446764.7 | 319906.3 | 0.10 | 0.07 |
+| 100000 items: the letters set at once | 31570500.0 | 11658000.0 | 12478333.3 | 0.37 | 0.40 |
+
+A letter with 100,000 items takes at most 10 ms, upstream 28. To make the items takes up to a third longer, because what the filter needs is worked out there; with the sorting, which each list needs, it is faster again, but for a list of 1000 on the web, 0.75 ms instead of 0.56. The time to ask has the pauses between the slices in it.
+
+All of it comes in slices of 4 ms in an editor: the items of a provider, their order, the distance to the cursor, the filter and the ranking. With 100,000 items the longest turn of the event loop is 4 to 5 ms on the web, from the key to the list, and 6 to 7 ms on the VM, where the collector of garbage adds to a slice; before, one was 47 ms. Upstream does a letter in one turn.
+
 ### Frames around brackets
 
 `bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.

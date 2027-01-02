@@ -12,3 +12,32 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 
 - **The 27 options `showMethods` to `showIssues` are one set, `EditorSuggestOptions.hiddenKinds`.** In the settings they keep their names. `showColors` hides both kinds of color, as upstream.
 - **`snippetsPreventQuickSuggestions` is off if it is missing.** Upstream then takes the default of `filterGraceful`, which is on. That does not show in VS Code, because its settings always have a value, but it would to an application that gives an object with other members.
+
+## The list while the user types (`completionModel.ts`)
+
+- **`CompletionModel` works when somebody asks for `items`, or a slice at a time with `prepare`.** So a letter is never held up by a list of 100,000 items. That is also so for what comes before and after the filter: what is known about each item, the order, and with `SuggestMemory.select` the one to select, which looks only at the items that fit best, and at none if nothing was taken and no provider asks for one.
+- **The score of an item and the characters that are marked are there when somebody reads the item.** The model keeps numbers in two arrays; upstream writes a list of numbers into each item, with each letter.
+- **32 kinds of characters are a number in each item,** one bit for each letter from a to z. An item without one of the typed letters is left out with one comparison.
+- **The order is counted, not compared:** score, distance and kind are small numbers. `WordDistance.of` therefore gives 2 for a word that is not there, upstream 2,097,152.
+- **Typing less and then more looks at all items,** also if nobody asked for the list in between. Upstream then looks only at those of the longer word.
+- `stats.pLabelLen` is `longestLabel`. Upstream wants to leave out the longest 15 %, but takes 0.85 off the count instead of multiplying with it, and so always gets the longest one.
+
+## Asking the providers (`suggest.ts`)
+
+- **A cancelled request ends at once.** Upstream waits for all providers, also for one that never answers. A list that comes later is disposed of.
+- **An error of the provider of snippets is no answer.** Upstream then shows nothing at all.
+- **The items come in the order of their providers**, if text, label and kind are the same. Upstream has the one first that answered first.
+- **Making and sorting the items is done in slices of 4 ms.** `SuggestionSorter` compares three characters at a time. A list that is sorted already is looked at once.
+- **`SuggestItem.resolve` asks again only if all who waited have given up.** Upstream uses the token of the first one, so that the second gets nothing if the first gives up.
+- The range and the `sortText` that a provider left out are in `SuggestItem`, upstream writes them into the item of the provider.
+
+## What was taken before (`suggestMemory.ts`)
+
+- **The order stays after a start.** Upstream gives all entries of `recentlyUsed` the same age when it reads them, and turns the order of `recentlyUsedByPrefix` around, so that with 200 entries the newest ones are lost first.
+- Both keep 300 entries. `recentlyUsed` of upstream goes down to 198 when there are more than 300, and `recentlyUsedByPrefix` has no end until the program ends. What is written is our own form.
+- **`recentlyUsed` looks for white space at the end of the line, and not at the cursor.** That is a fault of upstream (`substr` with the end in place of the length), but its tests are made for it, so it stays. It shows only in the middle of a line.
+
+## Words near the cursor (`wordDistance.ts`)
+
+- **There are three distances.** Upstream counts the pairs of brackets, but ends at the innermost pair if the word is not inside of it, so that all words beside it are equally far.
+- The words between the brackets are read in slices, upstream in its worker. Without the option `suggest.localityBonus`, which is off, nothing is read.

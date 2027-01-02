@@ -82,11 +82,18 @@ export 'src/editor/common/language_selector.dart'
     show LanguageFilter, LanguageFilters, LanguageSelector;
 export 'src/editor/common/languages.dart'
     show
+        CompletionContext,
+        CompletionItem,
+        CompletionItemKind,
+        CompletionItemProviderDefaults,
+        CompletionList,
+        CompletionTriggerKind,
         DocumentHighlight,
         DocumentHighlightKind,
         FoldingRange,
         FoldingRangeKind,
         FoldingRangeProviderDefaults,
+        ICompletionItemProvider,
         IDocumentHighlightProvider,
         IFoldingRangeProvider,
         IMultiDocumentHighlightProvider,
