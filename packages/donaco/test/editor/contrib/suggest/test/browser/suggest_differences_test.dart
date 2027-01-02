@@ -627,6 +627,40 @@ void main() {
       expect(of('in'), 0);
     });
 
+    test('there is none without a text, and if nobody wants it', () async {
+      final editor = create('{\nx\n}')..position = const Position(2, 1);
+      expect(await WordDistance.around(editor), isNot(same(WordDistance.none)));
+      editor.updateOptions(
+        EditorOptions(
+          suggest: const EditorSuggestOptions(localityBonus: false),
+        ),
+      );
+      expect(await WordDistance.around(editor), same(WordDistance.none));
+      editor
+        ..updateOptions(
+          EditorOptions(
+            suggest: const EditorSuggestOptions(localityBonus: true),
+          ),
+        )
+        ..setText(null);
+      expect(await WordDistance.around(editor), same(WordDistance.none));
+    });
+
+    test('a word is before the cursor from its second letter on', () async {
+      final editor = create('{ both {\n both\n}\n}')
+        ..position = const Position(3, 1);
+      final distance = await WordDistance.around(editor);
+      int of(int column) {
+        final anchor = Position(2, column);
+        return distance.of(
+          anchor,
+          createSuggestItem('both', 0, position: anchor).completion,
+        );
+      }
+
+      expect([of(2), of(3)], [1, 0]);
+    });
+
     test('comes from the lines up to the last one', () async {
       final editor = create('{\n${'x\n' * 600}last\n}{ behind')
         ..position = const Position(2, 1);
@@ -635,7 +669,7 @@ void main() {
         editor.position,
         createSuggestItem(label, 0, position: editor.position).completion,
       );
-      expect(of('last'), lessThan(of('behind')));
+      expect([of('last'), of('behind')], [0, 2]);
     });
 
     test('is given up when nobody waits for it, or the text changes', () async {

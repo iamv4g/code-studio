@@ -87,13 +87,13 @@ void main() {
 
     test('with many that are equal', () {
       final items = [
-        for (var i = 0; i < 5000; i++) createSuggestItem('a${i % 3}', 0),
+        for (var i = 0; i < 7500; i++) createSuggestItem('a${i % 3}', 0),
       ];
       final sorter = SuggestionSorter(items, .inline);
       while (!sorter.run(TimeSlices(length: .zero))) {}
       expect(sorter.sorted, [
         for (var rest = 0; rest < 3; rest++)
-          for (var i = rest; i < 5000; i += 3) same(items[i]),
+          for (var i = rest; i < 7500; i += 3) same(items[i]),
       ]);
     });
   });

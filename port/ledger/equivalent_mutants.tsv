@@ -1110,6 +1110,18 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_item.dart	charact
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	_countBest: 0 => 1 #2	If the first two differ none counts, and the first one comes out, as with one that counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: false => true #1	Then it looks at the items, and finds none of which one was taken
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: lengths[kind.index] & _bitOf(label) => lengths[kind.index] | _bitOf(label) #1	Then it looks each label up; the bits only spare that
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: 0 => 1 #2	The depth counts for texts only, and this part is divided by kinds
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: length >= _itemsBetweenLooks => length > _itemsBetweenLooks #1	A part of that length is divided at once then, which is the same work
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: untilLook <= 0 => untilLook < 0 #1	One item more or less before the next look at the clock
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: 0 => 1 #3	One item more or less before the next look at the clock
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_move: left > 0 => left >= 0 #1	One item more or less before the next look at the clock
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_move: 0 => 1 #1	One item more or less before the next look at the clock
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_addDivided: pivot % _base => pivot ~/ _base #1	Then texts of two characters are looked at once more behind their end, where all are equal
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_keyOf: 1 => 2 #1	Only the order of the numbers counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_keyOf: 1 => 2 #2	Only the order of the numbers counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_any: 0x7fffffff => 2147483648 #1	Any place is as good as another one for the pivot
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #1	Only the sign of a comparison counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #2	Only the sign of a comparison counts
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

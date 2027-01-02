@@ -46,11 +46,11 @@ class SuggestionSorter(
 
   Iterable<void> _sort() sync* {
     // Many providers sort their lists.
-    var inOrder = 0;
+    var inOrder = 1;
     yield* _inParts(_count, (from, to) {
       for (var i = from; i < to; i++) {
         _places[i] = i;
-        if (inOrder == i && (i == 0 || _compare(i - 1, i) < 0)) inOrder++;
+        if (inOrder == i && _isBefore(i - 1, i)) inOrder++;
       }
     });
     if (inOrder < _count) _add(0, _count, .kind, 0);
@@ -83,7 +83,6 @@ class SuggestionSorter(
   ) => inParts(count, work, length: _itemsBetweenLooks);
 
   void _add(int start, int end, _By by, int depth, {bool hasKeys = false}) {
-    if (end - start < 2) return;
     if (end - start > 8) {
       _parts.add((
         start: start, end: end, by: by, depth: depth, hasKeys: hasKeys, //
@@ -93,7 +92,7 @@ class SuggestionSorter(
     for (var i = start + 1; i < end; i++) {
       final place = _places[i];
       var at = i;
-      while (at > start && _compare(place, _places[at - 1]) < 0) {
+      while (at > start && _isBefore(place, _places[at - 1])) {
         _places[at] = _places[at - 1];
         at--;
       }
@@ -101,9 +100,9 @@ class SuggestionSorter(
     }
   }
 
-  int _compare(int a, int b) {
+  bool _isBefore(int a, int b) {
     final order = compareSuggestions(_items[a], _items[b], _snippets);
-    return order != 0 ? order : a - b;
+    return (order != 0 ? order : a - b).isNegative;
   }
 
   void _divide(_Part part) {
@@ -128,7 +127,7 @@ class SuggestionSorter(
     final pivot = _pivotOf(part);
     var borders = (at: start, less: start, greater: part.end);
     while (borders.at < borders.greater) {
-      borders = _move(pivot, borders, steps: _itemsBetweenLooks);
+      borders = _move(pivot, borders);
       yield null;
     }
     _addDivided(part, pivot, borders);
@@ -151,26 +150,29 @@ class SuggestionSorter(
   }
 
   /// Puts what is less than [pivot] in front, what is equal in the middle, and what is
-  /// greater behind. It looks at [steps] items at most, and says how far it came.
-  _Borders _move(double pivot, _Borders borders, {int? steps}) {
+  /// greater behind. It looks at [_itemsBetweenLooks] items at most, and says how far it
+  /// came.
+  _Borders _move(double pivot, _Borders borders) {
     var (at: i, :less, :greater) = borders;
-    final places = _places;
-    final keys = _keys;
-    for (var left = steps ?? greater - i; left > 0 && i < greater; left--) {
-      final key = keys[i];
-      if (key == pivot) {
+    for (var left = _itemsBetweenLooks; left > 0 && i < greater; left--) {
+      final key = _keys[i];
+      if (key < pivot) {
+        _swap(i++, less++);
+      } else if (key > pivot) {
+        _swap(i, --greater);
+      } else {
         i++;
-        continue;
       }
-      final to = key < pivot ? less++ : --greater;
-      final place = places[i];
-      places[i] = places[to];
-      keys[i] = keys[to];
-      places[to] = place;
-      keys[to] = key;
-      if (key < pivot) i++;
     }
     return (at: i, less: less, greater: greater);
+  }
+
+  void _swap(int a, int b) {
+    final (place, key) = (_places[a], _keys[a]);
+    _places[a] = _places[b];
+    _keys[a] = _keys[b];
+    _places[b] = place;
+    _keys[b] = key;
   }
 
   void _addDivided(_Part part, double pivot, _Borders borders) {
