@@ -254,8 +254,90 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
-  // A drag scrolls past a long line whose width is known later, and the frame around a
-  // bracket changes until then.
+  // A press on a selection with a long line in view, while a cursor in folded lines waits
+  // for a pause to be shown.
+  {
+    'text':
+        '  x\n\tx\nx\n\t\t\n\tx\n\t\nx\n\t\tx\n    \n\t\t${'← a ' * 170}\n'
+        '\t\t\n\t\tx\n\t\t\n  x\nx\n    \nx\n\tx\n\tx\n    x\nx\n    x\n'
+        '\tx\n\t\n\tx\n  x\n${'← a ' * 170}\n'
+        '  x\n  x\n\nx\n  x\n  x\n    x\nx\n\t\tx\n\tx\nx\n\t\tx\n${'← a ' * 170}',
+    'width': 391,
+    'height': 199,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 28,
+      'minimap': {'enabled': false},
+    },
+    'steps': [
+      {
+        'remove': [14, 26, 27, 582],
+      },
+      {'fold': 'editor.foldAll'},
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 380, 'x': 120, 'y': 147, 'button': 0},
+          {'kind': 'up', 'after': 20, 'x': 120, 'y': 147, 'button': 0},
+          {'kind': 'down', 'after': 200, 'x': 157, 'y': 84, 'button': 0},
+          {'kind': 'move', 'after': 0, 'x': 172, 'y': 199, 'button': 0},
+          {'kind': 'frame', 'after': 8, 'x': 172, 'y': 199, 'button': 0},
+          {'kind': 'move', 'after': 0, 'x': 282, 'y': 252, 'button': 0},
+          {'kind': 'frame', 'after': 17, 'x': 282, 'y': 252, 'button': 0},
+          {'kind': 'frame', 'after': 100, 'x': 282, 'y': 252, 'button': 0},
+          {'kind': 'up', 'after': 20, 'x': 157, 'y': 84, 'button': 0},
+          {'kind': 'down', 'after': 50, 'x': 157, 'y': 84, 'button': 0},
+          {'kind': 'up', 'after': 20, 'x': 157, 'y': 84, 'button': 0},
+          {
+            'kind': 'drag',
+            'after': 1000,
+            'x': 52,
+            'y': 147,
+            'button': 0,
+            'by': [
+              [0, 40],
+              [-14, 45],
+              [-20, -55],
+              [26, -39],
+            ],
+          },
+        ],
+      },
+      {'fold': 'editor.unfold'},
+      {
+        'select': [
+          [22, 68, 2, 12],
+        ],
+      },
+      {
+        'mouse': [
+          {
+            'kind': 'down',
+            'after': 1000,
+            'x': 71,
+            'y': 40,
+            'button': 0,
+            'altKey': true,
+          },
+          {
+            'kind': 'up',
+            'after': 50,
+            'x': 71,
+            'y': 40,
+            'button': 0,
+            'altKey': true,
+          },
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
+  // A drag scrolls past a long line whose width is known later. What changes until then, as
+  // the frame around a bracket did here, only `view_lines_test.dart` tries: the comparison
+  // measures at once.
   {
     'text': [
       for (var line = 1; line <= 41; line++) line == 30 ? '← a ' * 170 : '{}',

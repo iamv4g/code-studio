@@ -1365,6 +1365,19 @@ void main() {
       expect(editor.layout.scrollWidth, greaterThanOrEqualTo(2000 * 12));
     });
 
+    testWidgets('can be asked for before its time', (tester) async {
+      editor = TestEditor('× ' * 1000, hasOnlyLines: true);
+      editor.prepare();
+      editor.lines.finishWidths();
+      final width = editor.layout.scrollWidth;
+      expect(width, greaterThanOrEqualTo(2000 * 12));
+      // Nothing waits any more, so that it stays at what somebody else says.
+      editor.layout.maxLineWidth = 10;
+      editor.lines.finishWidths();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(editor.layout.scrollWidth, lessThan(width));
+    });
+
     for (final (what, change) in <(String, void Function())>[
       (
         'a decoration changes',
