@@ -237,8 +237,9 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     # The upstream results took 7 to 14 minutes with 141 scenarios in one process.
-    # They run in as many as the machine has processors now.
-    timeout-minutes: 30
+    # They run in as many as the machine has processors now. All stored inputs took 12
+    # to 16 minutes more, which each fault job needed for itself before.
+    timeout-minutes: 45
     outputs:
       parts: ${{ steps.open.outputs.parts || steps.plan.outputs.parts }}
     steps:
@@ -289,12 +290,19 @@ jobs:
           if [[ -d caught ]]; then mv caught earlier; fi
           parts=$(dart run tools/mutate.dart --plan --record=open.txt "--changed=$BASE" --caught=caught --earlier=earlier)
           echo "parts=$parts" | tee -a "$GITHUB_OUTPUT"
+      # Once for all parts, see port/README.md. Here and not in a job of its own, which
+      # would wait for a free machine once more, up to an hour when many pull requests
+      # are open. So a change with one part takes no longer than before.
+      - name: All stored inputs without a fault
+        if: steps.open.outputs.parts != '' && steps.open.outputs.parts != '[]'
+        run: dart run tools/mutate.dart --measure=measured.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: faults-planned-${{ github.sha }}
           path: |
             planned.txt
             open.txt
+            measured.json
             caught/
           if-no-files-found: error
           overwrite: true
@@ -353,7 +361,7 @@ jobs:
           INDEX: ${{ strategy.job-index }}
         run: |
           rm -rf caught
-          dart run tools/mutate.dart "--part=$PART" "--record=tried-$INDEX.txt" --caught=caught "--round=$GITHUB_RUN_ID" --only=plan/open.txt
+          dart run tools/mutate.dart "--part=$PART" "--record=tried-$INDEX.txt" --caught=caught "--round=$GITHUB_RUN_ID" --only=plan/open.txt --measured=plan/measured.json
       # Also after a survivor or a new push: the next round need not try again
       # what this one caught.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

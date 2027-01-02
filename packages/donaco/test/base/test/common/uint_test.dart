@@ -3,7 +3,7 @@
 import 'package:donaco/src/base/common/uint.dart';
 import 'package:test/test.dart';
 
-void main() {
+Future<void> main() async {
   test('toUint8 limits the value and cuts the fraction', () {
     expect(
       [
