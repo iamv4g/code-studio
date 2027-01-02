@@ -337,9 +337,8 @@ List<Range> getPartsInView(CodeEditor editor) {
   for (final part in parts) {
     var start = part.startPosition;
     for (var line = start.lineNumber; line <= part.endLineNumber; line++) {
-      final end = text.getLineMaxColumn(line);
       // Of a line that is wrapped only what is shown is in the part.
-      if (end <= kMaxColumnsInView ||
+      if (!_isLong(text, line) ||
           converter.getModelLineViewLineCount(line) > 1) {
         continue;
       }
@@ -360,7 +359,7 @@ List<Range> getPartsInView(CodeEditor editor) {
           line,
           max(1, center - _kColumnsAround),
           line,
-          min(end, center + 2 * _kColumnsAround),
+          min(text.getLineMaxColumn(line), center + 2 * _kColumnsAround),
         ),
       );
       start = Position(line + 1, 1);
@@ -371,6 +370,10 @@ List<Range> getPartsInView(CodeEditor editor) {
   }
   return result;
 }
+
+/// Whether nobody sees all of [line] at once, if it is not wrapped.
+bool _isLong(ITextModel text, int line) =>
+    text.getLineLength(line) > kMaxColumnsInView;
 
 /// An editor shows about as many columns of a line that is not wrapped.
 const kMaxColumnsInView = 4 * _kColumnsAround;
@@ -390,7 +393,7 @@ class NearPlacesWatcher(
   late final _listeners = registerDisposable(DisposableStore());
 
   /// Whether the cursor was in a line of which only the part around it counts as in view.
-  bool _wasInLongLine = false;
+  late bool _wasInLongLine;
 
   /// The editor marks [places] now, or nothing.
   void watch(NearPlaces? places) {
@@ -398,7 +401,7 @@ class NearPlacesWatcher(
     _places = places == null || places.isComplete ? null : places;
     if (_places == null) {
       _text = null;
-      if (isWatching) _listeners.clear();
+      _listeners.clear();
       return;
     }
     _text = _editor.text;
@@ -408,12 +411,12 @@ class NearPlacesWatcher(
       ..add(_editor.onDidScroll.listen((_) => _look()))
       ..add(
         _editor.onDidChangeCursor.listen((_) {
-          if (!_editor.hasOpenText || _editor.text != _text) return;
+          // A listener before this one can have closed the text.
+          if (!_editor.hasOpenText) return;
           final wasInLongLine = _wasInLongLine;
           _wasInLongLine = _isInLongLine;
-          if (wasInLongLine ||
-              _wasInLongLine ||
-              (_places?.dependsOnCursor ?? false)) {
+          if (_places case final places?
+              when wasInLongLine || _wasInLongLine || places.dependsOnCursor) {
             _look();
           }
         }),
@@ -426,16 +429,13 @@ class NearPlacesWatcher(
       );
   }
 
-  bool get _isInLongLine =>
-      _editor.text.getLineLength(_editor.position.lineNumber) >=
-      kMaxColumnsInView;
+  bool get _isInLongLine => _isLong(_editor.text, _editor.position.lineNumber);
 
   void _look() {
     if (!_editor.hasOpenText || _editor.text != _text) return;
-    if (_places?.isEnoughFor(getPartsInView(_editor), _editor.position) ??
-        true) {
-      return;
+    if (_places case final places?
+        when !places.isEnoughFor(getPartsInView(_editor), _editor.position)) {
+      _onNotEnough();
     }
-    _onNotEnough();
   }
 }

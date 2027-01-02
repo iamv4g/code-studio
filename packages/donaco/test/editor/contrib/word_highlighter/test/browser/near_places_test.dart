@@ -601,9 +601,8 @@ void main() {
     test('are the lines', () {
       expect(partsOf(const ['a', 'bc']), const [Range(1, 1, 2, 3)]);
       expect(partsOf(List.filled(20, 'foo')).single.endLineNumber, 10);
-      final limit = 'x' * kMaxColumnsInView;
-      expect(partsOf([limit]), [Range(1, 1, 1, limit.length + 1)]);
-      expect(partsOf(['${limit}x']), const [Range(1, 1, 1, 8192)]);
+      expect(partsOf(['x' * 16384]), const [Range(1, 1, 1, 16385)]);
+      expect(partsOf(['x' * 16385]), const [Range(1, 1, 1, 8192)]);
       // Many short lines are no long one.
       final wide = 'x' * 4000;
       expect(partsOf(List.filled(8, wide)), const [Range(1, 1, 8, 4001)]);
@@ -643,7 +642,17 @@ void main() {
     test('are all that is shown of a line that is wrapped', () {
       final [part] = partsOf([long], isWrapped: true);
       expect(part.endColumn, lessThan(1000));
-      // Also on a very large screen
+      // Also in two rows, and on a very large screen
+      final twoRows = createWholeEditor(
+        'x' * 18000,
+        services: createTestServices(contributions: const []),
+        options: EditorOptions(
+          wordWrap: .wordWrapColumn,
+          wordWrapColumn: 10000,
+        ),
+      );
+      expect(twoRows.viewModel.lineCount, 2);
+      expect(getPartsInView(twoRows), const [Range(1, 1, 1, 18001)]);
       final editor = createWholeEditor(
         'a\n$long',
         services: createTestServices(contributions: const []),
