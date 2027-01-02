@@ -142,6 +142,24 @@ void main() {
     expect(words.words.toList()..sort(), wordsOf(text));
   });
 
+  test('a change in the first line of a part leaves the part before', () async {
+    final (text, words) = create(numbered(1000));
+    await read(words);
+    edit(text, [const .new(.new(257, 1, 257, 1), 'foo ')]);
+    expect(words.words, contains('w256'));
+    expect(words.words, isNot(contains('w257')));
+    expect(await read(words), 256);
+    expect(words.words.toList()..sort(), wordsOf(text));
+  });
+
+  test('one line more than whole parts is read too', () async {
+    final (text, words) = create(numbered(1000));
+    await read(words);
+    edit(text, [.new(const .new(300, 1, 300, 1), '\n' * 513)]);
+    expect(await read(words), 769);
+    expect(words.words.toList()..sort(), wordsOf(text));
+  });
+
   test('much that is new is read only if it is needed', () async {
     final (text, words) = create(numbered(1000), limit: 900);
     await read(words);
@@ -208,7 +226,7 @@ void main() {
       answer = words.read(TimeSlices());
     });
     addTearDown(listener.dispose);
-    words = TextWords(text, definition);
+    words = TextWords(text, definition, limit: 10000);
     addTearDown(words.dispose);
     await read(words);
     edit(text, [const .new(.new(1, 1, 400, 1), 'foo ')]);
@@ -216,6 +234,10 @@ void main() {
     expect(words.words.toList()..sort(), wordsOf(text));
     // The event of the change itself came after that, and takes nothing away.
     expect(await read(words), 0);
+    listener.dispose();
+    edit(text, [const .new(.new(300, 1, 300, 1), 'bar ')]);
+    expect(await read(words), 256);
+    expect(words.words.toList()..sort(), wordsOf(text));
   });
 
   test('one who asks between two changes of one event', () async {

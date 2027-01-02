@@ -17,7 +17,7 @@ class TextWords(
   final Pattern definition, {
 
   /// With more words than these nothing more is read.
-  final int _limit = 10000,
+  required final int _limit,
 }) extends Disposable {
   /// A change reads so many lines again, and with fewer each word is kept more often.
   static const _linesOfBlock = 256;
@@ -59,7 +59,7 @@ class TextWords(
         if (i == _blocks.length) {
           final rest = _text.lineCount - line + 1;
           if (rest == 0 || _words.length > _limit) return true;
-          _blocks.add(_Block(math.min(rest, _linesOfBlock), isNew: true));
+          _blocks.add(_Block(math.min(rest, _linesOfBlock)));
         }
         final block = _blocks[i];
         if (block.words == null && (!block.isNew || _words.length <= _limit)) {

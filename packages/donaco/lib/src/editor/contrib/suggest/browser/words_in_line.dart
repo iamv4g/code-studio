@@ -20,11 +20,8 @@ class WordFinder(final Pattern definition) {
   /// A one for each character of ASCII that ends a word, or null if [definition] has
   /// another form.
   static Uint8List? _endsOf(Pattern definition) {
-    // `\w` of an expression with both of these flags has two letters more.
-    if (definition is! RegExp ||
-        definition.isUnicode && !definition.isCaseSensitive) {
-      return null;
-    }
+    // `\w` of an expression with this flag can have two letters more.
+    if (definition is! RegExp || definition.isUnicode) return null;
     final signs = _form.firstMatch(definition.pattern)?[1];
     if (signs == null || signs.codeUnits.any((unit) => unit >= 128)) {
       return null;

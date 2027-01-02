@@ -71,20 +71,10 @@ class WordSuggestions(final EditorServices _services)
     }
     found.remove(typed);
 
-    final items = <CompletionItem>[];
-    final words = found.toList(growable: false);
-    final parts = inParts(words.length, (from, to) {
-      for (var i = from; i < to; i++) {
-        final word = words[i];
-        items.add(CompletionItem(label: word, kind: .text, insertText: word));
-      }
-    });
-    for (final _ in parts) {
-      if (!slices.isOver) continue;
-      await slices.rest();
-      if (token.isCancellationRequested) return null;
-    }
-    return CompletionList(items);
+    return CompletionList([
+      for (final word in found)
+        CompletionItem(label: word, kind: .text, insertText: word),
+    ]);
   }
 
   TextWords _wordsOf(ITextModel text, RegExp definition) {

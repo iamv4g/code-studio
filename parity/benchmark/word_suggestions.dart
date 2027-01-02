@@ -46,14 +46,14 @@ Future<void> main() async {
 
       await _median('$count lines, $kind: the first list', () async {
         final text = create();
-        final words = TextWords(text, kDefaultWordRegExp);
+        final words = TextWords(text, kDefaultWordRegExp, limit: 10000);
         final time = await ask(words);
         words.dispose();
         text.dispose();
         return time;
       });
       final text = create();
-      final words = TextWords(text, kDefaultWordRegExp);
+      final words = TextWords(text, kDefaultWordRegExp, limit: 10000);
       await ask(words);
       await _median('$count lines, $kind: a list after a letter', () async {
         final clock = Stopwatch()..start();

@@ -34,6 +34,25 @@ void main() {
     addTearDown(services.dispose);
   });
 
+  test('the words of the texts come only with the suggestions', () {
+    for (final (contributions, has) in const [
+      (EditorServices.defaultContributions, false),
+      ([SuggestController.contribution], true),
+    ]) {
+      final services = EditorServices(
+        fontMeasurements: font,
+        themes: themes,
+        scheduleAtNextAnimationFrame: (_) => Disposable.none,
+        clipboard: TestClipboard(),
+        contributions: contributions,
+      );
+      addTearDown(services.dispose);
+      final text = services.createText('foo');
+      addTearDown(text.dispose);
+      expect(services.languageFeatures.completion.has(text), has);
+    }
+  });
+
   test('a text takes its language when somebody registers it', () {
     final text = services.createText('a', language: 'dart');
     addTearDown(text.dispose);

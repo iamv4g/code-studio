@@ -36,6 +36,16 @@ void main() {
     expect(words(kDefaultWordRegExp, line), ['0a', '9b1', '21c']);
     // It would go on forever, or find nothing but empty words.
     expect(words(RegExp('x*'), 'ab'), isEmpty);
+    expect(words(RegExp('x*'), 'xa x'), ['0x']);
+  });
+
+  test('a line goes on after many signs', () {
+    expect(words(kDefaultWordRegExp, '${';' * 200}ab'), ['200ab']);
+  });
+
+  test('a definition with the first sign after ASCII', () {
+    final definition = RegExp('(-?\\d*\\.\\d\\w*)|([^\u0080\\s]+)');
+    expect(words(definition, 'a\u0080b'), ['0a', '2b']);
   });
 
   test('what JavaScript reads as a number', () {
@@ -45,7 +55,19 @@ void main() {
     ]) {
       expect(isNumber(word), isTrue, reason: word);
     }
-    for (final word in ['a', '1a', '.', '-', '+', 'I', '0x', '0b2', '/', ':']) {
+    for (final word in [
+      'a',
+      '1a',
+      '.',
+      '-',
+      '+',
+      'I',
+      '0x',
+      '0b2',
+      '/',
+      ':',
+      '1:',
+    ]) {
       expect(isNumber(word), isFalse, reason: word);
     }
   });

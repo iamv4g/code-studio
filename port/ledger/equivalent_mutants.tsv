@@ -1134,7 +1134,23 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_k
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_any: 0x7fffffff => 2147483648 #1	Any place is as good as another one for the pivot
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #1	Only the sign of a comparison counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #2	Only the sign of a comparison counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/text_words.dart	_read: 0 => 1 #1	Only when it may rest: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/text_words.dart	_read: 512 => 513 #1	Only when it may rest: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/text_words.dart	_replace: rest > 0 => rest >= 0 #1	Then an empty block can come last, which has no words
 packages/donaco/lib/src/editor/contrib/suggest/browser/word_distance.dart	of: 0 => 1 #1	The same for all items, so that it changes no order
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	_endsOf: 128 => 129 #2	One more, which nobody reads: what is not ASCII is asked elsewhere
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	start: 0 => 1 #1	Nobody reads it before moveNext, which sets it
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	moveNext: 0 => 1 #2	Only when it may rest: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	_maxOthers: 64 => 65 #1	Only when it may rest: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	moveNext: others == _maxOthers => !(others == _maxOthers) #1	Then it may rest after each sign: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	moveNext: others == _maxOthers => others != _maxOthers #1	Then it may rest after each sign: the words are the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	moveNext: _end < line.length => _end <= line.length #1	At the end of the line it finds nothing, and ends one step later
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	_endOfNumber: 0 => 1 #1	Behind the line: neither is a digit, a letter, a point or a minus
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	isNumber: first >= 0x3A => first > 0x3A #1	One more goes on to the expression below, which says the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	isNumber: 0x3A => 59 #1	One more goes on to the expression below, which says the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	isNumber: first < 0x80 => first <= 0x80 #1	No number begins with U+0080, so that the expression says the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	isNumber: 0x80 => 129 #1	No number begins with U+0080, so that the expression says the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/words_in_line.dart	isNumber: 0x30 => 49 #1	One more goes on to the expression below, which says the same
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

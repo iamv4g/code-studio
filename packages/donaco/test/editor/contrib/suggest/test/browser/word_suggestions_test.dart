@@ -212,8 +212,14 @@ void main() {
     );
     create(services, 'other');
     expect(await ask(provider, text), hasLength(10240 - 1));
-    text.setValue([for (var i = 0; i < 9999; i++) 'w$i'].join('\n'));
-    expect(await ask(provider, text), contains('other'));
+    for (final (count, goesOn) in [
+      (9999, true),
+      (10000, true),
+      (10001, false),
+    ]) {
+      text.setValue([for (var i = 0; i < count; i++) 'w$i'].join('\n'));
+      expect((await ask(provider, text))!.contains('other'), goesOn);
+    }
   });
 
   test('it ends with the editors', () async {
