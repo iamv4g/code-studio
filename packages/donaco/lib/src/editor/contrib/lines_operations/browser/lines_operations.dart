@@ -135,12 +135,11 @@ class const TrimTrailingWhitespaceEditorCommand._(super.id)
     editor
       ..pushUndoStop()
       ..executeCommands(id, [
+        // One does it for all of the cursors.
         TrimTrailingWhitespaceCommand(selections.first, [
           if (arguments)
             for (final selection in selections) selection.position,
         ], trimInRegexesAndStrings: trimsStrings),
-        // One command does it for all of the cursors.
-        for (final _ in selections.skip(1)) null,
       ])
       ..pushUndoStop();
   }
