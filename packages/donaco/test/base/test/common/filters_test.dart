@@ -624,6 +624,16 @@ void main() {
     }
   });
 
+  test('the whole word is looked at if nobody says where to begin', () {
+    final pattern = FuzzyPattern('a', firstMatchCanBeWeak: false);
+    expect(pattern.scoreOf('ab', 'ab'), isNotNull);
+    expect(pattern.scoreOf('ab', 'ab', wordStart: 1), isNull);
+    expect(pattern.gracefulScoreOf('ab', 'ab'), isNotNull);
+    expect(pattern.matchIn('ab', 'ab')?.positions, [0]);
+    expect(pattern.gracefulMatchIn('ab', 'ab')?.positions, [0]);
+    expect(pattern.anyMatchIn('ab', 'ab').positions, [0]);
+  });
+
   test('configurable full match boost', () {
     const a = 'createModelServices';
     const b = 'create';
