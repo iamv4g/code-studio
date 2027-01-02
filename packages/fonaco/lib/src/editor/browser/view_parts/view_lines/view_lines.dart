@@ -525,6 +525,16 @@ class ViewLines(
     return isComplete;
   }
 
+  /// Measures the lines that wait for it now, without letting time go by, in which
+  /// something else could happen.
+  @visibleForTesting
+  void finishWidths() {
+    if (_updateWidthsLater.isScheduled) {
+      _updateWidthsLater.cancel();
+      _updateWidths(all: true);
+    }
+  }
+
   void _ensureMaxLineWidth(double width) {
     // As in a browser. The engine adds a small error to each character, on Linux one
     // pixel in 150000. That is not a reason to scroll any further.

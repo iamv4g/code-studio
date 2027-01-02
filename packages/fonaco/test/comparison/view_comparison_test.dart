@@ -755,19 +755,13 @@ _linesOf(TestEditor editor, Map<double, Set<double>> painted) {
   return (lines: result, seen: seen, more: [for (final row in rows) row.key]);
 }
 
-/// Prepares the view, and measures its lines at once.
+/// Prepares the view, and measures its lines at once, as the page does. No time goes by, in
+/// which a pause of something else would end, such as that before a cursor in folded lines
+/// is shown.
 Future<void> _render(WidgetTester tester, TestEditor editor) async {
   editor.view.render();
-  if (editor.layout.getLinesViewportData()
-      case PartialViewLinesViewportData(
-        :final startLineNumber,
-        :final endLineNumber,
-      )
-      when _areLong(editor, startLineNumber, endLineNumber)) {
-    // The width of such lines is known later.
-    await tester.pump(const Duration(milliseconds: 200));
-    editor.view.render();
-  }
+  editor.view.lines.finishWidths();
+  editor.view.render();
   if (tester.any(find.byType(EditorViewport))) {
     // The widgets
     await tester.pump();
@@ -1343,12 +1337,6 @@ Object? _targetAt(TestEditor editor, double x, double y) {
     },
   ];
 }
-
-/// Whether the view measures one of these lines later: one that shows more than
-/// 200 characters. A sign for a space that is part of the text counts as two.
-bool _areLong(TestEditor editor, int from, int to) => [
-  for (var i = from; i <= to; i++) ?editor.view.lines.getLineInput(i)?.render(),
-].any((line) => line.parts.fold(0, (sum, it) => sum + it.text.length) > 200);
 
 /// The line at [lineNumber]. Where it is comes from the first of the [rows], which
 /// are what was painted and is not taken yet; nothing is painted of an empty one,
