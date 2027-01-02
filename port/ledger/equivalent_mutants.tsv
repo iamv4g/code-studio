@@ -1095,6 +1095,9 @@ packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_controller.dart	f
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: 0 => 1 #4	No expression finds its end with one step: each has three at least.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: false => true #2	The result only gets longer, and run drops one that is too long. To stop at once saves time and memory.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_session.dart	placesLeft: 0 => 1 #1	Only before the snippets are in the text. SnippetController.finish asks isInSnippet before it goes on, which is false then.
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_alternatives.dart	_after: i * step => i ~/ step #1	The step is 1 or -1
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_controller.dart	_accept: 0 => 1 #1	Who takes an item has asked before, which set _suffix; only the end of the list takes it away
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_controller.dart	deltaAt: _text.getLineMaxColumn(position.lineNumber) - position.column => _text.getLineMaxColumn(position.lineNumber) + position.column #1	Both replace up to the end of the line, where a range ends at the latest
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_list.dart	_reveal: index < _scrollTop => index <= _scrollTop #1	With the two equal the place is set to what it is
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_list.dart	_reveal: index + 1 > _scrollTop + _visibleCount => index + 1 >= _scrollTop + _visibleCount #1	With the two equal the place is set to what it is
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	_hasShownItems: false => true #1	The first trigger of a model is not a retrigger, which only follows a list, and sets it before anybody reads it

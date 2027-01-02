@@ -32,7 +32,7 @@ class SnippetChoices(
 
   void _onDidChangeChoice(Choice? choice) {
     _registration.clear();
-    if (choice == null || !_editor.hasOpenText) return;
+    if (choice == null) return;
     final provider = _ChoiceProvider(_editor, _snippets);
     final text = _editor.text;
     _registration.value = _editor.services.languageFeatures.completion.register(
@@ -46,10 +46,9 @@ class SnippetChoices(
     );
     // The snippet is not there to its end yet.
     scheduleMicrotask(() {
-      if (!identical(choice, _snippets.choice.get()) || !_editor.hasOpenText) {
-        return;
+      if (identical(choice, _snippets.choice.get())) {
+        _suggest.trigger(only: {provider}, showsAllKinds: true);
       }
-      _suggest.trigger(only: {provider}, showsAllKinds: true);
     });
   }
 }
@@ -68,13 +67,10 @@ class _ChoiceProvider(
     CompletionContext context,
     CancellationToken token,
   ) {
-    final choice = _snippets.choice.get();
-    final range = _snippets.choiceRange;
-    if (choice == null ||
-        range == null ||
-        !_editor.hasOpenText ||
-        !identical(model, _editor.text) ||
-        position != _editor.position) {
+    final (choice, range) = (_snippets.choice.get(), _snippets.choiceRange);
+    if (choice == null || range == null) return null;
+    // Another editor can have the same text, and is not in the snippet.
+    if (!identical(model, _editor.text) || position != _editor.position) {
       return null;
     }
     final word = model.getValueInRange(range);

@@ -135,16 +135,16 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
   bool get isVisible => list.isVisible;
 
   /// Whether Enter takes the item with the focus, and does not begin a line.
-  bool get acceptsOnEnter =>
-      switch (_editor.getOption(.acceptSuggestionOnEnter)) {
-        .on => true,
-        .off => false,
-        .smart => switch (list.focused?.item) {
-          final item? =>
-            !(model.activeTrigger?.isAuto ?? false) || _changesText(item),
-          null => true,
-        },
-      };
+  bool get acceptsOnEnter => switch (_editor.getOption(
+    .acceptSuggestionOnEnter,
+  )) {
+    .on => true,
+    .off => false,
+    .smart => switch (list.focused?.item) {
+      final item? => model.activeTrigger?.isAuto != true || _changesText(item),
+      null => true,
+    },
+  };
 
   bool _changesText(SuggestItem item) {
     final CompletionItem(:insertText, :insertAsSnippet, :additionalTextEdits) =
@@ -161,7 +161,6 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
   /// Whether the cursor is at the end of a word, where the option `tabCompletion` lets
   /// Tab complete it.
   bool get isAtEndOfWord {
-    if (!_editor.hasOpenText) return false;
     final selection = _editor.selection;
     final start = selection.startPosition;
     return selection.startLineNumber == selection.endLineNumber &&
@@ -171,11 +170,11 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
   /// In a snippet Tab goes to the next placeholder.
   bool get completesWithTab =>
       _editor.getOption(.tabCompletion) == .on &&
-      !(_editor
+      _editor
               .getContribution(SnippetController.contribution)
               ?.isInSnippet
-              .get() ??
-          false);
+              .get() !=
+          true;
 
   bool get hasAlternatives => _alternatives.isNotEmpty;
 
@@ -271,13 +270,11 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
     final (list: completions, :trigger, :isFrozen) = event;
     if (trigger.isShy) return _acceptBest(completions);
 
-    final items = completions.items;
-    final index = items.isEmpty ? 0 : _bestOf(items);
     final mode = _editor.getOption(.suggest).selectionMode;
     final isAfterCharacter = trigger.kind == .triggerCharacter;
     list.show(
       completions,
-      index: index,
+      index: _bestOf(completions.items),
       isFrozen: isFrozen,
       isAuto: trigger.isAuto,
       hasFocus:
@@ -322,16 +319,11 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
     }
 
     // A letter goes on with the word, and does not wait for a long list.
-    if (isCommit() || !_isLetter(character)) model.finishFilter();
+    if (isCommit() || !_endsWithLetter.hasMatch(typed)) model.finishFilter();
     if (isCommit()) _accept(list.focused!, undoStopAfter: false);
   }
 
-  static bool _isLetter(int unit) =>
-      unit >= 0x61 && unit <= 0x7a ||
-      unit >= 0x41 && unit <= 0x5a ||
-      unit >= 0x30 && unit <= 0x39 ||
-      unit == 0x5f ||
-      unit >= 0x80;
+  static final _endsWithLetter = RegExp(r'[\w\u0080-\uffff]$');
 
   /// Takes the item with the focus. With [togglesInsertMode] it replaces a word if the
   /// option `suggest.insertMode` is to insert, and the other way around.
@@ -418,7 +410,6 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
     SelectedSuggestion selected, {
     bool keepsAlternatives = false,
     bool togglesInsertMode = false,
-    bool undoStopBefore = true,
     bool undoStopAfter = true,
     int? suffixDelta,
   }) {
@@ -436,7 +427,7 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
       :command,
     ) = item.completion;
 
-    if (undoStopBefore) _editor.pushUndoStop();
+    _editor.pushUndoStop();
 
     // Before other edits move the cursor.
     final position = _editor.position;
@@ -524,13 +515,12 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
         var current = source;
         _alternatives.offer(selected, (next) {
           current.cancel();
-          if (!isSameText() || !text.canUndo) return;
+          if (!text.canUndo) return;
           if (text.alternativeVersionId != version) text.undo();
           current =
               _accept(
                 next,
                 togglesInsertMode: togglesInsertMode,
-                undoStopBefore: false,
                 undoStopAfter: false,
                 suffixDelta: suffix,
               ) ??
@@ -595,7 +585,7 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
     final listeners = DisposableStore()
       ..add(
         source.token.onCancellationRequested.listen((_) {
-          if (!cancelled.isCompleted) cancelled.complete();
+          cancelled.complete();
         }),
       )
       ..add(_editor.onDidChangeText.listen((_) => source.cancel()))
@@ -627,7 +617,7 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
         edits == null ||
         edits.isEmpty ||
         edits.any(
-          (it) => firstChange?.isBefore(it.range.startPosition) ?? false,
+          (it) => firstChange?.isBefore(it.range.startPosition) == true,
         )) {
       return;
     }
@@ -684,14 +674,14 @@ class _LineSuffix(CodeEditor editor) implements IDisposable {
     final end = start + change.rangeLength;
     if (end <= next) {
       _next = next + change.text.length - change.rangeLength;
-    } else if (start < next) {
-      // It is gone itself.
-      _next = start + math.min(change.text.length, next - start);
+    } else {
+      // If it is gone itself, its place is in what came for it.
+      _next = math.min(next, start + change.text.length);
     }
   }
 
+  /// For a [position] in the same line: in another one there is no list.
   int deltaAt(Position position) {
-    if (_position.lineNumber != position.lineNumber) return 0;
     final next = _next;
     return next == null
         ? _text.getLineMaxColumn(position.lineNumber) - position.column

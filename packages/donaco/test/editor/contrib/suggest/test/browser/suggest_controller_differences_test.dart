@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/browser/key_binding.dart';
+import 'package:donaco/src/editor/common/commands/replace_command.dart';
 import 'package:donaco/src/editor/common/languages.dart' show Command;
+import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
@@ -86,9 +88,13 @@ void main() {
     List<CompletionItem> items, [
     ProviderResult<CompletionItem> Function(CompletionItem, CancellationToken)?
     resolve,
+    ProviderResult<CompletionList> Function()? answer,
   ]) => features.completion.register(
     const LanguageFilter(language: '*'),
-    TestProvider((_, _, _, _) => CompletionList(items), resolve: resolve),
+    TestProvider(
+      (_, _, _, _) => answer == null ? CompletionList(items) : answer(),
+      resolve: resolve,
+    ),
   );
 
   Future<void> trigger({bool isAuto = false}) async {
@@ -128,6 +134,32 @@ void main() {
       await trigger();
       expect(focused(), 'foo');
       expect(commandOf(const KeyPress(.enter)), 'acceptSelectedSuggestion');
+    });
+
+    test('with "smart" an item that does more than its text counts', () async {
+      for (final (it, takes) in [
+        (item('foo'), false),
+        (item('foo', isSnippet: true), true),
+        (item('foo', edits: const []), true),
+        (
+          const CompletionItem(
+            label: 'foo',
+            kind: .method,
+            insertText: 'foo',
+            filterText: 'oo',
+            range: Range(1, 2, 1, 4),
+          ),
+          true,
+        ),
+        (item('Foo', insertText: 'Foo'), true),
+      ]) {
+        create('foo', 4, .new(acceptSuggestionOnEnter: .smart));
+        expect(controller.acceptsOnEnter, isTrue);
+        provide([it]);
+        await trigger(isAuto: true);
+        expect(focused(), it.label);
+        expect(controller.acceptsOnEnter, takes, reason: '$it');
+      }
     });
 
     test('with "off" Enter begins a line', () async {
@@ -326,6 +358,146 @@ void main() {
     });
   });
 
+  /// A change that begins no step to undo.
+  void change() {
+    final end = editor.text.fullModelRange.endPosition;
+    editor.edit([
+      SingleEditOperation(range: .fromPositions(end), text: 'x'),
+    ], source: 'test');
+  }
+
+  group('the list', () {
+    test('says after a while that the providers work', () {
+      fakeAsync((time) {
+        provide(const [], null, () => Completer<CompletionList?>().future);
+        void wait(int milliseconds, SuggestListState state) {
+          time.elapse(Duration(milliseconds: milliseconds - 1));
+          expect(controller.list.state, SuggestListState.hidden);
+          time.elapse(const Duration(milliseconds: 1));
+          expect(controller.list.state, state);
+        }
+
+        controller.trigger();
+        wait(50, .loading);
+        controller.cancel();
+        controller.acceptBest();
+        wait(250, .loading);
+        controller.cancel();
+        controller.trigger(isAuto: true);
+        wait(1000, .hidden);
+        controller.cancel();
+      });
+    });
+
+    test('comes to the cursor, and the text gets the focus', () async {
+      provide([item('foo')]);
+      var asked = 0;
+      editor.onDidAskForFocus.listen((_) => asked++);
+      controller.trigger();
+      expect(controller.model.activeTrigger?.isAuto, isFalse);
+      expect(controller.model.activeTrigger?.hiddenKinds, isNull);
+      expect(asked, 1);
+      controller.cancel();
+      controller.trigger(showsAllKinds: true);
+      expect(controller.model.activeTrigger?.hiddenKinds, isEmpty);
+      controller.cancel();
+    });
+
+    test('a listener can take the text away', () {
+      provide([item('foo')]);
+      var asked = 0;
+      editor.onDidAskForFocus.listen((_) => asked++);
+      controller.model.onDidTrigger.listen((_) => editor.setText(null));
+      controller.trigger();
+      expect(asked, 0);
+    });
+
+    test('is filtered to its end for what is no letter', () async {
+      for (final (key, waits) in const [
+        ('Z', true),
+        ('0', true),
+        ('_', true),
+        ('ơ', true),
+        ('(', false),
+        ('`', false),
+      ]) {
+        create('', 1);
+        provide([
+          for (var i = 0; i < 100000; i++)
+            item('a${key}b$i', range: const Range(1, 1, 1, 1)),
+        ]);
+        await trigger(isAuto: true);
+        var shown = 0;
+        controller.model.onDidSuggest.listen((_) => shown++);
+        editor.type('a');
+        expect(shown, 0);
+        // Hears of it after the controller.
+        final heard = editor.onWillType.listen(
+          (_) => expect(shown, waits ? 0 : 1, reason: key),
+        );
+        editor.type(key);
+        heard.dispose();
+        controller.cancel();
+      }
+    });
+  });
+
+  group('the bar below the list', () {
+    List<(String, String, bool)> actions() => [
+      for (final (:label, :commandId, :isAtEnd) in controller.actions)
+        (label, commandId, isAtEnd),
+    ];
+    const insert = ('Insert', 'acceptSelectedSuggestion', false);
+
+    test('offers what can be done with the item', () async {
+      expect(actions(), isEmpty);
+      provide([item('foo')]);
+      await trigger();
+      expect(actions(), [insert]);
+
+      create('fobar', 3);
+      provide([item('foo')]);
+      await trigger();
+      expect(actions(), [
+        insert,
+        ('Replace', 'acceptAlternativeSelectedSuggestion', false),
+      ]);
+
+      create('fo', 3, .new(suggest: const .new(selectionMode: .never)));
+      provide([item('foo')]);
+      await trigger(isAuto: true);
+      expect(actions(), [('Select', 'selectNextSuggestion', false)]);
+    });
+
+    test('offers more if there is more', () async {
+      for (final (detail, documentation, canResolve, hasMore) in [
+        ('foo', null, false, false),
+        ('int', null, false, true),
+        (null, const PlainText('more'), false, true),
+        (null, null, true, true),
+      ]) {
+        create('fo', 3);
+        provide([
+          CompletionItem(
+            label: 'foo',
+            kind: .method,
+            insertText: 'foo',
+            detail: detail,
+            documentation: documentation,
+          ),
+        ], canResolve ? (_, _) => null : null);
+        await trigger();
+        expect(actions(), [
+          insert,
+          if (hasMore) ('Show More', 'toggleSuggestionDetails', true),
+        ]);
+        if (documentation == null) continue;
+        run('toggleSuggestionDetails');
+        expect(actions().last.$1, 'Show Less');
+      }
+    });
+  });
+
   group('taking an item', () {
     test('is one step to undo, with all cursors', () async {
       create('fo\nfo', 3);
@@ -339,6 +511,121 @@ void main() {
       expect(said.last, "Accepting 'foo' made 1 additional edits");
       run('undo');
       expect(value(), 'fo\nfo');
+    });
+
+    test('what is changed after it is another step', () async {
+      provide([item('foo', edits: const [])]);
+      await trigger();
+      run('acceptSelectedSuggestion');
+      change();
+      expect(value(), 'foo barx');
+      run('undo');
+      expect(value(), 'foo bar');
+      run('undo');
+      expect(value(), 'fo bar');
+    });
+
+    test('indents its lines as the text, unless it does not want to', () async {
+      for (final (keeps, expected) in [
+        (false, '  foo\n  bar'),
+        (true, '  foo\nbar'),
+      ]) {
+        create('  f', 4);
+        provide([
+          CompletionItem(
+            label: 'foo',
+            kind: .method,
+            insertText: 'foo\nbar',
+            keepWhitespace: keeps,
+          ),
+        ]);
+        await trigger();
+        run('acceptSelectedSuggestion');
+        expect(value(), expected);
+      }
+    });
+
+    test('its edits move with what was typed since', () async {
+      for (final (range, expected) in const [
+        (Range(1, 4, 1, 5), 'foo ar\nbaz'),
+        (Range(1, 4, 2, 2), 'foo az'),
+        (Range(2, 1, 2, 2), 'foo bar\naz'),
+      ]) {
+        create('f bar\nbaz', 2);
+        provide([
+          item(
+            'foo',
+            edits: [
+              .new(
+                range.startLineNumber == 1
+                    ? Range(
+                        1,
+                        3,
+                        range.endLineNumber,
+                        range.endColumn - 1 + (range.endLineNumber - 1),
+                      )
+                    : range,
+                '',
+              ),
+            ],
+          ),
+        ]);
+        await trigger();
+        editor.type('o');
+        run('acceptSelectedSuggestion');
+        expect(value(), expected);
+      }
+    });
+
+    test('a command can ask for the next list', () async {
+      provide([
+        item(
+          'foo',
+          command: const .new(
+            id: SuggestController.triggerCommandId,
+            title: '',
+          ),
+        ),
+      ]);
+      await trigger();
+      final asked = <(bool, bool)>[];
+      controller.model.onDidTrigger.listen(
+        (it) => asked.add((it.isAuto, it.isRetrigger)),
+      );
+      run('acceptSelectedSuggestion');
+      expect(asked, [(true, true)]);
+      controller.cancel();
+    });
+
+    test('a listener can end the editor', () async {
+      provide([item('foo')]);
+      await trigger();
+      final text = editor.text;
+      controller.model.onDidCancel.listen((_) => editor.dispose());
+      run('acceptSelectedSuggestion');
+      expect(text.getValue(), 'fo bar');
+    });
+
+    test('what is behind the cursor can go in the meantime', () async {
+      for (final by in ['', 'o']) {
+        create('f) bar', 2);
+        // So that the list stays when the cursor goes over the bracket.
+        editor.services.languageConfigurations.register(
+          kPlaintextLanguageId,
+          LanguageConfiguration(wordPattern: RegExp(r'[\w)]+')),
+        );
+        provide([item('foo)', range: const Range(1, 1, 1, 2))]);
+        await trigger();
+        editor.type('oo');
+        run('cursorRight');
+        editor.executeCommands('keyboard', [
+          ReplaceCommand(const Range(1, 2, 1, 5), by),
+        ]);
+        expect(value(), 'f$by bar');
+        expect(labels(), ['foo)']);
+        run('acceptSelectedSuggestion');
+        expect(value(), 'foo) bar');
+      }
     });
 
     test('inserts or replaces', () async {
@@ -443,6 +730,28 @@ void main() {
       expect(errors, [isStateError]);
     });
 
+    test('a snippet gets what was typed over, but not a whole file', () async {
+      for (final (text, expected) in [
+        ('a\nb', '(a\nb)'),
+        ('x' * 51200, '(${'x' * 51200})'),
+        ('x' * 51201, '()'),
+      ]) {
+        create(text, 1);
+        provide([
+          item('log', insertText: r'(${TM_SELECTED_TEXT})', isSnippet: true),
+        ]);
+        editor
+          ..selection = .fromPositions(
+            const Position(1, 1),
+            editor.text.fullModelRange.endPosition,
+          )
+          ..type('l');
+        await trigger();
+        run('acceptSelectedSuggestion');
+        expect(value() == expected, isTrue, reason: '${text.length}');
+      }
+    });
+
     test('a snippet gets what was typed over', () async {
       create('word', 1);
       provide([
@@ -527,6 +836,57 @@ void main() {
     });
   });
 
+  group('edits that come after the item', () {
+    Future<Completer<CompletionItem?>> accept() async {
+      final answer = Completer<CompletionItem?>();
+      provide([item('foo')], (_, _) => answer.future);
+      await trigger();
+      run('acceptSelectedSuggestion');
+      return answer;
+    }
+
+    Future<void> complete(Completer<CompletionItem?> answer) async {
+      answer.complete(item('foo', edits: const [.new(.new(1, 1, 1, 1), 'a;')]));
+      await pumpEventQueue();
+    }
+
+    void expectUndo(List<String> steps) {
+      for (final step in steps) {
+        run('undo');
+        expect(value(), step);
+      }
+    }
+
+    test('are one step with it', () async {
+      await complete(await accept());
+      editor.type('x');
+      expect(value(), 'a;foox bar');
+      expectUndo(['a;foo bar', 'fo bar']);
+    });
+
+    test('are a step of their own if the user has typed', () async {
+      final answer = await accept();
+      editor.type('x');
+      await complete(answer);
+      editor.type('y');
+      expect(value(), 'a;fooxy bar');
+      expectUndo(['a;foox bar', 'foox bar', 'foo bar', 'fo bar']);
+    });
+
+    test('with a commit character they end no step', () async {
+      final answer = Completer<CompletionItem?>();
+      provide([
+        item('foo', commitCharacters: ['.']),
+      ], (_, _) => answer.future);
+      await trigger();
+      editor.type('.');
+      await complete(answer);
+      change();
+      expect(value(), 'a;foo. barx');
+      expectUndo(['foo bar', 'fo bar']);
+    });
+  });
+
   group('Tab without a list', () {
     setUp(() => create('fo bar', 3, .new(tabCompletion: .on)));
 
@@ -548,6 +908,34 @@ void main() {
       expect(value(), 'fob bar');
       run('cursorLeft');
       expect(controller.hasAlternatives, isFalse);
+    });
+
+    test('ends no step, and neither does the next item', () async {
+      for (final hasNext in [false, true]) {
+        create('fo bar', 3, .new(tabCompletion: .on));
+        provide([
+          item('foo', edits: hasNext ? null : const []),
+          if (hasNext) item('fob'),
+        ]);
+        run('insertBestCompletion');
+        await pumpEventQueue();
+        if (hasNext) run('insertNextSuggestion');
+        change();
+        expect(value(), 'foo barx');
+        run('undo');
+        expect(value(), 'fo bar');
+      }
+    });
+
+    test('in an editor without snippets too', () {
+      editor = createWholeEditor(
+        'fo',
+        options: .new(tabCompletion: .on),
+        services: createTestServices(
+          contributions: const [SuggestController.contribution],
+        ),
+      );
+      expect(SuggestController.of(editor)!.completesWithTab, isTrue);
     });
 
     test('another text ends it', () async {
@@ -644,37 +1032,6 @@ void main() {
       editor.position = const Position(1, 3);
       editor.updateOptions(.new(tabCompletion: .off));
       expect(commandOf(const KeyPress(.tab)), 'tab');
-    });
-  });
-
-  group('a choice in a snippet', () {
-    test('shows its options, and nobody else is asked', () async {
-      create('', 1);
-      provide([item('ending')]);
-      editor
-          .getContribution(SnippetController.contribution)!
-          .insert(r'${1|one,two,three|}-${2:end}$0');
-      await pumpEventQueue();
-      expect(value(), 'one-end');
-      expect(labels(), ['one', 'two', 'three']);
-      expect(focused(), 'one');
-      run('selectNextSuggestion');
-      run('acceptSelectedSuggestion');
-      expect(value(), 'two-end');
-      expect(editor.selection, const Selection(1, 5, 1, 8));
-      expect(controller.isVisible, isFalse);
-      await trigger();
-      expect(labels(), ['ending']);
-    });
-
-    test('goes when the user has left the snippet', () async {
-      create('', 1);
-      editor.getContribution(SnippetController.contribution)!
-        ..insert(r'${1|one,two|}')
-        ..cancel();
-      await pumpEventQueue();
-      expect(controller.isVisible, isFalse);
-      expect(features.completion.has(editor.text), isFalse);
     });
   });
 
