@@ -603,6 +603,8 @@ void main() {
       expect(partsOf(List.filled(20, 'foo')).single.endLineNumber, 10);
       expect(partsOf(['x' * 16384]), const [Range(1, 1, 1, 16385)]);
       expect(partsOf(['x' * 16385]), const [Range(1, 1, 1, 8192)]);
+      // Also if all lines together are more than that
+      expect(partsOf(['x' * 16384, 'y']), const [Range(1, 1, 2, 2)]);
       // Many short lines are no long one.
       final wide = 'x' * 4000;
       expect(partsOf(List.filled(8, wide)), const [Range(1, 1, 8, 4001)]);
