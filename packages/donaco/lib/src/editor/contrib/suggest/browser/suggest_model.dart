@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import '../../../../base/common/cancellation.dart';
 import '../../../../base/common/errors.dart';
@@ -282,11 +281,11 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
   void _suggestSoon() {
     if (_editor.getOption(.quickSuggestions).isAllOff) return;
     if (_editor.getOption(.suggest).snippetsPreventQuickSuggestions &&
-        (_editor
+        _editor
                 .getContribution(SnippetController.contribution)
                 ?.isInSnippet
-                .get() ??
-            false)) {
+                .get() ==
+            true) {
       return;
     }
     cancel();
@@ -304,30 +303,25 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
 
   bool _canSuggestNow() {
     if (!canSuggestByItself(_editor) || !_editor.hasWidgetFocus) return false;
+    // It depends on what the letter is.
     final options = _editor.getOption(.quickSuggestions);
-    if (options.isAllOff) return false;
-    if (!options.isAllOn) {
-      // It depends on what the letter is.
-      final Position(:lineNumber, :column) = _editor.position;
-      final tokenization = _editor.text.tokenization
-        ..tokenizeIfCheap(lineNumber);
-      final tokens = tokenization.getLineTokens(lineNumber);
-      final type = tokens.getStandardTokenType(
-        tokens.findTokenIndexAtOffset(math.max(column - 2, 0)),
-      );
-      final value = switch (type) {
-        .comment => options.comments,
-        .string => options.strings,
-        _ => options.other,
-      };
-      if (value == .off || value == .inline) return false;
-    }
+    final Position(:lineNumber, :column) = _editor.position;
+    final tokens = _editor.text.tokenization.getLineTokens(lineNumber);
+    final type = tokens.getStandardTokenType(
+      tokens.findTokenIndexAtOffset(column - 2),
+    );
+    final value = switch (type) {
+      .comment => options.comments,
+      .string => options.strings,
+      _ => options.other,
+    };
+    if (value == .off || value == .inline) return false;
     return _hasProvider;
   }
 
   /// Without [typed] what is in front of the cursor counts.
   void _suggestAfterCharacter(String? typed) {
-    if (_providersByCharacter.isEmpty || !_editor.hasOpenText) return;
+    if (_providersByCharacter.isEmpty) return;
     // A letter brings the list anyway.
     if (canSuggestByItself(_editor)) return;
     final text =
@@ -339,14 +333,10 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
   /// there is one.
   bool _triggerOnLastCharacter(String text) {
     if (text.isEmpty) return false;
-    var character = text[text.length - 1];
-    if (isLowSurrogate(character.codeUnitAt(0))) {
-      if (text.length < 2 ||
-          !isHighSurrogate(text.codeUnitAt(text.length - 2))) {
-        return false;
-      }
-      character = text.substring(text.length - 2);
-    }
+    final runes = text.runes.iterator
+      ..reset(text.length)
+      ..movePrevious();
+    final character = runes.currentAsString;
     final providers = _providersByCharacter[character];
     if (providers == null) return false;
 
@@ -355,7 +345,7 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
       ...providers,
     };
     final list = _session?.list;
-    if (list != null && _askedProviders.isNotEmpty) {
+    if (_askedProviders.isNotEmpty) {
       _askedProviders = {..._askedProviders, ...asked};
     }
     trigger(
@@ -476,7 +466,7 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
         snippetSuggestions: _editor.getOption(.snippetSuggestions),
         clipboardText: clipboardText,
       );
-      _onDidChangeLine(session, line, trigger);
+      _onDidChangeLine(session, line, trigger, isTextChanged: false);
     } catch (error, stackTrace) {
       onUnexpectedError(error, stackTrace);
     }
@@ -525,7 +515,7 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
     _Session session,
     _SuggestLine line,
     SuggestTrigger trigger, {
-    bool isTextChanged = false,
+    required bool isTextChanged,
   }) {
     final unfinished = _filtering;
     unfinished?.timer.cancel();
@@ -699,23 +689,14 @@ class _SuggestLine(ITextModel text, Position position) {
   /// The content without its last characters up to a white space, and without the white
   /// space behind them.
   String get contentBeforeLastText {
-    var end = leadingContent.length;
-    bool isSpace() =>
-        SuggestModel._whiteSpace.hasMatch(leadingContent[end - 1]);
-    while (end > 0 && isSpace()) {
-      end--;
-    }
-    while (end > 0 && !isSpace()) {
-      end--;
-    }
-    return leadingContent.substring(0, end);
+    final text = leadingContent.trimRight();
+    return text.substring(0, text.lastIndexOf(SuggestModel._whiteSpace) + 1);
   }
 }
 
 /// Whether the cursor of [editor] is where a list may come without being asked for: behind
 /// a word that is no number, or behind the first letter of one.
 bool canSuggestByItself(CodeEditor editor) {
-  if (!editor.hasOpenText) return false;
   final text = editor.text;
   final position = editor.position;
   text.tokenization.tokenizeIfCheap(position.lineNumber);
@@ -728,5 +709,4 @@ bool canSuggestByItself(CodeEditor editor) {
 
 extension on EditorQuickSuggestionsOptions {
   bool get isAllOff => other == .off && comments == .off && strings == .off;
-  bool get isAllOn => other == .on && comments == .on && strings == .on;
 }

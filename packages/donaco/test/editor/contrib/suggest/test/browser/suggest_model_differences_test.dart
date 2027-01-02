@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
+import '../../../../test/common/comment_tokenizer.dart';
 import 'suggest_items.dart';
 
 /// What upstream has no test for, or does in another way.
@@ -469,6 +470,156 @@ void main() {
       editor.type('.');
       settle(time);
       expect(log, ['ask', 'foo']);
+    });
+  });
+
+  test('a character of two halves asks, and a half of one does not', () {
+    fakeAsync((time) {
+      provide(() => items(['foo']), characters: ['😀']);
+      final (editor, _) = create('');
+      editor.services.languageConfigurations.register(
+        kPlaintextLanguageId,
+        LanguageConfiguration(wordPattern: RegExp(r'\w+')),
+      );
+      editor.type('\u{de00}');
+      settle(time);
+      expect(log, isEmpty);
+      editor.type('a😀');
+      settle(time);
+      expect(log, ['ask', 'foo']);
+    });
+  });
+
+  test('without a text nobody is asked', () {
+    fakeAsync((time) {
+      provide(() => items(['foo']), characters: ['.']);
+      final (editor, model) = create('.');
+      editor.startComposition();
+      editor.setText(null);
+      log.clear();
+      provide(() => items(['bar']), characters: ['.']);
+      model.trigger(manual);
+      settle(time);
+      expect(log, isEmpty);
+    });
+  });
+
+  test('the letter before the cursor says whether it is in a comment', () {
+    final registration = tokenizationRegistry.register(
+      kPlaintextLanguageId,
+      CommentTokenizer(),
+    );
+    addTearDown(registration.dispose);
+    for (final (before, asks) in [
+      ('a', true),
+      ('/*a', false),
+      ('/**/a', true),
+      ('a/* *', false),
+    ]) {
+      fakeAsync((time) {
+        features = LanguageFeatures();
+        log = [];
+        provide(() => items(['ab']));
+        final (editor, _) = create(
+          before,
+          options: EditorOptions(
+            quickSuggestions: const EditorQuickSuggestionsOptions(
+              other: .on,
+              comments: .off,
+              strings: .off,
+            ),
+          ),
+        );
+        editor.type('b');
+        settle(time);
+        expect(log, asks ? ['ask', 'ab'] : isEmpty, reason: before);
+      });
+    }
+  });
+
+  test('a selection closes the list, also with a key', () {
+    fakeAsync((time) {
+      provide(() => items(['foo']));
+      final (editor, model) = create('fo');
+      model.trigger(manual);
+      settle(time);
+      editor.runCommand('cursorLeftSelect', source: 'keyboard');
+      expect(log, ['ask', 'foo', 'cancel']);
+    });
+  });
+
+  group('with Backspace after nothing fitted anymore', () {
+    final options = EditorOptions(
+      quickSuggestions: const EditorQuickSuggestionsOptions(
+        other: .off,
+        comments: .off,
+        strings: .off,
+      ),
+      suggest: const EditorSuggestOptions(reopenOnDelete: true),
+    );
+
+    test('the list comes back, also at the beginning of a line', () {
+      for (final before in ['', 'a ', '  ']) {
+        fakeAsync((time) {
+          features = LanguageFeatures();
+          log = [];
+          provide(() => items(['foo']));
+          final (editor, model) = create('${before}f', options: options);
+          model.trigger(const SuggestTrigger(isAuto: true));
+          settle(time);
+          editor.type('x');
+          settle(time);
+          expect(log, ['ask', 'foo', 'cancel']);
+          editor.runCommand('deleteLeft', source: 'keyboard');
+          settle(time);
+          expect(log, [
+            'ask',
+            'foo',
+            'cancel',
+            'ask',
+            'foo',
+          ], reason: '"$before"');
+        });
+      }
+    });
+
+    test('all who were asked before are asked, also after a character', () {
+      fakeAsync((time) {
+        provide(() => items(['foo.bar']));
+        provide(() => items(['bar']), characters: ['.']);
+        final (editor, model) = create('', options: options);
+        editor.services.languageConfigurations.register(
+          kPlaintextLanguageId,
+          LanguageConfiguration(wordPattern: RegExp(r'[\w.]+')),
+        );
+        model.trigger(const SuggestTrigger(isAuto: true));
+        settle(time);
+        expect(log, ['ask', 'bar foo.bar']);
+        log.clear();
+        for (final key in ['f', '.', 'b', 'x']) {
+          editor.type(key);
+          settle(time);
+        }
+        expect(log.last, 'cancel');
+        log.clear();
+        editor.runCommand('deleteLeft', source: 'keyboard');
+        settle(time);
+        expect(log, ['ask', 'foo.bar']);
+      });
+    });
+  });
+
+  test('another word asks again, and that is no end of the list', () {
+    fakeAsync((time) {
+      provide(() => items(['foo']));
+      final (editor, model) = create('');
+      final cancelled = <bool>[];
+      model.onDidCancel.listen((event) => cancelled.add(event.isRetrigger));
+      model.trigger(manual);
+      settle(time);
+      editor.type('a b');
+      settle(time);
+      expect(cancelled, [true]);
     });
   });
 
