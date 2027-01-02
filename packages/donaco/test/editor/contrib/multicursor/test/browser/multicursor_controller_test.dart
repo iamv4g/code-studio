@@ -113,6 +113,39 @@ void main() {
       }
     });
 
+    test('has the matches of a search from the top where line breaks could '
+        'overlap', () {
+      final editor = create(
+        'a\n\n\n\n\n\n\n',
+        options: EditorOptions(multiCursorLimit: 1),
+        services: createTestServices(notifications: LimitWarnings([])),
+      )..selection = const Selection(4, 1, 6, 1);
+      run(editor, _kSelectAll);
+      expect(editor.selections, const [Selection(3, 1, 5, 1)]);
+
+      final other = create(
+        'a\na\na\na\na\na',
+        options: EditorOptions(multiCursorLimit: 1),
+        services: createTestServices(notifications: LimitWarnings([])),
+      )..selection = const Selection(5, 1, 6, 2);
+      run(other, _kSelectAll);
+      expect(other.selections, const [Selection(5, 1, 6, 2)]);
+    });
+
+    test('keeps a selection at the top of two parts beyond the limit', () {
+      final editor = create(
+        List.filled(4, 'a\nb').join('\n'),
+        options: EditorOptions(multiCursorLimit: 1),
+        services: createTestServices(notifications: LimitWarnings([])),
+      )..selections = const [Selection(1, 1, 4, 2), Selection(5, 1, 8, 2)];
+      findOf(editor)
+        ..start()
+        ..toggleSearchScope();
+      editor.selection = const Selection(1, 1, 2, 2);
+      run(editor, _kSelectAll);
+      expect(editor.selections, const [Selection(1, 1, 2, 2)]);
+    });
+
     test('takes exactly as many as there can be', () {
       for (final line in [1, 2, 3]) {
         final editor = create(
@@ -161,6 +194,37 @@ void main() {
       editor.selection = const Selection(8, 1, 8, 4);
       run(editor, _kSelectAll);
       expect(linesOf(editor), [2, 3]);
+    });
+
+    test('begins with the match that touches what was selected beyond the '
+        'limit', () {
+      final editor = create(
+        'a\nb\nc\n\n',
+        options: EditorOptions(multiCursorLimit: 1),
+        services: createTestServices(notifications: LimitWarnings([])),
+      )..selection = const Selection(1, 1, 5, 1);
+      findOf(editor)
+        ..start()
+        ..toggleSearchScope();
+      editor.selection = const Selection(4, 1, 5, 1);
+      run(editor, _kSelectAll);
+      expect(editor.selections, const [Selection(3, 2, 4, 1)]);
+    });
+
+    test('keeps what was selected in the first of two parts beyond the '
+        'limit', () {
+      final editor = create(
+        List.filled(9, 'foo').join('\n'),
+        options: EditorOptions(multiCursorLimit: 2),
+        services: createTestServices(notifications: LimitWarnings([])),
+      )..selections = const [Selection(1, 1, 5, 4), Selection(7, 1, 9, 4)];
+      final find = findOf(editor)..start();
+      find
+        ..toggleSearchScope()
+        ..state.change(searchString: 'foo', moveCursor: false);
+      editor.selection = const Selection(4, 1, 4, 4);
+      run(editor, _kSelectAll);
+      expect(linesOf(editor), [4, 1]);
     });
 
     test(

@@ -43,6 +43,18 @@ class const NearPlaces(
       };
 }
 
+/// Whether one place with [text] can begin inside of another, as `a-a` in `a-a-a`. It can
+/// say so also where none does.
+bool canOverlapItself(String text, {required bool matchCase}) {
+  // Two letters can be the same in more ways than [String.toLowerCase] knows.
+  if (!matchCase && text.codeUnits.any((char) => char > 0x7f)) return true;
+  final compared = matchCase ? text : text.toLowerCase();
+  for (var i = 1; i < compared.length; i++) {
+    if (compared.startsWith(compared.substring(i))) return true;
+  }
+  return false;
+}
+
 /// Looks for the places with [_searchString] in [_text], from any of them outwards.
 ///
 /// Wherever it begins, it finds those that a search from the top of the text finds. It is
@@ -261,15 +273,7 @@ class PlaceSearch(
         return true;
       }
     }
-    // Two letters can be the same in more ways than [String.toLowerCase] knows.
-    if (!_matchCase && _searchString.codeUnits.any((char) => char > 0x7f)) {
-      return false;
-    }
-    final text = _matchCase ? _searchString : _searchString.toLowerCase();
-    for (var i = 1; i < text.length; i++) {
-      if (text.startsWith(text.substring(i))) return false;
-    }
-    return true;
+    return !canOverlapItself(_searchString, matchCase: _matchCase);
   }();
 
   /// As far as a place can reach, as the end of a line can have two characters.

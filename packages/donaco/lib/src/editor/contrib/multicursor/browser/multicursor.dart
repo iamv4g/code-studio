@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:collection/collection.dart';
 
 import '../../../../base/common/event.dart';
@@ -13,6 +15,7 @@ import '../../../common/cursor/cursor_word_operations.dart';
 import '../../../common/model.dart';
 import '../../find/browser/find_controller.dart';
 import '../../find/browser/find_state.dart';
+import '../../word_highlighter/browser/near_places.dart';
 import 'add_cursors.dart';
 
 /// A text to look for, letter by letter.
@@ -409,10 +412,21 @@ class MultiCursorController(final CodeEditor _editor) extends Disposable {
 
     final matches = find(scopes, _limit + 1);
     if (matches.length > _limit &&
-        matches.last.startPosition.isBefore(own.startPosition)) {
-      final Range(:startLineNumber, :endLineNumber) = own;
+        // The limit is that of each scope.
+        (scopes.length > 1 ||
+            matches.last.startPosition.isBefore(own.startPosition))) {
+      // One that only touches it can begin above it or end below.
+      final lineBreaks = '\n'.allMatches(search.text).length;
+      final endLineNumber = min(
+        own.endLineNumber + lineBreaks,
+        _text.lineCount,
+      );
       final lines = Range(
-        startLineNumber,
+        // Where places with a line break could overlap, those above decide which count.
+        lineBreaks > 0 &&
+                canOverlapItself(search.text, matchCase: search.matchCase)
+            ? 1
+            : own.startLineNumber - lineBreaks,
         1,
         endLineNumber,
         _text.getLineMaxColumn(endLineNumber),

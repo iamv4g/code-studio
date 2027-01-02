@@ -7,7 +7,6 @@ import { IEditorConfiguration } from '../../upstream/src/vs/editor/common/config
 import { EditorOption } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { ISingleEditOperation } from '../../upstream/src/vs/editor/common/core/editOperation.js';
 import { CursorColumns } from '../../upstream/src/vs/editor/common/core/cursorColumns.js';
-import { normalizeIndentation } from '../../upstream/src/vs/editor/common/core/misc/indentation.js';
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Selection } from '../../upstream/src/vs/editor/common/core/selection.js';
@@ -111,6 +110,8 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 	const linesFrom = (start: number) => {
 		const lines: number[] = [];
 		let isBegun = false;
+		/** Such a brace, and the lines below it as long as each indents the next one. */
+		let block: number[] = [];
 		for (let i = start; i < line; i++) {
 			// The lines between the two bases say something only if they have code.
 			if (i > start && i < above && (!hasCode(model, i) || startsInComment(model, i))) {
@@ -118,15 +119,20 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 			}
 			if (!isBegun || (isBlank(model, i) || hasCode(model, i) || rules.shouldIncrease(i) || rules.shouldDecrease(i))) {
 				lines.push(i);
+				if (block.length > 0) {
+					block = rules.shouldIgnore(i) || startsInString(model, i) || indentsNext(i) ? [...block, i] : [];
+				}
 			}
 			isBegun ||= !rules.shouldIgnore(i);
 			// `{ x =>` below `if (x)` has the indentation of the `if`, so that both indent the next line by one level only.
 			const last = lastWithCode(lines.slice(0, -1));
 			if (lines.at(-1) === i && last && isBrace(i) && indentsNext(last) && indentsNext(i)) {
 				lines.pop();
+				block = [i];
 			}
 		}
-		return lines;
+		// The brace has its new indentation already, and the next line goes on from that.
+		return block.length > 0 ? block : lines;
 	};
 	// Whether the statement below the `if (x)` that is next above is still to come in `line`.
 	let lines = linesFrom(above);
@@ -137,8 +143,10 @@ function findIndentation(model: ITextModel, service: ILanguageConfigurationServi
 	if (isBrace(line)) {
 		const last = lastWithCode(lines);
 		if (last && indentsNext(last)) {
-			const { indentSize, insertSpaces } = model.getOptions();
-			return indentationOf(last) === old ? undefined : normalizeIndentation(indentationOf(last), indentSize, insertSpaces);
+			const { tabSize, insertSpaces } = model.getOptions();
+			const indentation = indentationOf(last);
+			// In the same column, also if a tab is wider than a level.
+			return indentation === old ? undefined : generateIndent(CursorColumns.visibleColumnFromColumn(indentation, indentation.length + 1, tabSize), tabSize, insertSpaces);
 		}
 	}
 	lines.push(line);
@@ -287,7 +295,9 @@ export function createIndentationEditor(model: TextModel, configuration: IEditor
 				const shift = Math.max(shifts.get(start) ?? 0, -room);
 				if (shift) {
 					const { tabSize, insertSpaces } = model.getOptions();
-					corrected.push({ range: new Range(line, 1, line, old.length + 1), text: generateIndent(width(old) + shift, tabSize, insertSpaces), forceMoveMarkers: true });
+					const text = generateIndent(width(old) + shift, tabSize, insertSpaces);
+					corrected.push({ range: new Range(line, 1, line, old.length + 1), text, forceMoveMarkers: true });
+					moved.set(line, text);
 				}
 			}
 		}
