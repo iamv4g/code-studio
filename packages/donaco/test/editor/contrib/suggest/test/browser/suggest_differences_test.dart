@@ -707,6 +707,29 @@ void main() {
       }
     });
 
+    test('rests when a slice is over, and only then', () {
+      for (final (length, rests) in [
+        (const Duration(hours: 1), false),
+        (Duration.zero, true),
+      ]) {
+        final editor = create('{\n${'some words in a line\n' * 2000}}')
+          ..position = const Position(3, 1);
+        fakeAsync((time) {
+          WordDistance? distance;
+          unawaited(
+            WordDistance.around(
+              editor,
+              slices: TimeSlices(length: length),
+            ).then((it) => distance = it),
+          );
+          time.flushMicrotasks();
+          expect(distance == null, rests);
+          time.elapse(const Duration(seconds: 1));
+          expect(distance, isNotNull);
+        });
+      }
+    });
+
     test('takes long, and holds nothing up', () async {
       final editor = create('{\n${'some words in a line\n' * 100000}}')
         ..position = const Position(3, 1);

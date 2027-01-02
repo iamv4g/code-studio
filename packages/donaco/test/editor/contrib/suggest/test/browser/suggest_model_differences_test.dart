@@ -83,6 +83,27 @@ void main() {
     });
   });
 
+  test('the list knows whether it waits quietly until it has something', () {
+    fakeAsync((time) {
+      provide(() => items(['foo']));
+      final (editor, model) = create('f');
+      for (final (trigger, isShy) in const [
+        (SuggestTrigger(isAuto: false), false),
+        (SuggestTrigger(isAuto: false, isShy: true), true),
+      ]) {
+        editor.position = const Position(1, 2);
+        model.trigger(trigger);
+        settle(time);
+        expect(model.activeTrigger?.isShy, isShy);
+        editor.type('o');
+        settle(time);
+        expect(model.activeTrigger?.isShy, isShy);
+        editor.runCommand('deleteLeft', source: 'keyboard');
+        model.cancel();
+      }
+    });
+  });
+
   test('a provider that never answers leaves the editor alone', () {
     fakeAsync((time) {
       provide(() => Completer<CompletionList>().future);

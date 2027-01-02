@@ -17,6 +17,7 @@ abstract class const WordDistance() {
   static Future<WordDistance> around(
     CodeEditor editor, {
     CancellationToken token = .none,
+    TimeSlices? slices,
   }) async {
     if (!editor.hasOpenText || !editor.getOption(.suggest).localityBonus) {
       return none;
@@ -31,7 +32,7 @@ abstract class const WordDistance() {
         .getLanguageConfiguration(text.languageId)
         .wordDefinition;
     final places = <String, List<Position>>{};
-    final slices = TimeSlices();
+    slices ??= TimeSlices();
     final innermost = ranges.first;
     final Range(:startLineNumber, :endLineNumber) = innermost;
     final parts = inParts(endLineNumber - startLineNumber, (from, to) {
