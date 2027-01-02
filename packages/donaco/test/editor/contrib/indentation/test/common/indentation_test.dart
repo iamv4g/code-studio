@@ -207,6 +207,42 @@ class A {
       );
     });
 
+    test('with a brace in the column of a line with wider tabs', () {
+      // The brace itself indents nothing by these rules.
+      final rules = IndentationRule(
+        decreaseIndentPattern: RegExp(r'^\s*end\b'),
+        increaseIndentPattern: RegExp(r'\bbegin\s*$'),
+        indentNextLinePattern: RegExp(r'=>\s*$'),
+      );
+      for (final (text, expected, insertSpaces, rules) in [
+        (
+          '\t\tif (x)\n{\na\n}',
+          '\t\tif (x)\n        {\n          a\n        }',
+          true,
+          null,
+        ),
+        // It stays as it is if it has the same tabs.
+        ('\t\tif (x)\n\t\t{\na', '\t\tif (x)\n\t\t{\n          a', true, null),
+        ('\t   if (x)\n{', '\t   if (x)\n\t   {', false, null),
+        (
+          '\t\tx =>\n{ y =>\nz',
+          '\t\tx =>\n        { y =>\n          z',
+          true,
+          rules,
+        ),
+      ]) {
+        expect(
+          reindent(
+            text,
+            indentSize: 2,
+            insertSpaces: insertSpaces,
+            rules: rules,
+          ),
+          expected,
+        );
+      }
+    });
+
     test('below the end of a do without a semicolon and a blank line', () {
       // The rules cannot tell the `while` from one whose statement is to come.
       for (final text in [

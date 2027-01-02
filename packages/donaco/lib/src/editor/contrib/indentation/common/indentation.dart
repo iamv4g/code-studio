@@ -123,8 +123,16 @@ class _Reindenter._(
         continue;
       }
 
-      if (_open case final indentation? when _beginsBlock(line)) {
-        _next = indentation;
+      final isBlock = _open != null && _beginsBlock(line);
+      if (_open case final indentation? when isBlock) {
+        // In the same column, also if a tab is wider than a level.
+        _next = indentation == _leadingWhitespaceOf(line)
+            ? indentation
+            : generateIndent(
+                _columnsOf(indentation),
+                _options.tabSize,
+                insertSpaces: _options.insertSpaces,
+              );
       }
       _proposed = _next;
       if (_rules.shouldDecrease(line, _next)) {
@@ -133,7 +141,12 @@ class _Reindenter._(
       }
       if (_isBlank(line)) continue;
       if (!_startsInComment(line)) {
-        _shift = line < first ? 0 : _limitShift(_indent(line), line);
+        _shift = line < first
+            ? 0
+            : _limitShift(
+                _indent(line, isBlock ? _next : _normalize(_next)),
+                line,
+              );
       } else if (line >= first && _shift != 0) {
         _replaceIndentation(
           line,
@@ -238,18 +251,19 @@ class _Reindenter._(
           .getLineContent(line)
           .startsWith('{', _leadingWhitespaceOf(line).length);
 
-  /// Gives [line] the indentation that it should have, and returns how many columns it
-  /// moves.
-  int _indent(int line) {
+  /// Gives [line] the [indentation] that it should have, unless it has [_next] already,
+  /// and returns how many columns it moves.
+  int _indent(int line, String indentation) {
     if (_leadingWhitespaceOf(line) == _next) return 0;
-    final indentation = normalizeIndentation(
-      _next,
-      _options.indentSize,
-      insertSpaces: _options.insertSpaces,
-    );
     _replaceIndentation(line, indentation);
     return _columnsOf(indentation) - _widthOf(line);
   }
+
+  String _normalize(String indentation) => normalizeIndentation(
+    indentation,
+    _options.indentSize,
+    insertSpaces: _options.insertSpaces,
+  );
 
   void _replaceIndentation(int line, String indentation) {
     final old = _leadingWhitespaceOf(line);
