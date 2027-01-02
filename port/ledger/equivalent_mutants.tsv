@@ -2,6 +2,7 @@ file	fault	reason
 packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_state.dart	_sliderRatio: 0 => 1 #2	This is for a slider that is not needed, when all is in view. Then sliderPosition multiplies it with a scroll position of 0, and _scrollPositionOf returns before it reads it.
 packages/donaco/lib/src/base/browser/ui/scrollbar/scrollbar_visibility.dart	_from: 0 => 1 #1	Read only while a change goes on. Until the first change its duration is 0, so that opacityAt gives the target, and a change sets it.
 packages/donaco/lib/src/base/common/async.dart	?: 4 => 5 #1	The milliseconds that work goes on before others get a turn. The work and its result are the same.
+packages/donaco/lib/src/base/common/async.dart	isOver: _clock.elapsed >= length => _clock.elapsed > length #1	A clock that is read a microsecond later
 packages/donaco/lib/src/base/common/color.dart	?: 1 => 2 #1	The constructor limits alpha to 1.
 packages/donaco/lib/src/base/common/color.dart	constructor.fromRgba: l <= 0.5 => l < 0.5 #1	With l = 0.5 both formulas divide by exactly 1.
 packages/donaco/lib/src/base/common/color.dart	constructor.fromRgba: 1 => 2 #1	The constructor limits s to 1.
