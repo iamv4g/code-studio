@@ -259,7 +259,7 @@ bool _isFault(String name, Object? value) => switch ((name, value)) {
 Map<String, Object?> _settings(Rng rng, int share) {
   Object? boolean() => rng.below(2) == 0;
   Object? number(int maximum) => rng.below(maximum * 2) / 2;
-  Object? parts(Map<String, Object? Function()> values) => {
+  Map<String, Object?> parts(Map<String, Object? Function()> values) => {
     for (final MapEntry(key: name, :value) in values.entries)
       if (rng.below(3) == 0)
         name: rng.below(8) == 0 ? _oneOf(rng, _wrong) : value(),
@@ -322,6 +322,69 @@ Map<String, Object?> _settings(Rng rng, int share) {
             for (final name in const ['other', 'comments', 'strings'])
               name: () => _oneOf(rng, [true, false, 'on', 'inline', 'off']),
           }),
+    'quickSuggestionsDelay': () => number(30),
+    'acceptSuggestionOnCommitCharacter': boolean,
+    'acceptSuggestionOnEnter': () => _oneOf(rng, ['on', 'smart', 'off', 'no']),
+    'snippetSuggestions': () =>
+        _oneOf(rng, ['top', 'bottom', 'inline', 'none']),
+    'suggestFontSize': () => number(1002),
+    'suggestLineHeight': () => number(1002),
+    'suggestOnTriggerCharacters': boolean,
+    'suggestSelection': () =>
+        _oneOf(rng, ['first', 'recentlyUsed', 'recentlyUsedByPrefix']),
+    'tabCompletion': () => _oneOf(rng, ['on', 'off', 'onlySnippets']),
+    'suggest': () => <String, Object?>{
+      // Without it upstream takes the value of another option.
+      'snippetsPreventQuickSuggestions': boolean(),
+      ...parts({
+        'insertMode': () => _oneOf(rng, ['insert', 'replace', true]),
+        'selectionMode': () => _oneOf(rng, [
+          'always', 'never', 'whenQuickSuggestion', 'whenTriggerCharacter', //
+        ]),
+        'previewMode': () => _oneOf(rng, ['prefix', 'subword', 'subwordSmart']),
+        for (final name in const [
+          'filterGraceful',
+          'localityBonus',
+          'shareSuggestSelections',
+          'reopenOnDelete',
+          'showIcons',
+          'showStatusBar',
+          'preview',
+          'showInlineDetails',
+          'fitWidthToDetails',
+          'showDeprecated',
+          'matchOnWordStartOnly', //
+          'showMethods',
+          'showFunctions',
+          'showConstructors',
+          'showFields',
+          'showVariables',
+          'showClasses',
+          'showStructs',
+          'showInterfaces',
+          'showModules',
+          'showProperties',
+          'showEvents',
+          'showOperators',
+          'showUnits',
+          'showValues',
+          'showConstants',
+          'showEnums',
+          'showEnumMembers',
+          'showKeywords',
+          'showWords',
+          'showColors',
+          'showFiles',
+          'showReferences',
+          'showFolders',
+          'showTypeParameters',
+          'showSnippets',
+          'showUsers',
+          'showIssues', //
+        ])
+          name: boolean,
+      }),
+    },
     'unicodeHighlight': () => parts({
       for (final name in const [
         'nonBasicASCII',

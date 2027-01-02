@@ -34,6 +34,7 @@ import { editorLayout } from './editorLayout.js';
 import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
+import { fuzzyScore } from './fuzzyScore.js';
 import { glob } from './glob.js';
 import { hierarchicalKind } from './hierarchicalKind.js';
 import { indentation } from './indentation.js';
@@ -179,6 +180,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	errors,
 	event,
 	glob,
+	fuzzyScore,
 	hierarchicalKind,
 	intervalTree,
 	languageBrackets,

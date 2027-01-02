@@ -11,6 +11,7 @@ One file per area. Each entry says what was decided or found, why, and which ups
 - [find.md](find.md): `contrib/find`, searching and replacing.
 - [folding.md](folding.md): `contrib/folding`, the regions that can be folded.
 - [snippet.md](snippet.md): `contrib/snippet`, text with places to type in.
+- [suggest.md](suggest.md): `contrib/suggest`, the list of suggestions, and the fuzzy score.
 - [view_model.md](view_model.md): `common/viewModel`, `common/viewLayout` and `modelLineProjectionData.ts`.
 - [diff.md](diff.md): `common/diff` and `src/vs/base/common/diff`, the comparison of two texts.
 - [tokens.md](tokens.md): `common/tokens` and `encodedTokenAttributes.ts`.

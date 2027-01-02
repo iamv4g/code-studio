@@ -83,6 +83,12 @@
  "src/vs/base/common/extpath.ts": {
   "IPathWithLineAndColumn": {"members":3,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}}
  },
+ "src/vs/base/common/filters.ts": {
+  "IFilter": {"members":0,"methods":1,"anonymous":3,"implementers":[],"pair":{},"others":{"matchesBaseContiguousSubString":1,"matchesCamelCase":2,"matchesContiguousSubString":1,"matchesSubString":1,"matchesWords":1}},
+  "IMatch": {"members":2,"methods":0,"anonymous":30,"implementers":[],"pair":{},"others":{}},
+  "ICamelCaseAnalysis": {"members":4,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
+  "FuzzyScorer": {"members":0,"methods":1,"anonymous":0,"implementers":[],"pair":{},"others":{"fuzzyScore":1,"fuzzyScoreGracefulAggressive":1}}
+ },
  "src/vs/base/common/glob.ts": {
   "IRelativePattern": {"members":2,"methods":0,"anonymous":1,"implementers":[],"pair":{},"others":{}},
   "IExpression": {"members":0,"methods":0,"anonymous":0,"implementers":[],"pair":{},"others":{}},

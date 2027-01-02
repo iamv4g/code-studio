@@ -17,7 +17,7 @@ export const settable = [
 	'cursorBlinking', 'cursorHeight', 'cursorSmoothCaretAnimation', 'overtypeCursorStyle', 'effectiveCursorStyle', 'cursorSurroundingLines',
 	'cursorSurroundingLinesStyle', 'cursorWidth', 'disableMonospaceOptimizations', 'experimentalWhitespaceRendering', 'renderControlCharacters', 'renderFinalNewline', 'renderLineHighlight', 'renderLineHighlightOnlyWhenFocus', 'renderWhitespace', 'revealHorizontalRightPadding', 'stopRenderingLineAfter',
 	'emptySelectionClipboard',
-	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'occurrencesHighlight', 'occurrencesHighlightDelay', 'occurrencesHighlightFromAllProviders', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectionHighlight', 'selectionHighlightMaxLength', 'selectionHighlightMultiline', 'selectOnLineNumbers', 'selectedTextMatchMode', 'overtypeOnPaste', 'overviewRulerBorder', 'overviewRulerLanes', 'padding', 'quickSuggestions', 'readOnly',
+	'multiCursorMergeOverlapping', 'multiCursorPaste', 'multiCursorLimit', 'occurrencesHighlight', 'occurrencesHighlightDelay', 'occurrencesHighlightFromAllProviders', 'multiCursorModifier', 'doubleClickSelectsBlock', 'scrollOnMiddleClick', 'selectionClipboard', 'selectionHighlight', 'selectionHighlightMaxLength', 'selectionHighlightMultiline', 'selectOnLineNumbers', 'selectedTextMatchMode', 'overtypeOnPaste', 'overviewRulerBorder', 'overviewRulerLanes', 'padding', 'quickSuggestions', 'quickSuggestionsDelay', 'acceptSuggestionOnCommitCharacter', 'acceptSuggestionOnEnter', 'snippetSuggestions', 'suggest', 'suggestFontSize', 'suggestLineHeight', 'suggestOnTriggerCharacters', 'suggestSelection', 'tabCompletion', 'readOnly',
 	'renderValidationDecorations', 'roundedSelection', 'rulers', 'scrollbar',
 	'scrollBeyondLastLine', 'scrollBeyondLastColumn', 'showFoldingControls', 'smoothScrolling',
 	'mouseStyle', 'mouseWheelScrollSensitivity', 'fastScrollSensitivity', 'mouseWheelZoom', 'scrollPredominantAxis', 'inertialScroll', 'tabFocusMode',
@@ -26,6 +26,15 @@ export const settable = [
 	'wordWrapOverride1', 'wordWrapOverride2', 'wrapOnEscapedLineFeeds', 'wrappingIndent', 'wrappingStrategy',
 ] as const;
 export const ported = [...settable, 'fontInfo', 'layoutInfo'] as const;
+
+// Upstream takes the default of `filterGraceful` if `snippetsPreventQuickSuggestions` is missing; see port/notes/suggest.md.
+const suggest = editorOptionsRegistry.find(({ name }) => name === 'suggest')!;
+const validate = suggest.validate;
+suggest.validate = function (input: any) {
+	const value: any = validate.call(this, input);
+	return input && typeof input === 'object' && input.snippetsPreventQuickSuggestions === undefined
+		? { ...value, snippetsPreventQuickSuggestions: false } : value;
+};
 
 /** The names of `EditorAutoIndentStrategy`, which upstream computes from the names. */
 const autoIndents = ['none', 'keep', 'brackets', 'advanced', 'full'];
@@ -52,6 +61,12 @@ export function describeOption(options: IComputedEditorOptions, name: typeof set
 		case 'smartSelect': return pick('selectLeadingAndTrailingWhitespace', 'selectSubwords');
 		case 'find': return pick('cursorMoveOnType', 'findOnType', 'seedSearchStringFromSelection', 'autoFindInSelection', 'globalFindClipboard', 'addExtraSpaceOnTop', 'loop', 'closeOnResult', 'history', 'replaceHistory');
 		case 'quickSuggestions': return pick('other', 'comments', 'strings');
+		case 'suggest': return pick(
+			'insertMode', 'filterGraceful', 'snippetsPreventQuickSuggestions', 'localityBonus', 'shareSuggestSelections', 'selectionMode', 'reopenOnDelete',
+			'showIcons', 'showStatusBar', 'preview', 'previewMode', 'showInlineDetails', 'fitWidthToDetails',
+			'showMethods', 'showFunctions', 'showConstructors', 'showDeprecated', 'matchOnWordStartOnly', 'showFields', 'showVariables', 'showClasses', 'showStructs',
+			'showInterfaces', 'showModules', 'showProperties', 'showEvents', 'showOperators', 'showUnits', 'showValues', 'showConstants', 'showEnums', 'showEnumMembers',
+			'showKeywords', 'showWords', 'showColors', 'showFiles', 'showReferences', 'showFolders', 'showTypeParameters', 'showSnippets', 'showUsers', 'showIssues');
 		case 'unicodeHighlighting': return [
 			...pick('nonBasicASCII', 'invisibleCharacters', 'ambiguousCharacters', 'includeComments', 'includeStrings'),
 			...pick('allowedCharacters', 'allowedLocales').map(part => Object.keys(part as object)),
