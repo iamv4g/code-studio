@@ -1104,6 +1104,9 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sor
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number < least => number <= least #1	With the two equal nothing changes
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number > most => number >= most #1	With the two equal nothing changes
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: 2 => 3 #2	One more place in a table, which nobody reads
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => slices.isOver #1	Then it rests after each part and not only when the time is over: the same list, a little later
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => !(!slices.isOver) #1	Then it rests after each part and not only when the time is over: the same list, a little later
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_item.dart	charactersOf: to > low.length => to >= low.length #1	With the two equal it is set to what it is
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

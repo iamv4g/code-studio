@@ -159,6 +159,19 @@ void main() {
       );
     });
 
+    test('without snippets their provider is not even asked', () async {
+      var calls = 0;
+      features.snippetCompletion = TestProvider((_, _, _, _) {
+        calls++;
+        return null;
+      });
+      await ask(snippets: .none);
+      await ask(hiddenKinds: {CompletionItemKind.snippet});
+      expect(calls, 0);
+      await ask();
+      expect(calls, 1);
+    });
+
     test('what one said before is used again', () async {
       var calls = 0;
       final provider = TestProvider((_, _, _, _) {
@@ -182,6 +195,8 @@ void main() {
         ]),
       );
       expect((await ask())!.items.labels, ['a', 'b', 'c']);
+      final all = await provideSuggestions(features, text, position);
+      expect(all!.items, hasLength(3));
       expect(
         (await ask(
           showDeprecated: false,

@@ -178,6 +178,69 @@ void main() {
       expect(answers, hasLength(2));
     });
 
+    group('after all have given up', () {
+      late List<Completer<CompletionItem?>> answers;
+      late SuggestItem item;
+      setUp(() {
+        answers = [];
+        item = itemOf((_, _) => (answers..add(Completer())).last.future);
+        unawaited(item.resolve(source.token));
+        source.cancel();
+      });
+
+      test('an item that comes all the same counts', () async {
+        answers.single.complete(_item('late'));
+        await pumpEventQueue();
+        expect(item.completion.label, 'late');
+        expect(item.isResolved, isTrue);
+      });
+
+      test('the provider is asked again if it had none', () async {
+        answers.single.complete(null);
+        await pumpEventQueue();
+        expect(item.isResolved, isFalse);
+        unawaited(item.resolve(.none));
+        expect(answers, hasLength(2));
+        answers.last.complete(null);
+        await pumpEventQueue();
+        expect(item.isResolved, isTrue);
+      });
+
+      for (final old in ['item', 'nothing', 'the end']) {
+        test('$old does not end the next question', () async {
+          final again = item.resolve(.none);
+          switch (old) {
+            case 'item':
+              answers.first.complete(_item('old'));
+            case 'nothing':
+              answers.first.complete(null);
+            default:
+              answers.first.completeError(const CancellationError());
+          }
+          await pumpEventQueue();
+          expect(item.completion.label, 'a');
+          expect(item.isResolved, isFalse);
+          unawaited(item.resolve(.none));
+          expect(answers, hasLength(2));
+          answers.last.complete(_item('new'));
+          await again;
+          expect(item.completion.label, 'new');
+        });
+      }
+    });
+
+    test('a provider that gives up itself is asked again', () async {
+      var calls = 0;
+      final item = itemOf((_, _) {
+        calls++;
+        throw const CancellationError();
+      });
+      await item.resolve(.none);
+      expect(item.isResolved, isFalse);
+      await item.resolve(.none);
+      expect(calls, 2);
+    });
+
     test('after an error the item stays as it is', () async {
       final errors = expectReportedErrors();
       final item = itemOf((_, _) => throw 'broken');
