@@ -16,6 +16,16 @@ class _Font() extends FontMeasurements {
   FontInfo readFontInfo(BareFontInfo font) => createTestFontInfo();
 }
 
+class _Settings(final Map<String, Object?> _values)
+    implements IConfigurationService {
+  @override
+  Event<IConfigurationChangeEvent> get onDidChangeConfiguration => .none;
+
+  @override
+  Object? getValue(String section, [ConfigurationOverrides? overrides]) =>
+      _values['$section ${overrides?.overrideIdentifier}'] ?? _values[section];
+}
+
 /// Services as an application has them, for the rest of the test.
 EditorServices createTestServices({
   void Function(String message) announce = _say,
@@ -30,6 +40,7 @@ EditorServices createTestServices({
   LanguageFeatures? languageFeatures,
   SnippetEnvironment? snippetEnvironment,
   IEditorClipboard? clipboard,
+  Map<String, Object?> settings = const {},
   FutureOr<void> Function(String id, [Object? arguments])?
   runApplicationCommand,
 }) {
@@ -49,6 +60,7 @@ EditorServices createTestServices({
     languageFeatures: languageFeatures,
     notifications: notifications ?? const _Notifications(),
     snippetEnvironment: snippetEnvironment,
+    configuration: _Settings(settings),
     runApplicationCommand: runApplicationCommand,
   );
   addTearDown(() {

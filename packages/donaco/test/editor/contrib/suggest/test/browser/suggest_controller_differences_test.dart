@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
+import '../../../../test/common/test_text_model.dart';
 import 'suggest_items.dart';
 
 /// What no upstream test covers, and where the port does something else on purpose.
@@ -31,6 +32,8 @@ void main() {
       text,
       services: createTestServices(
         languageFeatures: features,
+        // The providers of the tests are for all languages, as the words are.
+        settings: {'editor.wordBasedSuggestions': 'off'},
         announce: said.add,
         runApplicationCommand: (id, [arguments]) {
           if (id == 'slow') return slowCommand.future;
@@ -187,9 +190,17 @@ void main() {
       expect(value(), 'fob');
     });
 
-    test('nobody is asked in an editor that is read-only', () {
-      expect(run(SuggestController.triggerCommandId), CommandStatus.disabled);
+    test('nobody is asked in an editor that is read-only, or for a field', () {
+      final text = editor.text;
+      final field = createTextModel('fo', isForSimpleWidget: true);
+      addTearDown(field.dispose);
+      addTearDown(text.dispose);
       provide([item('foo')]);
+      editor.setText(field);
+      expect(run(SuggestController.triggerCommandId), CommandStatus.disabled);
+      editor
+        ..setText(text)
+        ..position = const Position(1, 3);
       editor.updateOptions(.new(readOnly: true));
       expect(run(SuggestController.triggerCommandId), CommandStatus.disabled);
       editor.updateOptions(.new(readOnly: false));

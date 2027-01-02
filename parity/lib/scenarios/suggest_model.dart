@@ -144,7 +144,15 @@ class SuggestSession(
   final store = DisposableStore();
   final List<Object?> log = [];
   late final EditorServices services = store.add(
-    createEditorServices(store, [], contributions: _contributions),
+    createEditorServices(
+      store,
+      [],
+      contributions: _contributions,
+      // The editor of the other side has no words of the open texts.
+      configuration: const FixedConfiguration({
+        'editor.wordBasedSuggestions': 'off',
+      }),
+    ),
   );
   late final ITextModel text = services.createText(
     _input['text']! as String,

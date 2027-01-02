@@ -139,6 +139,7 @@ import 'scenarios/view_zones.dart';
 import 'scenarios/wheel_zoom.dart';
 import 'scenarios/whitespace.dart';
 import 'scenarios/word_highlights.dart';
+import 'scenarios/word_suggestions.dart';
 import 'scenarios/words.dart';
 
 const scenarios = <Scenario>[
@@ -184,6 +185,7 @@ const scenarios = <Scenario>[
   FuzzyScoreScenario(),
   CompletionModelScenario(),
   SuggestModelScenario(),
+  WordSuggestionsScenario(),
   SuggestControllerScenario(),
   HierarchicalKindScenario(),
   IntervalTreeScenario(),

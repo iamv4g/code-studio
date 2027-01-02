@@ -47,6 +47,7 @@ import '../../contrib/snippet/browser/snippet_environment.dart';
 import '../../contrib/suggest/browser/suggest_commands.dart';
 import '../../contrib/suggest/browser/suggest_controller.dart';
 import '../../contrib/suggest/browser/suggest_memory.dart';
+import '../../contrib/suggest/browser/word_suggestions.dart';
 import '../../contrib/word_highlighter/browser/textual_highlight_provider.dart';
 import '../../contrib/word_highlighter/browser/word_highlighter.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
@@ -161,6 +162,15 @@ class EditorServices({
         this.languageFeatures.multiDocumentHighlight.register(any, provider),
       );
     }
+    if (contributions.contains(SuggestController.contribution)) {
+      final words = registerDisposable(WordSuggestions(this));
+      registerDisposable(
+        this.languageFeatures.completion.register(
+          const LanguageFilter(language: '*'),
+          words,
+        ),
+      );
+    }
   }
 
   late final IUndoRedoService undoRedo = UndoRedoService(
@@ -259,7 +269,7 @@ class EditorServices({
     TextModelCreationOptions? options,
   }) {
     final selection = languages.createById(language);
-    return TextModel(
+    final model = TextModel(
       source: createTextBufferFactory(text),
       languageId: selection.languageId,
       creationOptions: (options ?? defaultTextOptions).copyWith(
@@ -273,7 +283,20 @@ class EditorServices({
       languageService: languages,
       languageConfigurationService: languageConfigurations,
     )..setLanguageSelection(selection);
+    _texts.add(model);
+    model.onWillDispose.listen((_) => _texts.remove(model));
+    return model;
   }
+
+  final Set<ITextModel> _texts = {};
+
+  /// Those that [createText] has made and that are not disposed of, also if no editor
+  /// shows them, and then others that an editor shows.
+  Set<ITextModel> get texts => {
+    ..._texts,
+    for (final editor in _editors)
+      if (editor.hasOpenText) editor.text,
+  };
 
   // region Editors
 

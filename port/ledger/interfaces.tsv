@@ -180,6 +180,7 @@ src/vs/editor/browser/services/abstractCodeEditorService.ts	IModelDecorationOpti
 src/vs/editor/browser/services/abstractCodeEditorService.ts	ProviderArguments	omitted		For types of decorations by a name, with their CSS, which have no counterpart, see port/notes/view.md.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorOpenHandler	omitted		For openCodeEditor, which is not ported yet.
 src/vs/editor/browser/services/codeEditorService.ts	ICodeEditorService	merged	EditorServices	The application makes the only one there is. A list of editors has nothing that another class would do in another way.
+src/vs/editor/browser/services/editorWorkerService.ts	IEditorWorkerClient	omitted		There is no worker to ask, see port/notes/suggest.md.
 src/vs/editor/browser/view.ts	IContentWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. ContentWidget has its position itself.
 src/vs/editor/browser/view.ts	ICoordinatedRendering	omitted		Lets all editors of a page read from the page before one of them writes to it, since each change between makes the browser compute the layout again. The port has no page; Flutter lays out all editors before it paints one.
 src/vs/editor/browser/view.ts	IGlyphMarginWidgetData	omitted		What view.ts keeps of a widget between it and its part of the view: the widget with its position. GlyphMarginWidget has its position itself.
@@ -548,6 +549,9 @@ src/vs/editor/common/model/tokens/tokenizationFontDecorationsProvider.ts	IFontTo
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputer	contract	ILineBreaksComputer	The monospace computer, the one of the web view and the lines of a view without wrapping return their own object each.
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerContext	contract	ILineBreaksComputerContext	The lines of the view and the views of a diff give it.
 src/vs/editor/common/modelLineProjectionData.ts	ILineBreaksComputerFactory	contract	ILineBreaksComputerFactory	
+src/vs/editor/common/services/editorWebWorker.ts	IMirrorModel	omitted		The copy of a text in the worker. Here the text itself is read, see port/notes/suggest.md.
+src/vs/editor/common/services/editorWebWorker.ts	IWordRange	omitted		Two numbers inside of the worker. WordsOfLine has the word and where it begins.
+src/vs/editor/common/services/editorWebWorker.ts	IWorkerContext	omitted		What the scripts of an application in the worker get. There is no worker.
 src/vs/editor/common/services/languageFeatures.ts	ILanguageFeaturesService	value	LanguageFeatures	One object with the registries, not a service that is looked up.
 src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociation	value	LanguageAssociation	
 src/vs/editor/common/services/languagesAssociations.ts	ILanguageAssociationItem	omitted		LanguageAssociations keeps names, endings, patterns and first lines apart, each with its LanguageAssociation, so that none needs marks of its own

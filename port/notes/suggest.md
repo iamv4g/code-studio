@@ -42,6 +42,18 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 - **There are three distances.** Upstream counts the pairs of brackets, but ends at the innermost pair if the word is not inside of it, so that all words beside it are equally far.
 - The words between the brackets are read in slices, upstream in its worker. Without the option `suggest.localityBonus`, which is off, nothing is read.
 
+## Words of the open texts (`editorWorkerService.ts`, `editorWebWorker.ts`)
+
+`WordSuggestions` is asked when no other provider has something, with the setting `editor.wordBasedSuggestions` as in VS Code. `EditorServices` registers it only together with `SuggestController`.
+
+- **There is no worker.** `TextWords` reads a text in slices of 4 ms and keeps the words of each 256 lines. A change reads only the parts that it touches again; upstream reads the whole text for each list. Nothing is read or kept before somebody asks, and what is kept goes with the text.
+- **Open texts** are those of `EditorServices.createText` that are not disposed of, and those that an editor shows.
+- **It can have some more than 10,000 words, but never more than twice as many from one text.** Upstream ends at once, this one after a part of 256 lines or at 10,001 words in one part. Which words are left out of a longer list can differ.
+- One turn is longer than 4 ms if a single word has millions of characters (30 ms for 10 million), or if a definition of another form finds nothing in such a line.
+- `offWithInlineSuggestions`, which is the default, is the same as `matchingDocuments`, because inline completions are out of scope. In VS Code it turns the words off where inline completions are on.
+- **Most definitions of a word are read without their expression.** They have the form `(-?\d*\.\d\w*)|([^…\s]+)`, for which `WordFinder` has a loop. Ahead of time the engine for expressions of Dart takes several times as long.
+- As upstream: a provider that is registered for `*` is asked together with the words, and not before them.
+
 ## While the user types (`suggestModel.ts`)
 
 - **An answer belongs to its request.** Everything of a list is in one `_Session`, and what comes for another one is disposed of. Upstream looks only whether some list is wanted when it had to wait for the clipboard, so that an old list can replace a newer one.

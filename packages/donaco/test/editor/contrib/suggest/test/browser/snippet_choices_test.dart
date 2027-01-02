@@ -89,14 +89,16 @@ void main() {
   });
 
   test('goes when the user has left the snippet', () async {
-    String asked() =>
-        features.completion.ordered(editor.text).single.debugDisplayName;
+    List<String> asked() => [
+      for (final provider in features.completion.ordered(editor.text))
+        provider.debugDisplayName,
+    ];
     snippets.insert(r'${1|one,two|}');
-    expect(asked(), 'snippetChoiceCompletions');
+    expect(asked().first, 'snippetChoiceCompletions');
     snippets.cancel();
     await pumpEventQueue();
     expect(controller.isVisible, isFalse);
-    expect(asked(), 'test');
+    expect(asked(), ['wordbasedCompletions', 'test']);
   });
 
   test('goes with the text', () async {

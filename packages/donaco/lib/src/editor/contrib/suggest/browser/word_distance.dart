@@ -28,9 +28,11 @@ abstract class const WordDistance() {
     final [ranges] = bracketSelections(text, [position]);
     if (ranges.isEmpty) return none;
 
-    final definition = editor.services.languageConfigurations
-        .getLanguageConfiguration(text.languageId)
-        .wordDefinition;
+    final finder = WordFinder(
+      editor.services.languageConfigurations
+          .getLanguageConfiguration(text.languageId)
+          .wordDefinition,
+    );
     final places = <String, List<Position>>{};
     slices ??= TimeSlices();
     final innermost = ranges.first;
@@ -38,11 +40,11 @@ abstract class const WordDistance() {
     final parts = inParts(endLineNumber - startLineNumber, (from, to) {
       for (var i = from; i < to; i++) {
         final line = startLineNumber + i;
-        for (final (:word, :start) in wordsIn(
-          text.getLineContent(line),
-          definition,
-        )) {
-          (places[word] ??= []).add(Position(line, start + 1));
+        final words = finder.wordsIn(text.getLineContent(line));
+        while (words.moveNext()) {
+          final word = words.word;
+          if (word.isEmpty) continue;
+          (places[word] ??= []).add(Position(line, words.start + 1));
         }
       }
     });

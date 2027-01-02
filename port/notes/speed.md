@@ -1882,6 +1882,27 @@ A letter with 100,000 items takes at most 10 ms, upstream 28. To make the items 
 
 All of it comes in slices of 4 ms in an editor: the items of a provider, their order, the distance to the cursor, the filter and the ranking. With 100,000 items the longest turn of the event loop is 4 to 5 ms on the web, from the key to the list, and 6 to 7 ms on the VM, where the collector of garbage adds to a slice; before, one was 47 ms. Upstream does a letter in one turn.
 
+### Words of the open texts
+
+`word_suggestions`: the words of a text with lines such as `  final name7919 = call(value31, 'text', 1);`. With many words the list ends at 10,000, with few all lines are read. Upstream is the worker without the time to send the text to it in full, which it needs once. Nanoseconds, three runs on 2027-01-02 on an M1 Pro that was in use.
+
+| | Upstream | AOT | Web | AOT | Web |
+|---|---:|---:|---:|---:|---:|
+| 1000 lines, many words: the first list | 1288000.0 | 590000.0 | 1443000.0 | 0.458 | 1.120 |
+| 1000 lines, many words: a list after a letter | 1265957.0 | 165000.0 | 386000.0 | 0.130 | 0.305 |
+| 100000 lines, many words: the first list | 8335709.0 | 3241000.0 | 6438000.0 | 0.389 | 0.772 |
+| 100000 lines, many words: a list after a letter | 5226249.0 | 160000.0 | 331000.0 | 0.031 | 0.063 |
+| 1000 lines, few words: the first list | 926375.0 | 415000.0 | 717000.0 | 0.448 | 0.774 |
+| 1000 lines, few words: a list after a letter | 881208.0 | 107000.0 | 212000.0 | 0.121 | 0.241 |
+| 100000 lines, few words: the first list | 92622999.0 | 42012000.0 | 87784000.0 | 0.454 | 0.948 |
+| 100000 lines, few words: a list after a letter | 88558291.0 | 119000.0 | 209000.0 | 0.001 | 0.002 |
+
+The port works between other events, in slices of 4 ms; the longest turn was 4.2 to 4.7 ms with 100,000 lines. The words of a text with 100,000 lines take 1.5 MB with many words and 0.5 MB with few, and nothing before somebody asks. Upstream keeps a second copy of the text in the worker instead.
+
+One row is behind: the first list of 1000 lines with many words on the web, 1.4 ms instead of 1.3. It is needed once for each text, and the program has other turns in between.
+
+The rows have the definition of a word of a language without one. Those of the same form, such as that of TypeScript, are as fast. Another form goes through the expression: on the day of the measurement, before the loop was there, the first list of 100,000 lines took 26 ms ahead of time instead of 9, and 490 instead of 130 with few words. It holds up nothing, and a list after a letter took 1.3 ms.
+
 ### Frames around brackets
 
 `bracket_frames`, in 100,000 lines with brackets that are 50 deep: one cursor that moves in a whole editor, 38 pairs inside, in nanoseconds for one move. In the rows "frames" the frames of upstream are asked for after each move, as if its pause were over. The medians of five runs on 2026-12-31 on an M1 Pro that was in use.
