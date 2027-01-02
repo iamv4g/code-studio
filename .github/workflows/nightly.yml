@@ -120,10 +120,41 @@ jobs:
           overwrite: true
           retention-days: 1
 
+  # What is the same for each part of the faults: a run of all stored inputs without a
+  # fault. See port/README.md.
+  stored-inputs:
+    name: all stored inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: flutter pub get --enforce-lockfile
+      - run: npm ci --prefix parity --no-audit --no-fund
+      - run: dart run tools/fetch_upstream.dart
+      - run: dart run parity/bin/parity.dart --upstream-only
+      - run: dart run tools/mutate.dart --called --measure=parity/build/measured.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stored-inputs
+          path: parity/build/measured.json
+          if-no-files-found: error
+          overwrite: true
+          # A part can be run again the day after.
+          retention-days: 3
+
   faults:
-    needs: proven-faults
-    # Also without the list.
-    if: ${{ !cancelled() }}
+    needs: [proven-faults, stored-inputs]
+    # Also without the list, but never when the files fail without a fault.
+    if: ${{ !cancelled() && needs.stored-inputs.result == 'success' }}
     name: faults (${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -163,6 +194,10 @@ jobs:
       - run: dart run tools/fetch_upstream.dart
       - run: dart run parity/bin/parity.dart --upstream-only
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stored-inputs
+          path: parity/build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         continue-on-error: true
         with:
           name: proven-faults
@@ -172,7 +207,7 @@ jobs:
           PART: ${{ matrix.part }}
           INDEX: ${{ strategy.job-index }}
         run: |
-          options=("--part=$PART" --called "--hanging=hanging-$INDEX.tsv")
+          options=("--part=$PART" --called --measured=parity/build/measured.json "--hanging=hanging-$INDEX.tsv")
           if [[ -f proven/hanging.tsv ]]; then options+=(--proven=proven/hanging.tsv); fi
           dart run tools/mutate.dart "${options[@]}"
       # Also of a part that was stopped or found a survivor. One whose files fail
@@ -188,8 +223,9 @@ jobs:
 
   hanging-faults:
     name: list of the faults that hang
-    needs: faults
-    if: always()
+    needs: [stored-inputs, faults]
+    # An empty list of a run that tried nothing would take the place of the last one.
+    if: ${{ always() && needs.stored-inputs.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions: {}

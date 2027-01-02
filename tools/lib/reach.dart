@@ -111,8 +111,8 @@ class _BodyVisitor(final String _file, final List<MarkedBody> _bodies)
 
 /// Which scenarios call which of the functions that a [FunctionMarker] marked.
 class Reach {
-  /// Reads what `parity/bin/called.dart` printed for [_bodies].
-  Reach(this._bodies, String printed)
+  /// Reads what `parity/bin/called.dart` has [printed] for [bodies].
+  Reach(this.bodies, this.printed)
     : _called = {
         for (final line in printed.split('\n'))
           if (line.split('\t') case [final name, final numbers])
@@ -122,13 +122,14 @@ class Reach {
             },
       };
 
-  final List<MarkedBody> _bodies;
+  final List<MarkedBody> bodies;
+  final String printed;
   final Map<String, Set<int>> _called;
 
   /// The scenarios that can notice a fault at [offset] of [file], or null if that
   /// can be any: it is not in the body of a function.
   Set<String>? scenariosFor(String file, int offset) {
-    final number = _bodies.indexWhere(
+    final number = bodies.indexWhere(
       (body) => body.file == file && body.start <= offset && offset < body.end,
     );
     if (number == -1) return null;

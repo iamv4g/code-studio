@@ -22,7 +22,8 @@ class const FaultTimes(final Map<String, int> _seconds) {
   ///
   /// A slow machine takes 1.6 times as long as a fast one, and a file often lies on
   /// one alone. So the times are those of a machine in the middle, by how long each
-  /// took for all stored inputs. A part without a fault in the core does not say it.
+  /// took for the same inputs without a fault: the first ones of each scenario, and in
+  /// older runs all. A part without a fault in the core does not say it.
   ///
   /// It has only the files that take longer or shorter than others by five
   /// minutes and more, for all their faults together.
@@ -41,10 +42,10 @@ class const FaultTimes(final Map<String, int> _seconds) {
 
     final speeds = [
       for (final log in logs)
-        if (_allInputs.firstMatch(log) case final match?) int.parse(match[1]!),
+        if (_sameInputs.firstMatch(log) case final match?) int.parse(match[1]!),
     ]..sort();
     for (final log in logs) {
-      final factor = switch (_allInputs.firstMatch(log)) {
+      final factor = switch (_sameInputs.firstMatch(log)) {
         final match? => speeds[speeds.length ~/ 2] / int.parse(match[1]!),
         null => 1.0,
       };
@@ -89,8 +90,9 @@ class const FaultTimes(final Map<String, int> _seconds) {
 
   static final _line = RegExp(r'^\uFEFF?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*?)\r?$');
 
-  static final _allInputs = RegExp(
-    r'The step "all stored inputs" takes (\d+) s\.',
+  static final _sameInputs = RegExp(
+    r'The step "(?:all stored inputs|first inputs of each scenario)" '
+    r'takes (\d+) s\.',
   );
 
   /// The time before the first file is for the inputs without a fault.
