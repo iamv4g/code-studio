@@ -37,6 +37,7 @@ import { event } from './event.js';
 import { completionModel } from './completionModel.js';
 import { suggestController } from './suggestController.js';
 import { suggestModel } from './suggestModel.js';
+import { wordSuggestions } from './wordSuggestions.js';
 import { fuzzyScore } from './fuzzyScore.js';
 import { glob } from './glob.js';
 import { hierarchicalKind } from './hierarchicalKind.js';
@@ -185,6 +186,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	glob,
 	completionModel,
 	suggestModel,
+	wordSuggestions,
 	suggestController,
 	fuzzyScore,
 	hierarchicalKind,

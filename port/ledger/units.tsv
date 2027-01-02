@@ -118,7 +118,7 @@ src/vs/editor/browser/services/bulkEditService.ts	fonaco	todo	136
 src/vs/editor/browser/services/codeEditorService.ts	donaco	partial	66	packages/donaco/lib/src/editor/browser/services/editor_services.dart	packages/donaco/test/editor/test/browser/services/editor_services_test.dart	EditorServices has the editors with their events, the one with the focus and the active one; port/notes/view.md. Open: openCodeEditor, with which the application opens a place in another file, for the first unit that uses it
 src/vs/editor/browser/services/contribution.ts	fonaco	todo	16			
 src/vs/editor/browser/services/diffAlgorithmRollout.ts	fonaco	todo	138			
-src/vs/editor/browser/services/editorWorkerService.ts	fonaco	todo	566			
+src/vs/editor/browser/services/editorWorkerService.ts	donaco	partial	566	packages/donaco/lib/src/editor/contrib/suggest/browser/word_suggestions.dart	packages/donaco/test/editor/contrib/suggest/test/browser/word_suggestions_test.dart	WordBasedCompletionItemProvider, see port/notes/suggest.md. Open: links, diffs, minimal edits, section headers and the other questions to the worker
 src/vs/editor/browser/services/inlineCompletionsService.ts	fonaco	todo	296			
 src/vs/editor/browser/services/markerDecorations.ts	fonaco	todo	23			
 src/vs/editor/browser/services/openerService.ts	fonaco	todo	316			
@@ -379,7 +379,7 @@ src/vs/editor/common/multiDiffEditor.ts	donaco	todo	28
 src/vs/editor/common/services/completionsEnablement.ts	donaco	todo	78			
 src/vs/editor/common/services/diffTiming.ts	donaco	todo	175			
 src/vs/editor/common/services/editorBaseApi.ts	donaco	todo	44			
-src/vs/editor/common/services/editorWebWorker.ts	donaco	todo	706			
+src/vs/editor/common/services/editorWebWorker.ts	donaco	partial	706	packages/donaco/lib/src/editor/contrib/suggest/browser/text_words.dart	packages/donaco/test/editor/contrib/suggest/test/browser/text_words_test.dart;packages/donaco/test/editor/contrib/suggest/test/browser/word_suggestions_test.dart	textualSuggest and computeWordRanges, without a worker, see port/notes/suggest.md. Open: all others, with the tests of editorWebWorker.test.ts
 src/vs/editor/common/services/editorWebWorkerMain.ts	donaco	todo	9			
 src/vs/editor/common/services/editorWorker.ts	donaco	todo	113			
 src/vs/editor/common/services/editorWorkerHost.ts	donaco	todo	19			

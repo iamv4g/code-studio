@@ -333,6 +333,17 @@ const editorTextOptions = TextModelCreationOptions(
   ),
 );
 
+/// Settings that are the same for all texts.
+class const FixedConfiguration([final Map<String, Object?> _values = const {}])
+    implements IConfigurationService {
+  @override
+  Event<IConfigurationChangeEvent> get onDidChangeConfiguration => .none;
+
+  @override
+  Object? getValue(String section, [ConfigurationOverrides? overrides]) =>
+      _values[section];
+}
+
 /// The services of an editor without a view, which writes its messages into [log]. What
 /// they need goes with [store].
 EditorServices createEditorServices(
@@ -342,6 +353,7 @@ EditorServices createEditorServices(
   IFindMemory? findMemory,
   List<EditorContribution<IDisposable>> contributions =
       EditorServices.defaultContributions,
+  IConfigurationService configuration = const FixedConfiguration(),
 }) => EditorServices(
   fontMeasurements: store.add(_Font()),
   themes: const _Theme(),
@@ -354,6 +366,7 @@ EditorServices createEditorServices(
   findClipboard: findClipboard,
   findMemory: findMemory,
   contributions: contributions,
+  configuration: configuration,
 );
 
 class _Run(final Map<String, Object?> input) {

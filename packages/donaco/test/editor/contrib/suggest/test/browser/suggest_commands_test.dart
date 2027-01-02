@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
+import '../../../../test/common/test_text_model.dart';
 import 'suggest_items.dart';
 
 void main() {
@@ -91,7 +92,13 @@ void main() {
 
   group('can run', () {
     test('without a list', () {
-      create('fo', []);
+      // Nobody suggests something for a field.
+      create('fo', ['foo']);
+      final field = createTextModel('fo', isForSimpleWidget: true);
+      addTearDown(field.dispose);
+      editor
+        ..setText(field)
+        ..position = const Position(1, 3);
       expect(enabled(), ['insertBestCompletion']);
       create('fo', ['foo']);
       expect(enabled(), [
