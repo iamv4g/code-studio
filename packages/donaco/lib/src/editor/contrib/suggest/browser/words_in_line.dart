@@ -20,7 +20,11 @@ class WordFinder(final Pattern definition) {
   /// A one for each character of ASCII that ends a word, or null if [definition] has
   /// another form.
   static Uint8List? _endsOf(Pattern definition) {
-    if (definition is! RegExp) return null;
+    // `\w` of an expression with both of these flags has two letters more.
+    if (definition is! RegExp ||
+        definition.isUnicode && !definition.isCaseSensitive) {
+      return null;
+    }
     final signs = _form.firstMatch(definition.pattern)?[1];
     if (signs == null || signs.codeUnits.any((unit) => unit >= 128)) {
       return null;
@@ -37,40 +41,40 @@ class WordFinder(final Pattern definition) {
 
 /// Goes from word to word. It is no iterator, which would need an object for each.
 sealed class WordsOfLine() {
+  /// Empty if there was only a number, or so much else that it may be time for a pause.
   String word = '';
 
   /// The offset of [word] in the line.
   int start = 0;
 
-  /// Goes to the next word, and is false if there is none.
+  /// Goes on, and is false at the end of the line.
   bool moveNext();
 }
 
 class _WordsOfExpression(final Iterator<Match> _matches) extends WordsOfLine {
   @override
   bool moveNext() {
-    while (_matches.moveNext()) {
-      final match = _matches.current;
-      word = match[0]!;
-      // Upstream ends with such a match too.
-      if (word.isEmpty) return false;
-      if (!isNumber(word)) {
-        start = match.start;
-        return true;
-      }
-    }
-    return false;
+    if (!_matches.moveNext()) return false;
+    final match = _matches.current;
+    word = match[0]!;
+    // Upstream ends with such a match too.
+    if (word.isEmpty) return false;
+    if (isNumber(word)) word = '';
+    start = match.start;
+    return true;
   }
 }
 
 class _UsualWords(final String _line, final Uint8List _ends)
     extends WordsOfLine {
+  static const _maxOthers = 64;
+
   int _end = 0;
 
   @override
   bool moveNext() {
     final line = _line;
-    while (_end < line.length) {
+    for (var others = 0; _end < line.length; others++) {
       start = _end;
       _end = _endOfNumber(line, start);
       if (_end == start) {
@@ -78,12 +82,16 @@ class _UsualWords(final String _line, final Uint8List _ends)
           _end++;
         }
       }
-      if (_end == start) {
-        _end++;
-        continue;
+      if (_end > start) {
+        word = line.substring(start, _end);
+        if (isNumber(word)) word = '';
+        return true;
       }
-      word = line.substring(start, _end);
-      if (!isNumber(word)) return true;
+      _end++;
+      if (others == _maxOthers) {
+        word = '';
+        return true;
+      }
     }
     return false;
   }
@@ -122,9 +130,9 @@ class _UsualWords(final String _line, final Uint8List _ends)
 
 /// Whether JavaScript reads [word] as a number.
 bool isNumber(String word) {
-  // Most words begin with something else, and most numbers have only digits.
+  // Most words begin with a letter that no number has, and most numbers have only digits.
   final first = word.codeUnitAt(0);
-  if (first >= 0x3A && first != 0x49) return false;
+  if (first >= 0x3A && first < 0x80 && first != 0x49) return false;
   for (var i = 0; i < word.length; i++) {
     if (word.codeUnitAt(i) case < 0x30 || > 0x39) return _number.hasMatch(word);
   }
@@ -132,6 +140,6 @@ bool isNumber(String word) {
 }
 
 final _number = RegExp(
-  r'^(?:0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|'
-  r'[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?))$',
+  r'^\s*(?:0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|'
+  r'[+-]?(?:Infinity|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?))?\s*$',
 );

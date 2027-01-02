@@ -17,6 +17,8 @@ class WordSuggestions(final EditorServices _services)
     with CompletionItemProviderDefaults {
   static const _limit = 10000;
 
+  bool _isDisposed = false;
+
   /// Of the texts that were asked for, as long as they are open.
   final Map<ITextModel, TextWords> _kept = {};
 
@@ -34,14 +36,15 @@ class WordSuggestions(final EditorServices _services)
     final setting = _services.configuration.getValue(
       'editor.wordBasedSuggestions',
       ConfigurationOverrides(
-        overrideIdentifier: languageId,
+        // That of a part, such as a script in a page, can have settings of its own.
+        overrideIdentifier: model.getLanguageIdAtPosition(
+          position.lineNumber,
+          position.column,
+        ),
         resource: model.uri,
       ),
     );
-    if (setting == 'off') {
-      _forget(model);
-      return null;
-    }
+    if (setting == 'off') return null;
     final texts = [
       model,
       if (setting != 'currentDocument')
@@ -61,8 +64,8 @@ class WordSuggestions(final EditorServices _services)
     for (final text in texts) {
       if (text.isDisposed || text.isTooLargeForSyncing) continue;
       final words = _wordsOf(text, definition);
-      await words.read(slices, limit: _limit, token: token);
-      if (token.isCancellationRequested) return null;
+      await words.read(slices, token: token);
+      if (token.isCancellationRequested || _isDisposed) return null;
       found.addAll(words.words);
       if (found.length > _limit) break;
     }
@@ -89,7 +92,7 @@ class WordSuggestions(final EditorServices _services)
       return kept;
     }
     _forget(text);
-    final words = TextWords(text, definition);
+    final words = TextWords(text, definition, limit: _limit);
     words.registerDisposable(text.onWillDispose.listen((_) => _forget(text)));
     return _kept[text] = words;
   }
@@ -98,6 +101,7 @@ class WordSuggestions(final EditorServices _services)
 
   @override
   void dispose() {
+    _isDisposed = true;
     [..._kept.keys].forEach(_forget);
     super.dispose();
   }

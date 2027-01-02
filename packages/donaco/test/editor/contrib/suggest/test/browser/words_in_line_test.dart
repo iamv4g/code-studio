@@ -24,6 +24,7 @@ void main() {
     final words = WordFinder(definition).wordsIn(line);
     final result = <String>[];
     while (words.moveNext()) {
+      if (words.word.isEmpty) continue;
       result.add('${words.start}${words.word}');
     }
     return result;
@@ -40,7 +41,7 @@ void main() {
   test('what JavaScript reads as a number', () {
     for (final word in [
       ...['0', '12', '1.', '.5', '+1', '-1.5e-3', 'Infinity', '-Infinity'],
-      ...['0xfF', '0b01', '0o17', '9e9'],
+      ...['0xfF', '0b01', '0o17', '9e9', ' 12 ', '\u00a05', ' '],
     ]) {
       expect(isNumber(word), isTrue, reason: word);
     }
@@ -62,6 +63,9 @@ void main() {
       RegExp(number + r'([^\-\s]+)'),
       RegExp(number + r'([^.\s]+)'),
       // These have another form.
+      RegExp(number + r'([^\s]+)', caseSensitive: false, unicode: true),
+      RegExp(number + r'([^\s]+)', unicode: true),
+      RegExp(number + r'([^\s]+)', caseSensitive: false),
       RegExp(number + r'([^a\s]+)'),
       RegExp(number + r'([^+-/\s]+)'),
       RegExp(number + r'([^。\s]+)'),
@@ -73,7 +77,20 @@ void main() {
       ...['\u00a0', '\u1680', '\u180e', '\u1fff', '\u2000', '\u200a'],
       ...['\u200b', '\u2027', '\u2028', '\u2029', '\u202e', '\u202f'],
       ...['\u205e', '\u205f', '\u3000', '\u3001', '\ufeff', '\ufefe'],
-      ...['é', '。', '😀', 'foo', '.5', '-1.5', '1.2.3', '1..2', '-.x'],
+      ...[
+        '\u017f',
+        '\u212a',
+        '1.5\u017f',
+        'é',
+        '。',
+        '😀',
+        'foo',
+        '.5',
+        '-1.5',
+        '1.2.3',
+        '1..2',
+        '-.x',
+      ],
     ];
     final random = Random(1);
     final lines = [

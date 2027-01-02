@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 
 import '../../../../../base/test/common/utils.dart';
 import '../../../../test/browser/whole_editor.dart';
+import '../../../../test/common/test_tokenization_support.dart';
 
 class _Provider(final List<String> _labels)
     with CompletionItemProviderDefaults {
@@ -150,6 +151,26 @@ void main() {
     expect(await ask(provider, a, const Position(1, 5)), ['foo', 'bar']);
   });
 
+  test('the part of a text at the position can have another setting', () async {
+    final services = servicesWith({'editor.wordBasedSuggestions b': 'off'});
+    final inner = services.languages.languageIdCodec
+        .encodeLanguageId('b')
+        .value;
+    final registration = tokenizationRegistry.register(
+      'a',
+      TestTokenizationSupport(
+        (_, state) => (tokens: [0, 0, 4, inner], endState: state),
+      ),
+    );
+    addTearDown(registration.dispose);
+    final provider = providerOf(services);
+    final text = create(services, 'foo bar');
+    text.tokenization.forceTokenization(1);
+    expect(text.getLanguageIdAtPosition(1, 6), 'b');
+    expect(await ask(provider, text, const Position(1, 6)), isNull);
+    expect(await ask(provider, text, const Position(1, 2)), ['bar']);
+  });
+
   test(
     'a text that an editor shows counts, and one that is closed not',
     () async {
@@ -193,6 +214,19 @@ void main() {
     expect(await ask(provider, text), hasLength(10240 - 1));
     text.setValue([for (var i = 0; i < 9999; i++) 'w$i'].join('\n'));
     expect(await ask(provider, text), contains('other'));
+  });
+
+  test('it ends with the editors', () async {
+    final services = servicesWith();
+    final provider = WordSuggestions(services);
+    final text = create(
+      services,
+      [for (var i = 0; i < 90000; i++) 'foo bar'].join('\n'),
+    );
+    create(services, 'other');
+    final answer = ask(provider, text);
+    provider.dispose();
+    expect(await answer, isNull);
   });
 
   test('it ends when nobody waits any more', () async {

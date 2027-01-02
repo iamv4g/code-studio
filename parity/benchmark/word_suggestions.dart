@@ -38,7 +38,7 @@ Future<void> main() async {
           if (now - last > longest) longest = now - last;
           last = now;
         });
-        await words.read(TimeSlices(), limit: 10000);
+        await words.read(TimeSlices());
         keep(words.words.length);
         ticks.cancel();
         return clock.elapsedMicroseconds;

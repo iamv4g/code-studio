@@ -12,8 +12,13 @@ import 'words_in_line.dart';
 ///
 /// Each block of lines has its words, and each word counts the blocks that have it. So one
 /// that is no longer in the text goes with the last block.
-class TextWords(final ITextModel _text, final Pattern definition)
-    extends Disposable {
+class TextWords(
+  final ITextModel _text,
+  final Pattern definition, {
+
+  /// With more words than these nothing more is read.
+  final int _limit = 10000,
+}) extends Disposable {
   /// A change reads so many lines again, and with fewer each word is kept more often.
   static const _linesOfBlock = 256;
 
@@ -21,6 +26,10 @@ class TextWords(final ITextModel _text, final Pattern definition)
   final List<_Block> _blocks = [];
   final Map<String, _Word> _words = {};
   int _version = _text.versionId;
+
+  /// Whether somebody has asked after a change of which this has not heard yet. Its event
+  /// can have earlier changes in it, which count already.
+  bool _isAhead = false;
   final WordFinder _finder = WordFinder(definition);
 
   this {
@@ -30,11 +39,10 @@ class TextWords(final ITextModel _text, final Pattern definition)
   /// Those that are read, each once.
   Iterable<String> get words => _words.keys;
 
-  /// Reads what is missing, until there are more than [limit] words or the text ends. It
-  /// is false if that was stopped by [token] or by the end of the text itself.
+  /// Reads what is missing, until there are enough words or the text ends. It is false if
+  /// that was stopped by [token] or by the end of the text itself.
   Future<bool> read(
     TimeSlices slices, {
-    required int limit,
     CancellationToken token = .none,
   }) async {
     anew:
@@ -43,17 +51,18 @@ class TextWords(final ITextModel _text, final Pattern definition)
       if (_text.versionId != _version) {
         _forget();
         _version = _text.versionId;
+        _isAhead = true;
       }
       final version = _version;
       var line = 1;
       for (var i = 0; ; i++) {
         if (i == _blocks.length) {
           final rest = _text.lineCount - line + 1;
-          if (rest == 0 || _words.length > limit) return true;
-          _blocks.add(_Block(math.min(rest, _linesOfBlock)));
+          if (rest == 0 || _words.length > _limit) return true;
+          _blocks.add(_Block(math.min(rest, _linesOfBlock), isNew: true));
         }
         final block = _blocks[i];
-        if (block.words == null) {
+        if (block.words == null && (!block.isNew || _words.length <= _limit)) {
           for (final _ in _read(block, line)) {
             if (!slices.isOver) continue;
             await slices.rest();
@@ -67,16 +76,16 @@ class TextWords(final ITextModel _text, final Pattern definition)
   }
 
   /// Reads the lines of [block], which begins at [firstLine], and can stop after some
-  /// words: a line can be very long.
+  /// steps: a line can be very long, and can have more words than are wanted.
   Iterable<void> _read(_Block block, int firstLine) sync* {
     final found = <String>{};
-    var count = 0;
-    for (var i = 0; i < block.lineCount; i++) {
+    var steps = 0;
+    for (var i = 0; i < block.lineCount && found.length <= _limit; i++) {
       final line = _text.getLineContent(firstLine + i);
       final words = _finder.wordsIn(line);
-      while (words.moveNext()) {
-        found.add(words.word);
-        if (++count % 512 == 0) yield null;
+      while (found.length <= _limit && words.moveNext()) {
+        if (words.word.isNotEmpty) found.add(words.word);
+        if (++steps % 512 == 0) yield null;
       }
     }
     // Another one who asks can have read it meanwhile.
@@ -87,9 +96,16 @@ class TextWords(final ITextModel _text, final Pattern definition)
   }
 
   void _onDidChange(ModelContentChangedEvent event) {
-    if (event.versionId <= _version) return;
+    if (event.versionId <= _version) {
+      if (event.versionId == _version) _isAhead = false;
+      return;
+    }
     _version = event.versionId;
-    if (event.isFlush) return _forget();
+    if (event.isFlush || _isAhead) {
+      _isAhead = false;
+      return _forget();
+    }
+    if (event.isEolChange) return;
     // They are fewer than 1000: the text makes one of more.
     for (final change in event.changes) {
       _replace(
@@ -116,13 +132,13 @@ class TextWords(final ITextModel _text, final Pattern definition)
     }
     final lineCount =
         math.max(nextLine, end + 1) - firstLine - (end - start + 1) + count;
-    if (lineCount <= 2 * _linesOfBlock) {
-      _blocks.replaceRange(from, to, [_Block(lineCount)]);
-    } else {
-      // Much is new, and may not be needed.
-      _blocks.skip(to).forEach(_release);
-      _blocks.length = from;
-    }
+    _blocks.replaceRange(from, to, [
+      if (lineCount <= 2 * _linesOfBlock)
+        _Block(lineCount)
+      else
+        for (var rest = lineCount; rest > 0; rest -= _linesOfBlock)
+          _Block(math.min(rest, _linesOfBlock), isNew: true),
+    ]);
   }
 
   void _release(_Block block) {
@@ -138,7 +154,13 @@ class TextWords(final ITextModel _text, final Pattern definition)
 }
 
 /// Some lines that follow each other.
-class _Block(final int lineCount) {
+class _Block(
+  final int lineCount, {
+
+  /// Whether it is read only if there are too few words without it. One that was read
+  /// before a change is read again: the user may have typed a word there.
+  final bool isNew = false,
+}) {
   /// Each once. Null if they have not been read since the last change.
   List<_Word>? words;
 }

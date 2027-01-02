@@ -42,7 +42,9 @@ abstract class const WordDistance() {
         final line = startLineNumber + i;
         final words = finder.wordsIn(text.getLineContent(line));
         while (words.moveNext()) {
-          (places[words.word] ??= []).add(Position(line, words.start + 1));
+          final word = words.word;
+          if (word.isEmpty) continue;
+          (places[word] ??= []).add(Position(line, words.start + 1));
         }
       }
     });

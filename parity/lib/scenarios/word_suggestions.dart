@@ -71,6 +71,7 @@ class WordSuggestionsScenario extends Scenario {
             r'-?\d*\.\d\w*|[^\s\-.$]+',
             r'[a-z]+',
             r'\S+',
+            r'[a-z0-9 ]+',
           ]),
       ],
       'setting': _oneOf(rng, const [

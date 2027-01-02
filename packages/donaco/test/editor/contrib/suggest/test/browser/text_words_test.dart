@@ -29,9 +29,9 @@ void main() {
   late _Definition definition;
   setUp(() => definition = _Definition());
 
-  (ITextModel, TextWords) create(List<String> lines) {
+  (ITextModel, TextWords) create(List<String> lines, {int limit = 10000}) {
     final text = createTextModel(lines.join('\n'));
-    final words = TextWords(text, definition);
+    final words = TextWords(text, definition, limit: limit);
     addTearDown(() {
       words.dispose();
       if (!text.isDisposed) text.dispose();
@@ -40,9 +40,9 @@ void main() {
   }
 
   /// How many lines were read for it.
-  Future<int> read(TextWords words, {int limit = 10000}) async {
+  Future<int> read(TextWords words) async {
     definition.lines = 0;
-    expect(await words.read(TimeSlices(), limit: limit), isTrue);
+    expect(await words.read(TimeSlices()), isTrue);
     return definition.lines;
   }
 
@@ -98,45 +98,81 @@ void main() {
   });
 
   test('nothing more is read when there are enough', () async {
-    final (text, words) = create(numbered(5000));
-    expect(await read(words, limit: 256), 256);
-    expect(words.words, hasLength(257));
-    expect(await read(words, limit: 257), 256);
+    final (text, words) = create(numbered(5000), limit: 257);
+    expect(await read(words), 512);
     expect(words.words, hasLength(513));
-    expect(await read(words, limit: 512), 0);
+    expect(await read(words), 0);
     // What was not read does not matter.
-    edit(text, [const .new(.new(513, 1, 4000, 1), 'foo')]);
-    expect(await read(words, limit: 512), 0);
-    expect(await read(words), text.lineCount - 512);
+    edit(text, [const .new(.new(100, 1, 512, 1), '')]);
+    // The lines that are left, and the next part.
+    expect(await read(words), 100 + 256);
+    expect(words.words, contains('w512'));
+    edit(text, [.new(.new(2, 1, text.lineCount, 1), '')]);
+    await read(words);
     expect(words.words.toList()..sort(), wordsOf(text));
   });
 
+  test('a line ends with as many as are wanted', () async {
+    final line = [for (var i = 0; i < 9000; i++) 'w$i'].join(' ');
+    final (text, words) = create([line, 'foo'], limit: 700);
+    expect(await read(words), 1);
+    expect(words.words, hasLength(701));
+    edit(text, [.new(.new(1, 1, 1, line.length + 1), 'bar')]);
+    expect(await read(words), 2);
+    expect(words.words, ['bar', 'foo']);
+  });
+
   test('a change that goes past what was read', () async {
-    final (text, words) = create(numbered(2000));
-    await read(words, limit: 300);
-    edit(text, [const .new(.new(500, 1, 1500, 1), 'foo ')]);
+    final (text, words) = create(numbered(2000), limit: 300);
+    expect(await read(words), 512);
+    edit(text, [const .new(.new(2, 1, 1500, 1), 'foo ')]);
     await read(words);
+    expect(words.words, hasLength(greaterThan(300)));
+    edit(text, [.new(.new(3, 1, text.lineCount, 1), '')]);
+    await read(words);
+    expect(words.words.toList()..sort(), wordsOf(text));
+  });
+
+  test('much that is new does not touch what follows', () async {
+    final (text, words) = create(numbered(5000));
+    await read(words);
+    final more = [for (var i = 0; i < 3000; i++) 'more$i'].join('\n');
+    edit(text, [.new(const .new(300, 1, 300, 1), more)]);
+    expect(await read(words), 256 + 2999);
     expect(words.words.toList()..sort(), wordsOf(text));
   });
 
   test('much that is new is read only if it is needed', () async {
-    final (text, words) = create(numbered(1000));
+    final (text, words) = create(numbered(1000), limit: 900);
     await read(words);
     final more = [for (var i = 0; i < 3000; i++) 'more$i'].join('\n');
     edit(text, [.new(const .new(300, 1, 300, 1), more)]);
-    expect(words.words, hasLength(257));
-    expect(await read(words, limit: 400), 256);
-    await read(words);
-    expect(words.words.toList()..sort(), wordsOf(text));
+    // 744 words are left, and one part has what is missing.
+    expect(await read(words), 256);
+    // What the user types there is read.
+    edit(text, [const .new(.new(2000, 1, 2000, 1), 'typed ')]);
+    expect(await read(words), 256);
+    expect(words.words, contains('typed'));
   });
 
-  test('as much as two parts stays', () async {
+  test('another line ending changes nothing', () async {
+    final (text, words) = create(numbered(1000));
+    await read(words);
+    text.setEol(.crlf);
+    expect(await read(words), 0);
+  });
+
+  test('as much as two parts stays one', () async {
     final (text, words) = create(numbered(1000));
     await read(words);
     edit(text, [.new(const .new(300, 1, 300, 1), '\n' * 256)]);
     expect(await read(words), 512);
+    edit(text, [const .new(.new(300, 1, 300, 1), 'foo')]);
+    expect(await read(words), 512);
     edit(text, [const .new(.new(300, 1, 300, 1), '\n')]);
-    expect(await read(words), 1257 - 256);
+    expect(await read(words), 513);
+    edit(text, [const .new(.new(300, 1, 300, 1), 'foo')]);
+    expect(await read(words), 256);
   });
 
   test('many changes at once', () async {
@@ -169,7 +205,7 @@ void main() {
     late TextWords words;
     Future<bool>? answer;
     final listener = text.onDidChangeContent.listen((_) {
-      answer = words.read(TimeSlices(), limit: 10000);
+      answer = words.read(TimeSlices());
     });
     addTearDown(listener.dispose);
     words = TextWords(text, definition);
@@ -182,6 +218,27 @@ void main() {
     expect(await read(words), 0);
   });
 
+  test('one who asks between two changes of one event', () async {
+    final (text, words) = create(numbered(2000));
+    await read(words);
+    Future<bool>? answer;
+    text.pushEditOperations(
+      const [],
+      [const .replace(.new(1, 1, 300, 1), 'foo ')],
+      (_) {
+        answer = words.read(TimeSlices());
+        edit(text, [const .new(.new(600, 1, 600, 1), 'bar ')]);
+        return null;
+      },
+    );
+    expect(await answer, isTrue);
+    await read(words);
+    expect(words.words.toList()..sort(), wordsOf(text));
+    edit(text, [const .new(.new(900, 1, 900, 1), 'baz ')]);
+    expect(await read(words), 256);
+    expect(words.words.toList()..sort(), wordsOf(text));
+  });
+
   group('in slices', () {
     final short1000 = [for (var i = 0; i < 1000; i++) 'w$i'];
 
@@ -191,16 +248,26 @@ void main() {
     test('a long line too, and a change begins it anew', () async {
       final line = [for (var i = 0; i < 2000; i++) 'w$i'].join(' ');
       final (text, words) = create([line]);
-      final answer = words.read(short(), limit: 10000);
+      final answer = words.read(short());
       expect(words.words, isEmpty);
       text.setValue('foo');
       expect(await answer, isTrue);
       expect(words.words, ['foo']);
     });
 
+    test('numbers and signs too', () async {
+      for (final part in ['1,', ' ']) {
+        final (text, words) = create([part * 100000]);
+        final answer = words.read(short());
+        text.setValue('foo');
+        expect(await answer, isTrue);
+        expect(words.words, ['foo'], reason: part);
+      }
+    });
+
     test('a change in between', () async {
       final (text, words) = create(short1000);
-      final answer = words.read(short(), limit: 10000);
+      final answer = words.read(short());
       expect(words.words, hasLength(256));
       edit(text, [const .new(.new(1, 1, 300, 1), 'foo ')]);
       expect(await answer, isTrue);
@@ -211,10 +278,7 @@ void main() {
       final (text, words) = create([
         for (var i = 0; i < 1000; i++) 'w$i x y z',
       ]);
-      await [
-        words.read(short(), limit: 10000),
-        words.read(short(), limit: 10000),
-      ].wait;
+      await [words.read(short()), words.read(short())].wait;
       expect(words.words.toList()..sort(), wordsOf(text));
       text.setValue('foo');
       await read(words);
@@ -226,10 +290,7 @@ void main() {
     test('two that read the same long line', () async {
       final line = [for (var i = 0; i < 2000; i++) 'w$i'].join(' ');
       final (text, words) = create([line]);
-      await [
-        words.read(short(), limit: 10000),
-        words.read(short(), limit: 10000),
-      ].wait;
+      await [words.read(short()), words.read(short())].wait;
       edit(text, [.new(.new(1, 1, 1, line.length + 1), 'foo')]);
       await read(words);
       expect(words.words, ['foo']);
@@ -239,7 +300,7 @@ void main() {
       final (_, words) = create(short1000);
       final source = CancellationTokenSource();
       addTearDown(source.dispose);
-      final answer = words.read(short(), limit: 10000, token: source.token);
+      final answer = words.read(short(), token: source.token);
       source.cancel();
       expect(await answer, isFalse);
       expect(words.words, hasLength(256));
@@ -249,7 +310,7 @@ void main() {
 
     test('they end with the text', () async {
       final (text, words) = create(numbered(1000));
-      final answer = words.read(short(), limit: 10000);
+      final answer = words.read(short());
       text.dispose();
       expect(await answer, isFalse);
     });
@@ -258,7 +319,8 @@ void main() {
   test('after random changes they are those of the text', () async {
     final random = Random(1);
     for (var round = 0; round < 30; round++) {
-      final (text, words) = create([
+      final limit = round.isEven ? 10000 : random.nextInt(1000);
+      final (text, words) = create(limit: limit, [
         for (var i = random.nextInt(1500); i >= 0; i--)
           'w${random.nextInt(900)} w${random.nextInt(900)}',
       ]);
@@ -288,11 +350,13 @@ void main() {
         }
         edit(text, changes);
         if (random.nextBool()) {
-          await words.read(TimeSlices(), limit: random.nextInt(1000));
-        }
-        if (random.nextBool()) {
           await read(words);
-          expect(words.words.toList()..sort(), wordsOf(text));
+          final found = words.words.toList()..sort();
+          if (found.length <= limit) {
+            expect(found, wordsOf(text));
+          } else {
+            expect(wordsOf(text), containsAll(found));
+          }
         }
       }
     }
