@@ -48,9 +48,17 @@ const moves = (name: string) => {
 	let i = 0;
 	measure(name, 1, () => editor.setSelection(cursor(middle, 15 + i++ % 2)));
 };
+const scrolls = (name: string, step: number) => {
+	const height = lines * 15;
+	let i = 0;
+	measure(name, 1, () => editor.setScrollTop(i++ * step % height));
+};
 words('a word that is there once', [cursor(middle, 15), cursor(middle + 10, 15)]);
 words('a word of one letter that is there once', [cursor(50008, 6), cursor(middle, 15)]);
 moves('a move with the mark of one word');
+scrolls('a scroll by 3 lines with the mark of one word', 45);
 words('a frequent word', [cursor(middle, 28), cursor(middle, 9)]);
 moves('a move with the marks of a frequent word');
+scrolls('a scroll by 3 lines with a frequent word', 45);
+scrolls('a scroll to another place with a frequent word', 611953);
 store.dispose();

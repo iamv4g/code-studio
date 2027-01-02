@@ -9,16 +9,17 @@ import '../../../common/model/text_model.dart';
 import '../../find/browser/find_controller.dart';
 import '../../find/browser/find_state.dart';
 import '../../word_highlighter/browser/highlight_decorations.dart';
+import '../../word_highlighter/browser/near_places.dart';
 import 'multicursor.dart';
 
-/// The matches of [search] in [text] at a version of it, in their order. None overlaps
-/// another one.
+/// The matches of [search] in [text] at a version of it, or the nearest of them.
 typedef _Found = ({
   ITextModel text,
   int versionId,
   SelectedTextSearch search,
   String? wordSeparators,
-  List<Range> matches,
+  PlaceSearch finder,
+  NearPlaces places,
 });
 
 /// Marks the other places with the text that is selected in one editor.
@@ -55,6 +56,14 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
   );
 
   _Found? _found;
+  late final _watcher = registerDisposable(
+    NearPlacesWatcher(_editor, () {
+      // After a change of the text, [_soon] looks again.
+      if (_found?.versionId == _editor.text.versionId) {
+        _update(isMoreInView: true);
+      }
+    }),
+  );
 
   /// The decoration of each match of [_found], or null where a selection is.
   List<String?> _shown = const [];
@@ -97,25 +106,30 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
   }
 
   /// Shows the marks for what is selected now.
-  void update() {
+  void update() => _update(isMoreInView: false);
+
+  /// With [isMoreInView] the editor shows lines that were not searched.
+  void _update({required bool isMoreInView}) {
     _soon.cancel();
     final text = _editor.hasOpenText ? _editor.text : null;
     if (text != _shownIn) {
       // The editor took them out of the old text. Another one can have the same ids.
       _shown = const [];
       _found = null;
+      _watcher.watch(null);
       _shownIn = text;
     }
     if (text == null) return;
     final search = _searchForSelection();
     if (search == null) {
       _found = null;
+      _watcher.watch(null);
       if (_shown.isNotEmpty) _replace(const [], const []);
       return;
     }
     final last = _found;
-    final found = _find(search);
-    final matches = found.matches;
+    final found = _find(search, isMoreInView: isMoreInView);
+    final matches = found.places.ranges;
     final isSelected = _findSelected(matches);
     final options = HighlightDecorations.forSelection(
       hasSymbolMarks:
@@ -127,6 +141,7 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
     } else {
       _found = found;
       _shownOptions = options;
+      _watcher.watch(found.places);
       _replace(matches, isSelected);
     }
   }
@@ -165,31 +180,33 @@ class SelectionHighlighter(final CodeEditor _editor) extends Disposable {
             : box.searchString.toLowerCase() == text.toLowerCase());
   }
 
-  _Found _find(SelectedTextSearch search) {
+  _Found _find(SelectedTextSearch search, {required bool isMoreInView}) {
     final text = _editor.text;
     final wordSeparators = search.wholeWord
         ? _editor.getOption(.wordSeparators)
         : null;
+    PlaceSearch? finder;
     if (_found case final last?
         when last.text == text &&
             last.versionId == text.versionId &&
             last.search == search &&
             last.wordSeparators == wordSeparators) {
-      return last;
+      if (!isMoreInView) return last;
+      finder = last.finder;
     }
-    final found = text.findMatches(
+    finder ??= PlaceSearch(
+      text,
       search.text,
-      isRegex: false,
       matchCase: search.matchCase,
       wordSeparators: wordSeparators,
-      captureMatches: false,
     );
     return (
       text: text,
       versionId: text.versionId,
       search: search,
       wordSeparators: wordSeparators,
-      matches: [for (final FindMatch(:range) in found) range],
+      finder: finder,
+      places: finder.findNear(getPartsInView(_editor), _editor.position),
     );
   }
 

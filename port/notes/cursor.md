@@ -206,7 +206,7 @@
 - **Options count at once.** Upstream sees most of them with the next move. What the find box has found is no reason to look again; upstream does.
 - **The marks are in the whole text,** also outside of the parts that the find box searches in, as upstream.
 - **With one more match selected, only its mark goes.** Upstream sets all of them again.
-- As upstream, only the first 999 places are marked, none in a text that is too large for tokens, and a text with marks for symbols has only those in the overview ruler. By default that is every text, because `TextualHighlightProvider` is for all languages.
+- **Of more than 999 places the nearest are marked,** see "More places than can be marked" below. As upstream, none are in a text that is too large for tokens, and a text with marks for symbols has only those in the overview ruler. By default that is every text, because `TextualHighlightProvider` is for all languages.
 
 ## The symbol at the cursor (`contrib/wordHighlighter`)
 
@@ -228,12 +228,29 @@ What was only read in upstream's code, or cannot be seen in VS Code:
 - **"Trigger Symbol Highlight" shows them at once,** whatever `occurrencesHighlightDelay` says, upstream after 300 ms. Whoever calls it in a symbol without marks has the providers asked again, if they have answered: one that was still starting may know more now.
 - **Each place is marked once.** Upstream has two decorations at each, one of the editor and one of the text, which look like one.
 - **Typing starts no timer** unless there are marks that could go, and a move while one runs only looks at the clock (`PauseScheduler`).
-- As upstream, a word that is selected has the marks of `SelectionHighlighter` too, one on the other, and only those of the symbol are in the overview ruler. Only the first 999 places with a word are marked, none when the cursor is in a text that is too large for tokens, and the marks in the output of a program stay when that goes on, as does the search for them. What changes the output at another place ends a search that has no answer yet; upstream shows the places where they were.
+- As upstream, a word that is selected has the marks of `SelectionHighlighter` too, one on the other, and only those of the symbol are in the overview ruler. None are marked when the cursor is in a text that is too large for tokens, and the marks in the output of a program stay when that goes on, as does the search for them. What changes the output at another place ends a search that has no answer yet; upstream shows the places where they were.
 - As upstream, `multiFile` looks through all open texts, also through those that are too large for tokens.
 
 **Left out:** the cells of a notebook, which upstream treats as one text, and the text of an inline diff; donaco has neither. `multiFile` is there, for all texts that an editor shows. The command `_executeDocumentHighlights`, which only an extension calls, is the function `getOccurrencesAtPosition`. An application that has a text which should have no marks, as the accessible view of VS Code, switches the option off.
 
 **The scenario `wordHighlights`** has upstream's own highlighters in two editors, whose methods are corrected where the list above says so. Each has its own options, and one text is the output of a program. It asks nothing about time: what the delay does is only in the tests. Providers answer at once, later, not at all or with an error.
+
+### More places than can be marked
+
+Upstream marks the first 999 places from the top of the text, for the word at the cursor and for the selected text. In a large file with a frequent word nothing on the screen is marked behind them, not even the word at the cursor, and F7 goes to the beginning of the file (#433). Here `PlaceSearch` looks for them from the lines in view outwards:
+
+- **With 999 places or fewer nothing is different.** All of them are marked, in the same order, and no one listens to a scroll. Only in the output of a program a word that is added while the delay of the marks runs is marked now: each editor looks for the word when it shows the marks.
+- **With more, the 999 nearest to the view are marked,** about as many above it as below, or more on one side if the other one has not as many. What is hidden does not count if there is too much of it: then only the lines in view have marks. With more than 999 places in view, those nearest to the cursor have them, and go with it.
+- **Each editor has its own.** Two editors with the same text and the word of one cursor each have the marks around what they show.
+- **A scroll brings the marks for what comes into view,** at once and without a move of the cursor. While all lines in view have their marks it only compares two places in the text. The marks in the overview ruler are the same 999, so they move with the view.
+- **F7 and Shift+F7 go to the next place in the text,** whether it is marked or not, and from the last one to the first. They do so also if no mark is in view.
+- **The message for a screen reader has no number then:** "return value;, for 'value'" and not "3 of 999". How many there are would take a search of the whole text.
+- **The marks are at the places that a search from the top finds,** also where places could overlap: `a-a` is there once in `a-a-a`. So such a search begins with a line, and with the text if it goes over several lines. All places are kept then while the text is selected.
+- **What a provider of a language answers is not cut off.** `TextualHighlightProvider` itself still answers with the first 999, for who asks it; the highlighter does not ask it for places, but looks for them by itself when nobody knows more.
+- **In the output of a program** that has changed somewhere else than at its end, a scroll brings no more marks until the cursor moves.
+- **Of a line of more than 16,384 characters that is not wrapped,** the part around the cursor counts as in view, or its beginning if the cursor is in another line. `donaco` does not know how far the line is scrolled to the side, so such a scroll brings no marks.
+
+The scenarios `wordHighlights` and `multicursor` go on comparing with upstream, as all of their texts have fewer places. `near_places_test.dart` compares random texts, also with long lines, with a search of the whole text.
 
 ## Expanding the selection (`contrib/smartSelect`)
 

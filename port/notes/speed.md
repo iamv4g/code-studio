@@ -1783,7 +1783,7 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 | skip a match | 561226.1 | 58121.4 | 42491.4 | 0.10 | 0.08 |
 | all 10000 matches | 27114729.0 | 21453500.0 | 34945000.0 | 0.79 | 1.29 |
 | the word at 1000 cursors | 7897239.7 | 2129200.0 | 3645000.0 | 0.27 | 0.46 |
-| select a frequent word | 532910.0 | 529736.8 | 421333.3 | 0.99 | 0.79 |
+| select a frequent word | 498920.4 | 671177.8 | 507611.1 | 1.35 | 1.02 |
 | select a word that is there once | 195291.9 | 1316652.2 | 199906.0 | 6.74 | 1.02 |
 | move without a selection | 1332.9 | 897.3 | 1837.2 | 0.67 | 1.38 |
 
@@ -1792,21 +1792,29 @@ With one cursor the commands that only move it or select take 0.6 to 1.7 µs lon
 - **A word that is there once** takes 1.3 ms ahead of time to select, against 0.2: the whole text is searched, and V8 looks for a text with `indexOf` many characters at a time, which Dart on the VM does not. It is a sixth of a frame with 120 Hz, in a text of this size, and is done once for each selection. Upstream does the same at the same moment.
 - **A selected text of more than about 32,700 letters** has no next match at all: a `RegExp` of that length throws, on the VM as in V8. VS Code needs none for a text within one line whose case counts, and finds it. Not repaired, because it takes a search of our own beside the `RegExp`.
 - **All 10000 matches on the web** take 8 ms longer. In the profile nine tenths of it set the 10,000 cursors, and more than half of that are their ranges, which follow the text; the search is below a tenth.
+- **A frequent word** has its marks around the lines in view since 2027-01-02, and not at the top of the text. The row is from that day; before, it took 530 µs ahead of time and 421 on the web. See "The symbol at the cursor".
 - **One cursor below** and **a move without a selection** take 2.4 and 0.5 µs longer on the web.
 - **At rest** there is no timer and no list of matches without a selection. Upstream starts a timer after each move by the user.
 
 ### The symbol at the cursor
 
-`word_highlighter`, in the same text of 100,000 lines: the marks of the word at the cursor, as they come once after the pause, and a move of the cursor with these marks alone in the editor. On upstream's side the promises between the steps are left out. In nanoseconds, the medians of three runs on 2027-01-01 on an M1 Pro:
+`word_highlighter`, in the same text of 100,000 lines: the marks of the word at the cursor, as they come once after the pause, and a move of the cursor with these marks alone in the editor. On upstream's side the promises between the steps are left out. In nanoseconds, the medians of three runs on 2027-01-02 on an M1 Pro:
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| a word that is there once | 717867.9 | 1335695.7 | 718600.0 | 1.86 | 1.00 |
-| a word of one letter that is there once | 1454609.1 | 1975133.3 | 1106592.6 | 1.36 | 0.76 |
-| a move with the mark of one word | 1313.4 | 589.8 | 1054.6 | 0.45 | 0.80 |
-| a frequent word | 1662752.1 | 570000.0 | 472444.4 | 0.34 | 0.28 |
-| a move with the marks of a frequent word | 1307.1 | 590.1 | 1056.3 | 0.45 | 0.81 |
+| a word that is there once | 705463.3 | 1347043.5 | 743473.7 | 1.91 | 1.05 |
+| a word of one letter that is there once | 1437513.9 | 2053666.7 | 2151071.4 | 1.43 | 1.50 |
+| a move with the mark of one word | 1286.0 | 573.0 | 1172.7 | 0.45 | 0.91 |
+| a scroll by 3 lines with the mark of one word | 598.7 | 657.8 | 1340.2 | 1.10 | 2.24 |
+| a frequent word | 1566143.7 | 846805.6 | 721463.4 | 0.54 | 0.46 |
+| a move with the marks of a frequent word | 1144.2 | 628.2 | 1257.6 | 0.55 | 1.10 |
+| a scroll by 3 lines with a frequent word | 607.2 | 1412.3 | 2258.5 | 2.33 | 3.72 |
+| a scroll to another place with a frequent word | 820.5 | 746707.3 | 632937.5 | 910.06 | 771.40 |
 
+- **A scroll with a frequent word** brings marks to the lines that come into view, which upstream does not do (#433). Before, such a scroll took 0.67 µs ahead of time and 1.3 on the web, as one with the mark of one word still does: nobody listens then. With more than 999 places each scroll looks whether the lines in view have their marks. About 500 places away from the last search it looks again, and that is in the 0.7 µs more. Only who pulls the scrollbar over the whole text makes a search with each picture, 0.75 ms.
+- **A frequent word** took 0.58 ms before, for the first 999 of the text. Upward and downward it is a little more than is needed.
+- **In texts of another form,** ahead of time, one run: a line of 1.1 MB that is wrapped, 0.36 ms for a word, 14 µs for a scroll by 3 lines and 0.30 ms for a jump. 90,000 lines that are folded, 0.34 ms, 5 µs and 0.69 ms. A line of 5 MB beside a fold, 0.59 ms for each line that comes into view.
+- **Two selected lines that are there 50,000 times** take 30 ms, once for each selection, and 0.54 ms for a jump after it. Where such a text begins depends on the one before, as with `a\na`, so all of them have to be found. Before, it was 0.77 ms for the first 999. This is only with `editor.selectionHighlightMultiline`, which is off by default, and not if the text cannot overlap itself.
 - **A move** costs no timer of its own while one runs. Upstream stops one and starts another with each move.
 - **A word that is there once** is looked for in the whole text, and V8 finds it faster than Dart on the VM, as with the marks of a selection above. It is 1.3 ms, once after a pause and never while the cursor moves. In a text of more than 300,000 lines or 20 MB nothing is looked for, so that the longest search in one text is a few milliseconds. With `multiFile`, which is not the default, there is one for each open text, as upstream.
 ### Snippets

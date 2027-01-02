@@ -921,6 +921,212 @@ void main() {
     });
   });
 
+  group('Of more places than can be marked', () {
+    /// 3000 lines, each with the word at the same place.
+    String many(String word) => List.filled(3000, 'a $word b').join('\n');
+
+    (int, int, int) linesOf(CodeEditor editor) {
+      final shown = marks(editor);
+      return (shown.first.$1, shown.last.$1, shown.length);
+    }
+
+    void showLine(CodeEditor editor, int line) => editor.scrollTo(
+      top: editor.viewModel.viewLayout
+          .getVerticalOffsetForLineNumber(line)
+          .toDouble(),
+    );
+
+    test('those around the lines in view are marked', () {
+      final editor = create(many('foo'));
+      showLine(editor, 2001);
+      editor.position = const Position(2003, 4);
+      of(editor).trigger();
+      expect(linesOf(editor), (1507, 2505, 999));
+    });
+
+    test('a scroll brings marks, without a move of the cursor', () {
+      final editor = create(many('foo'))..position = const Position(3, 4);
+      of(editor).trigger();
+      expect(linesOf(editor), (1, 999, 999));
+      var changes = 0;
+      editor.text.onDidChangeDecorations.listen((_) => changes++);
+      showLine(editor, 900);
+      expect(changes, 0);
+      showLine(editor, 2001);
+      expect(linesOf(editor), (1507, 2505, 999));
+      expect(changes, 1);
+      editor.updateOptions(EditorOptions(occurrencesHighlight: .off));
+      showLine(editor, 1);
+      expect(marks(editor), isEmpty);
+    });
+
+    test('a scroll changes nothing if all are marked', () {
+      final editor = create(
+        '${'bar\n' * 2001}${List.filled(999, 'foo').join('\n')}',
+      );
+      showLine(editor, 2500);
+      editor.position = const Position(2500, 1);
+      of(editor).trigger();
+      expect(linesOf(editor), (2002, 3000, 999));
+      var changes = 0;
+      editor.text.onDidChangeDecorations.listen((_) => changes++);
+      showLine(editor, 1);
+      expect(changes, 0);
+      // And the last one is before the first.
+      WordHighlightCommands.previous.executeJson(
+        editor..position = const Position(2002, 1),
+      );
+      expect(editor.position, const Position(3000, 1));
+    });
+
+    test('each editor marks those that it shows', () {
+      final services = createServices();
+      final editor = create(many('foo'), services: services)
+        ..position = const Position(3, 4);
+      final other = create(
+        '',
+        services: services,
+        model: editor.text,
+        hasFocus: false,
+      );
+      showLine(other, 2001);
+      of(editor).trigger();
+      expect(linesOf(editor), (1, 999, 999));
+      expect(linesOf(other), (1507, 2505, 999));
+      showLine(other, 2990);
+      expect(linesOf(editor), (1, 999, 999));
+      expect(linesOf(other), (2002, 3000, 999));
+    });
+
+    test('all texts are looked through', () {
+      final services = createServices();
+      final options = EditorOptions(occurrencesHighlight: .multiFile);
+      final editor = create('foo', services: services, options: options);
+      final other = create(
+        many('foo'),
+        services: services,
+        options: options,
+        hasFocus: false,
+      );
+      showLine(other, 2001);
+      of(editor).trigger();
+      expect(marks(editor), [(1, 1)]);
+      expect(linesOf(other), (1507, 2505, 999));
+    });
+
+    test('what a provider knows is not cut off', () {
+      final services = createServices();
+      provide(
+        services,
+        (_) => [
+          for (var line = 1; line <= 2000; line++)
+            DocumentHighlight(Range(line, 3, line, 6)),
+        ],
+      );
+      final editor = create(many('foo'), services: services);
+      of(editor).trigger();
+      expect(linesOf(editor), (1, 2000, 2000));
+    });
+
+    test('the commands go on in the text, and say no number', () {
+      withTimers((timers) {
+        final said = <String>[];
+        final editor = create(
+          many('foo'),
+          services: createServices(announce: said.add),
+        )..position = const Position(998, 4);
+        timers.elapse(100);
+        const next = WordHighlightCommands.next;
+        const previous = WordHighlightCommands.previous;
+        for (final (command, line) in const [
+          (next, 999),
+          (next, 1000),
+          (next, 1001),
+          (previous, 1000),
+        ]) {
+          command.executeJson(editor);
+          expect(editor.position, Position(line, 3));
+        }
+        expect(said.toSet(), {"a foo b, for 'foo'"});
+        editor.position = const Position(3000, 4);
+        next.executeJson(editor);
+        expect(editor.position, const Position(1, 3));
+        previous.executeJson(editor);
+        expect(editor.position, const Position(3000, 3));
+        timers.elapse(100);
+        expect(timers.activeCount, 0);
+      });
+    });
+
+    test('the marks go with the cursor in a long line', () {
+      for (final count in const [4000, 50000]) {
+        final editor = create(List.filled(count, 'foo').join(' '))
+          ..position = const Position(1, 8001);
+        of(editor).trigger();
+        for (var i = 0; i < 700; i++) {
+          WordHighlightCommands.next.executeJson(editor);
+        }
+        expect(editor.position, const Position(1, 8001 + 2800));
+        expect(marks(editor), hasLength(999));
+        expect(marks(editor), contains((1, 8001 + 2800)));
+      }
+    });
+
+    test('the commands go on beside a large fold without marks in view', () {
+      final bars = List.filled(30, 'bar');
+      final editor = create(
+        ['foo', ...bars, ...List.filled(2000, 'foo'), ...bars].join('\n'),
+      )..viewModel.setHiddenAreas(const [Range(32, 1, 2031, 1)]);
+      of(editor).trigger();
+      showLine(editor, 27);
+      expect(marks(editor), isEmpty);
+      const next = WordHighlightCommands.next;
+      expect(next.canRun(editor), isTrue);
+      next.executeJson(editor);
+      expect(editor.position, const Position(32, 1));
+      editor.updateOptions(EditorOptions(occurrencesHighlight: .off));
+      expect(next.canRun(editor), isFalse);
+    });
+
+    test('what an output gets is marked when it comes into view', () {
+      final services = createServices();
+      final output = services.createText(
+        many('foo'),
+        uri: ResourceUri.parse('output:tasks'),
+      );
+      final editor = create('', services: services, model: output)
+        ..position = const Position(3, 4);
+      of(editor).trigger();
+      output.applyEdits([
+        const .new(range: Range(3000, 8, 3000, 8), text: '\nfoo\nfoo'),
+      ]);
+      expect(linesOf(editor), (1, 999, 999));
+      showLine(editor, 2995);
+      expect(linesOf(editor), (2004, 3002, 999));
+      // Somewhere else they stay as they are.
+      output.applyEdits([const .new(range: Range(1, 1, 1, 1), text: '\n')]);
+      expect(linesOf(editor), (2005, 3003, 999));
+      showLine(editor, 1);
+      expect(linesOf(editor), (2005, 3003, 999));
+    });
+
+    test('a listener that takes the marks away leaves none', () {
+      final editor = create(many('foo'))..position = const Position(3, 4);
+      of(editor).trigger();
+      var isFirst = true;
+      editor.text.onDidChangeDecorations.listen((_) {
+        if (!isFirst) return;
+        isFirst = false;
+        editor.updateOptions(EditorOptions(occurrencesHighlight: .off));
+      });
+      showLine(editor, 2001);
+      expect(marks(editor), isEmpty);
+      expect(of(editor).hasMarks, isFalse);
+      showLine(editor, 1);
+      expect(marks(editor), isEmpty);
+    });
+  });
+
   group('The commands', () {
     /// An editor with marks at [ranges], and the cursor in the first one.
     CodeEditor withMarks(
