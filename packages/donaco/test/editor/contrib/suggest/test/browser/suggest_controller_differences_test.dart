@@ -628,6 +628,23 @@ void main() {
       }
     });
 
+    test(
+      'what is behind the cursor stays if a change takes the item',
+      () async {
+        create('f) bar', 2);
+        provide([item('foo', range: const Range(1, 1, 1, 2))]);
+        await trigger();
+        editor.type('o');
+        late IDisposable listener;
+        listener = editor.onDidChangeContent.listen((_) {
+          listener.dispose();
+          controller.acceptSelected();
+        });
+        run('undo');
+        expect(value(), 'foo) bar');
+      },
+    );
+
     test('inserts or replaces', () async {
       for (final (mode, command, expected) in const [
         (SuggestInsertMode.insert, 'acceptSelectedSuggestion', 'foodbar'),

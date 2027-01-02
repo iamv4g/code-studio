@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import '../../../../base/common/cancellation.dart';
 import '../../../../base/common/errors.dart';
@@ -16,7 +15,6 @@ import '../../../common/core/range.dart';
 import '../../../common/editor_common.dart';
 import '../../../common/languages.dart';
 import '../../../common/model.dart';
-import '../../../common/model/mirror_text_model.dart' show ModelContentChange;
 import '../../snippet/browser/snippet_controller.dart';
 import '../../snippet/browser/snippet_parser.dart';
 import '../../snippet/browser/snippet_session.dart';
@@ -644,47 +642,41 @@ typedef SuggestAction = ({
 /// Finds out how much came or went behind the cursor since the providers were asked, such
 /// as a bracket that closes by itself.
 ///
-/// A decoration, as upstream has it, would make the editor tell of moves of the cursor
-/// that it still holds back, in the middle of a trigger.
+/// The mark is a tracked range, which has moved before anybody hears of a change. Upstream
+/// has a decoration, which would make the editor tell of moves of the cursor that it still
+/// holds back, in the middle of a trigger.
 class _LineSuffix(CodeEditor editor) implements IDisposable {
   final ITextModel _text = editor.text;
-  final Position _position = editor.position;
 
-  /// Where the character is now that was behind the cursor. At the end of a line there is
-  /// none.
-  int? _next;
-  IDisposable? _listener;
+  /// The character behind the cursor. At the end of a line there is none.
+  String? _next;
 
   this {
-    if (_text.getLineMaxColumn(_position.lineNumber) != _position.column) {
-      _next = _text.getOffsetAt(_position);
-      _listener = _text.onDidChangeContent.listen((event) {
-        // The last one in the text comes first.
-        event.changes.forEach(_follow);
-      });
+    final position = editor.position;
+    if (_text.getLineMaxColumn(position.lineNumber) != position.column) {
+      _next = _text.setTrackedRange(
+        null,
+        .fromPositions(
+          position,
+          _text.getPositionAt(_text.getOffsetAt(position) + 1),
+        ),
+        .neverGrowsWhenTypingAtEdges,
+      );
     }
   }
 
   @override
-  void dispose() => _listener?.dispose();
-
-  void _follow(ModelContentChange change) {
-    final next = _next!;
-    final start = change.rangeOffset;
-    final end = start + change.rangeLength;
-    if (end <= next) {
-      _next = next + change.text.length - change.rangeLength;
-    } else {
-      // If it is gone itself, its place is in what came for it.
-      _next = math.min(next, start + change.text.length);
+  void dispose() {
+    if (_next case final next? when !_text.isDisposed) {
+      _text.setTrackedRange(next, null, .neverGrowsWhenTypingAtEdges);
     }
   }
 
   /// For a [position] in the same line: in another one there is no list.
-  int deltaAt(Position position) {
-    final next = _next;
-    return next == null
-        ? _text.getLineMaxColumn(position.lineNumber) - position.column
-        : next - _text.getOffsetAt(position);
-  }
+  int deltaAt(Position position) => switch (_next) {
+    null => _text.getLineMaxColumn(position.lineNumber) - position.column,
+    final next =>
+      _text.getOffsetAt(_text.getTrackedRange(next)!.startPosition) -
+          _text.getOffsetAt(position),
+  };
 }
