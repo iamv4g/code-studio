@@ -57,7 +57,7 @@
 /// With `--measure` it tries no fault. It runs all stored inputs, as each run does
 /// before the first fault, and writes what it found into FILE. Other runs for the
 /// same commit, with the same stored inputs, take that with `--measured` in place of
-/// their own, see `tools/lib/stored_inputs.dart`. Both need `--called`.
+/// their own, see `tools/lib/stored_inputs.dart`. They work with `--called` and without.
 ///
 /// Only one run at a time works in all worktrees of the repository, others wait
 /// for it: together they would only make each other slow.
@@ -174,9 +174,8 @@ Future<void> main(List<String> allArguments) async {
   final provenBefore = take('proven');
   final measure = take('measure');
   final measuredBefore = take('measured');
-  if ((measure != null || measuredBefore != null) && !onlyCalling ||
-      measure != null && measuredBefore != null) {
-    stderr.writeln('--measure or --measured, and --called with it');
+  if (measure != null && measuredBefore != null) {
+    stderr.writeln('--measure or --measured');
     exit(64);
   }
   for (final argument in arguments) {
@@ -296,7 +295,8 @@ Future<void> main(List<String> allArguments) async {
     // Once for all files with the same scenarios: without a fault it is the same
     // program for each.
     final allInputs = <Set<String>?, _AllInputs>{};
-    final reach = measured?.reach;
+    // Without `--called` each fault is tried with all scenarios of its file.
+    final reach = onlyCalling ? measured?.reach : null;
     for (final (unit, _) in chosen) {
       final scenarios = _scenariosOf(unit);
       if (_needsFlutter(unit) ||
