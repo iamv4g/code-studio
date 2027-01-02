@@ -1850,35 +1850,37 @@ A letter in 1000 mirrors in one line took 0.4 s, as upstream with a line that gr
 
 | | Upstream | AOT | Web | AOT | Web |
 |---|---:|---:|---:|---:|---:|
-| 1000 items: ask a provider and sort | 552292.0 | 284000.0 | 699000.0 | 0.51 | 1.27 |
-| 1000 items: make them | 69882.9 | 85928.4 | 94826.2 | 1.23 | 1.36 |
-| 1000 items: show all | 44920.1 | 17079.2 | 15491.6 | 0.38 | 0.34 |
-| 1000 items: type s, each letter | 158378.6 | 48526.1 | 49033.8 | 0.31 | 0.31 |
-| 1000 items: type set, each letter | 261322.2 | 101371.6 | 103072.9 | 0.39 | 0.39 |
-| 1000 items: type getmodel, each letter | 73587.5 | 28819.9 | 29947.9 | 0.39 | 0.41 |
-| 1000 items: type onDidChange, each letter | 43629.0 | 16604.4 | 17719.9 | 0.38 | 0.41 |
-| 1000 items: type zzz, each letter | 32687.4 | 4808.6 | 4133.3 | 0.15 | 0.13 |
-| 1000 items: the letters set at once | 630435.8 | 248140.5 | 255629.3 | 0.39 | 0.41 |
-| 10000 items: ask a provider and sort | 5750250.0 | 3846000.0 | 5954000.0 | 0.67 | 1.04 |
-| 10000 items: make them | 740094.0 | 875942.9 | 974166.7 | 1.18 | 1.32 |
-| 10000 items: show all | 474844.8 | 163038.3 | 143231.6 | 0.34 | 0.30 |
-| 10000 items: type s, each letter | 1738754.7 | 476375.0 | 485806.5 | 0.27 | 0.28 |
-| 10000 items: type set, each letter | 2145815.1 | 758150.0 | 784075.0 | 0.35 | 0.37 |
-| 10000 items: type getmodel, each letter | 826525.9 | 315697.0 | 337133.3 | 0.38 | 0.41 |
-| 10000 items: type onDidChange, each letter | 456562.5 | 165444.4 | 177065.5 | 0.36 | 0.39 |
-| 10000 items: type zzz, each letter | 328190.5 | 45960.1 | 38058.8 | 0.14 | 0.12 |
-| 10000 items: the letters set at once | 3034604.2 | 1201040.0 | 1296625.0 | 0.40 | 0.43 |
-| 100000 items: ask a provider and sort | 116577875.0 | 77925000.0 | 87953000.0 | 0.67 | 0.75 |
-| 100000 items: make them | 22836250.0 | 21957000.0 | 11293333.3 | 0.96 | 0.49 |
-| 100000 items: show all | 10306347.3 | 3482375.0 | 1645333.3 | 0.34 | 0.16 |
-| 100000 items: type s, each letter | 20437708.0 | 5550833.3 | 4906166.7 | 0.27 | 0.24 |
-| 100000 items: type set, each letter | 29646458.5 | 12142250.0 | 12571750.0 | 0.41 | 0.42 |
-| 100000 items: type getmodel, each letter | 8794050.9 | 3821666.7 | 4066000.0 | 0.43 | 0.46 |
-| 100000 items: type onDidChange, each letter | 5265413.2 | 2106708.3 | 2162000.0 | 0.40 | 0.41 |
-| 100000 items: type zzz, each letter | 4809505.1 | 1012968.8 | 391092.1 | 0.21 | 0.08 |
-| 100000 items: the letters set at once | 32785125.0 | 12480666.7 | 13120000.0 | 0.38 | 0.40 |
+| 1000 items: ask a provider and sort | 555542.0 | 276000.0 | 749000.0 | 0.50 | 1.35 |
+| 1000 items: make them | 68386.0 | 79422.2 | 92382.2 | 1.16 | 1.35 |
+| 1000 items: show all | 43567.0 | 15911.6 | 18891.6 | 0.37 | 0.43 |
+| 1000 items: type s, each letter | 154504.1 | 44903.0 | 45969.6 | 0.29 | 0.30 |
+| 1000 items: type set, each letter | 252162.5 | 94271.9 | 96720.4 | 0.37 | 0.38 |
+| 1000 items: type getmodel, each letter | 70956.6 | 26991.0 | 28780.7 | 0.38 | 0.41 |
+| 1000 items: type onDidChange, each letter | 42085.0 | 15709.1 | 17057.1 | 0.37 | 0.41 |
+| 1000 items: type zzz, each letter | 31781.6 | 3449.4 | 3760.6 | 0.11 | 0.12 |
+| 1000 items: the letters set at once | 607344.2 | 232093.8 | 243459.0 | 0.38 | 0.40 |
+| 10000 items: ask a provider and sort | 4890958.0 | 3676000.0 | 4384000.0 | 0.75 | 0.90 |
+| 10000 items: make them | 709345.2 | 832388.9 | 938906.3 | 1.17 | 1.32 |
+| 10000 items: show all | 432112.3 | 149710.0 | 169104.7 | 0.35 | 0.39 |
+| 10000 items: type s, each letter | 1598845.8 | 439470.6 | 439426.5 | 0.27 | 0.27 |
+| 10000 items: type set, each letter | 1983885.4 | 679568.2 | 667500.0 | 0.34 | 0.34 |
+| 10000 items: type getmodel, each letter | 753804.6 | 293231.5 | 300583.3 | 0.39 | 0.40 |
+| 10000 items: type onDidChange, each letter | 438482.6 | 156734.4 | 161192.7 | 0.36 | 0.37 |
+| 10000 items: type zzz, each letter | 327516.3 | 30816.9 | 30396.2 | 0.09 | 0.09 |
+| 10000 items: the letters set at once | 3042654.2 | 1155038.5 | 1193000.0 | 0.38 | 0.39 |
+| 100000 items: ask a provider and sort | 106846291.0 | 68683000.0 | 67749000.0 | 0.64 | 0.63 |
+| 100000 items: make them | 16571083.5 | 17106000.0 | 13156666.7 | 1.03 | 0.79 |
+| 100000 items: show all | 10126319.7 | 2762000.0 | 1671866.7 | 0.27 | 0.17 |
+| 100000 items: type s, each letter | 19775791.5 | 4623125.0 | 4546625.0 | 0.23 | 0.23 |
+| 100000 items: type set, each letter | 27666489.5 | 7587500.0 | 9911000.0 | 0.27 | 0.36 |
+| 100000 items: type getmodel, each letter | 8047597.2 | 2462944.4 | 3019333.3 | 0.31 | 0.38 |
+| 100000 items: type onDidChange, each letter | 4792142.3 | 1419333.3 | 1596250.0 | 0.30 | 0.33 |
+| 100000 items: type zzz, each letter | 4638567.6 | 446764.7 | 319906.3 | 0.10 | 0.07 |
+| 100000 items: the letters set at once | 31570500.0 | 11658000.0 | 12478333.3 | 0.37 | 0.40 |
 
-A letter with 100,000 items takes at most 13 ms, upstream 30, and the editor asks for it in slices of 4 ms. To make the items takes up to a third longer, because what the filter needs is worked out there; with the sorting, which each list needs, it is faster again, but for a list of 1000 on the web, 0.7 ms instead of 0.55. The time to ask has the pauses between the slices in it.
+A letter with 100,000 items takes at most 10 ms, upstream 28. To make the items takes up to a third longer, because what the filter needs is worked out there; with the sorting, which each list needs, it is faster again, but for a list of 1000 on the web, 0.75 ms instead of 0.56. The time to ask has the pauses between the slices in it.
+
+All of it comes in slices of 4 ms in an editor: the items of a provider, their order, the distance to the cursor, the filter and the ranking. With 100,000 items the longest turn of the event loop is 4 to 5 ms on the web, from the key to the list, and 6 to 7 ms on the VM, where the collector of garbage adds to a slice; before, one was 47 ms. Upstream does a letter in one turn.
 
 ### Frames around brackets
 
