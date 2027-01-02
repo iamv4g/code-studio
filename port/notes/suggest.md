@@ -71,6 +71,7 @@ The list is filtered and sorted again with each letter, with up to 100,000 items
 - **Tab without a list leaves nothing behind.** If nothing fits and the user has typed on, upstream shows "Loading..." until something else happens.
 - **The next item after Tab is for the text as it was.** Upstream takes back the last step even if somebody else made it, and measures with the list that came since. Here such a change ends it. If there is no other item, nothing is done.
 - **The late edits of an item end when Tab puts another one there.** Upstream ends only those of the first one.
+- **Edits of a provider that are not valid are reported, and the item goes in.** Two that overlap throw, and upstream then inserts nothing.
 - **Edits that come late hold on to nothing.** When the text goes, or is set anew, the provider is told that nobody waits, and its answer is dropped.
 - **"Show More" is offered only if there is more,** or if the provider can be asked. Upstream offers it for each item without a detail.
 - The scenario `suggestController` lets a user take items with snippets, other edits, commands and commit characters, with several cursors, and compares text, cursors and the place in the list.

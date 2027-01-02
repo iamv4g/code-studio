@@ -559,15 +559,24 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
   ) async {
     if (tasks.isNotEmpty) {
       _inUse.add(received);
-      await tasks.wait;
+      // Without an error, so that the lists go in any case.
+      await [
+        for (final task in tasks) task.catchError(onUnexpectedExternalError),
+      ].wait;
       _inUse.remove(received);
     }
     received.dispose();
   }
 
+  /// Makes the edits of a provider. They can be wrong, such as two that overlap: then the
+  /// user still gets the item.
   void _edit(List<SingleEditOperation> edits, String source) {
     final scroll = StableEditorScroll(_editor);
-    _editor.edit(edits, source: source);
+    try {
+      _editor.edit(edits, source: source);
+    } catch (error, stackTrace) {
+      onUnexpectedExternalError(error, stackTrace);
+    }
     scroll.restoreCursor();
   }
 

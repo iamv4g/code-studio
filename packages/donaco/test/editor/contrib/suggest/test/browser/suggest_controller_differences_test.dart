@@ -255,6 +255,53 @@ void main() {
       expect(disposed, 1);
     });
 
+    for (final isLate in [false, true]) {
+      test('go when ${isLate ? 'late ' : ''}edits are not valid', () async {
+        final errors = expectReportedErrors();
+        create('x\n', 1);
+        editor.position = const Position(2, 1);
+        final answer = Completer<CompletionItem?>();
+        final edited = item(
+          'foo',
+          edits: const [
+            .new(.new(1, 1, 1, 2), 'a'),
+            .new(.new(1, 1, 1, 2), 'b'),
+          ],
+        );
+        if (isLate) {
+          provideLists(item('foo'), (_, _) => answer.future);
+        } else {
+          provideLists(edited);
+        }
+        await trigger();
+        run('acceptSelectedSuggestion');
+        await pumpEventQueue();
+        expect(editor.text.getValue(), 'x\nfoo');
+        expect(disposed, isLate ? 0 : 1);
+        answer.complete(edited);
+        await pumpEventQueue();
+        expect(editor.text.getValue(), 'x\nfoo');
+        expect(errors, hasLength(1));
+        expect(disposed, 1);
+      });
+    }
+
+    test('go if the command of the application fails', () async {
+      final errors = expectReportedErrors();
+      provideLists(
+        item(
+          'foo',
+          command: const .new(id: 'slow', title: ''),
+        ),
+      );
+      await trigger();
+      run('acceptSelectedSuggestion');
+      slowCommand.completeError('broken');
+      await pumpEventQueue();
+      expect(errors, ['broken']);
+      expect(disposed, 1);
+    });
+
     test('go with Escape if the provider never answers', () async {
       editor.updateOptions(
         EditorOptions(
