@@ -414,6 +414,27 @@ void main() {
     ];
     const end = Position(1, 10);
 
+    test('whether the details are open is kept for the next start', () {
+      final storage = _Storage();
+      final memory = SuggestMemory(storage);
+      addTearDown(memory.dispose);
+      expect(memory.areDetailsVisible, isFalse);
+      memory.areDetailsVisible = false;
+      expect(storage.writes, isEmpty);
+      memory.areDetailsVisible = true;
+      expect(memory.areDetailsVisible, isTrue);
+      expect(storage.writes, ['suggest/details']);
+      for (final isShared in [true, false]) {
+        expect(
+          storage.read('suggest/details', isShared: isShared),
+          isShared ? 'true' : null,
+        );
+      }
+      final after = SuggestMemory(storage);
+      addTearDown(after.dispose);
+      expect(after.areDetailsVisible, isTrue);
+    });
+
     test('is there again after a start, with the newest one first', () {
       for (final mode in [
         SuggestSelection.recentlyUsed,

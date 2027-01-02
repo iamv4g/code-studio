@@ -237,6 +237,30 @@ void main() {
     expect(list.scrollTop, 0);
   });
 
+  test('has room for twelve items before a view says more', () {
+    expect((list.position, list.longestLabel), (const Position(1, 1), 0));
+    show(items(30));
+    expect((list.scrollTop, list.longestLabel), (0, 'item000'.length));
+    expect(list.position, const Position(1, 3));
+    list.focusNextPage();
+    expect(list.focusedIndex, 11);
+    list.focusNextPage();
+    list.hide();
+    expect((list.scrollTop, list.longestLabel), (0, 0));
+    show(items(30), index: 1);
+    expect(list.scrollTop, closeTo(0.67, 0.001));
+    list.visibleCount = 0.4;
+    expect(list.visibleCount, 1);
+  });
+
+  test('a short list is one page', () {
+    show(items(3), index: 1);
+    list.focusNextPage();
+    expect(list.focusedIndex, 2);
+    list.focusPreviousPage();
+    expect(list.focusedIndex, 0);
+  });
+
   test('a click takes an item, and the text keeps the focus', () {
     final taken = <int>[];
     list.onDidSelect.listen((it) => taken.add(it.index));
@@ -270,7 +294,13 @@ void main() {
       final second = SuggestList(editor, memory);
       for (final it in [first, second]) {
         addTearDown(it.dispose);
-        it.show(one(item), index: 0, isAuto: false);
+        it.show(
+          one(item),
+          index: 0,
+          isAuto: false,
+          isFrozen: false,
+          hasFocus: true,
+        );
       }
       expect(first.detailsItem, isNull);
       first.toggleDetails();
@@ -279,6 +309,31 @@ void main() {
       second.toggleDetails();
       expect(first.detailsItem, isNull);
       expect(SuggestMemory(storage).areDetailsVisible, isFalse);
+    });
+
+    test('have a documentation, or a detail that is not the label', () {
+      for (final (detail, documentation, hasMore) in [
+        (null, null, false),
+        ('', null, false),
+        ('foo', null, false),
+        ('int', null, true),
+        (null, const PlainText('more'), true),
+      ]) {
+        show(
+          one(
+            CompletionItem(
+              label: 'foo',
+              kind: .method,
+              insertText: 'foo',
+              detail: detail,
+              documentation: documentation,
+            ),
+          ),
+        );
+        list.toggleDetails();
+        expect(list.areDetailsVisible, hasMore);
+        if (hasMore) list.toggleDetails();
+      }
     });
 
     test('need something to show, or somebody who wants to see all', () {

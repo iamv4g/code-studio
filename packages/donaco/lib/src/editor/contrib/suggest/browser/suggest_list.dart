@@ -139,8 +139,8 @@ class SuggestList(final CodeEditor _editor, final SuggestMemory _memory)
     CompletionModel list, {
     required int index,
     required bool isAuto,
-    bool isFrozen = false,
-    bool hasFocus = true,
+    required bool isFrozen,
+    required bool hasFocus,
   }) {
     _loading?.cancel();
     _loading = null;
@@ -226,10 +226,9 @@ class SuggestList(final CodeEditor _editor, final SuggestMemory _memory)
   }
 
   /// The first one of which all is to be seen, up to a part of a pixel.
-  int get _firstOfPage =>
-      (_scrollTop - 0.05).ceil().clamp(0, _items.length - 1);
+  int get _firstOfPage => math.max(0, (_scrollTop - 0.05).ceil());
   int get _lastOfPage =>
-      ((_scrollTop + _visibleCount).floor() - 1).clamp(0, _items.length - 1);
+      math.min((_scrollTop + _visibleCount).floor(), _items.length) - 1;
 
   // endregion
 
@@ -251,7 +250,7 @@ class SuggestList(final CodeEditor _editor, final SuggestMemory _memory)
 
   /// After the last one comes the first one.
   void focusNext() => _move((index, count) => (index + 1) % count);
-  void focusPrevious() => _move((index, count) => (index + count - 1) % count);
+  void focusPrevious() => _move((index, count) => (index - 1) % count);
 
   void _move(int Function(int index, int count) next) {
     if (_items.isEmpty) return;
