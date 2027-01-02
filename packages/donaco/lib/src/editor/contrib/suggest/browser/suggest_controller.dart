@@ -301,11 +301,11 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
 
   // region Taking an item
 
-  /// A character that an item takes as the end of it, such as `(` after a function.
   /// Whether the providers were asked again since an item got the focus. The user goes on
   /// typing then and has not chosen it, unless they move the focus in the old list.
   bool _isFocusOld = false;
 
+  /// A character that an item takes as the end of it, such as `(` after a function.
   void _onWillType(String typed) {
     if (!list.isVisible ||
         !_editor.getOption(.acceptSuggestionOnCommitCharacter)) {
