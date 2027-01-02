@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:collection/collection.dart';
+
 import '../../../../base/common/strings.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
 import '../../../common/core/edit_operation.dart';
@@ -765,10 +767,19 @@ class SnippetSession._(
       (count, snippet) => count + snippet._active.length,
     );
     if (active.length != count || count != nested.length) return false;
-    // By their places: the cursors can be in another order.
-    active.sort((a, b) => Range.compareRangesUsingStarts(a.range, b.range));
-    final sorted = [...nested]
-      ..sort((a, b) => a._offsets.first - b._offsets.first);
+    // By their places: the cursors can be in another order. After an undo several can
+    // have the same one. Then that of their snippets in the text decides, and within a
+    // snippet they are in order already.
+    mergeSort(
+      active,
+      compare: (a, b) =>
+          switch (Range.compareRangesUsingStarts(a.range, b.range)) {
+            0 => a.snippet._offsets.first - b.snippet._offsets.first,
+            final result => result,
+          },
+    );
+    final sorted = [...nested];
+    mergeSort(sorted, compare: (a, b) => a._offsets.first - b._offsets.first);
     final pairs = <OneSnippet, Map<Placeholder, OneSnippet>>{};
     for (final (index, (:snippet, :placeholder, range: _)) in active.indexed) {
       (pairs[snippet] ??= {})[placeholder] = sorted[index];
@@ -830,7 +841,12 @@ class SnippetSession._(
           in changes.entries)
         if (!placeholder.enclosingPlaceholders.any(changes.containsKey))
           operation,
-    ]..sort((a, b) => Range.compareRangesUsingStarts(a.range, b.range));
+    ];
+    // Many can be empty at the same place, and stay in their order.
+    mergeSort(
+      operations,
+      compare: (a, b) => Range.compareRangesUsingStarts(a.range, b.range),
+    );
     // After an undo two can share a character.
     Range? last;
     operations.removeWhere((operation) {

@@ -9,7 +9,7 @@ description: Differences between TypeScript and Dart that compile but change beh
 
 | TypeScript | Dart |
 |---|---|
-| `array.sort()` is stable | `List.sort` is not. Use `mergeSort` from `package:collection` when equal elements can occur |
+| `array.sort()` is stable | `List.sort` is not, nor is `sorted` of `package:collection`. Up to 32 elements it looks so, and a test with few finds nothing: take 40. Use `mergeSort` from `package:collection` when two that compare equal can be told apart |
 | `a / b` on integers, then `\| 0` | `a ~/ b` |
 | `a % b` keeps the sign of `a` | `%` is never negative. Use `a.remainder(b)` |
 | `\| & ^ ~ <<` give signed 32-bit results | 64-bit on the VM, unsigned 32-bit on the web. Finish with `.toSigned(32)`, or `.toUnsigned(32)` for `>>> 0` |
