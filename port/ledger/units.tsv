@@ -694,7 +694,7 @@ src/vs/editor/contrib/suggest/browser/suggestInlineCompletions.ts	-	skip	246			A
 src/vs/editor/contrib/suggest/browser/suggestMemory.ts	donaco	verified	310	packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	packages/donaco/test/editor/contrib/suggest/test/browser/suggest_memory_test.dart;packages/donaco/test/editor/contrib/suggest/test/browser/suggest_differences_test.dart	port/notes/suggest.md
 src/vs/editor/contrib/suggest/browser/suggestModel.ts	donaco	verified	929	packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_model.dart	packages/donaco/test/editor/contrib/suggest/test/browser/suggest_model_test.dart;packages/donaco/test/editor/contrib/suggest/test/browser/suggest_model_differences_test.dart	Without what it does for inline completions, which are out of scope, and the telemetry; port/notes/suggest.md
 src/vs/editor/contrib/suggest/browser/suggestOvertypingCapturer.ts	tbd	todo	74			
-src/vs/editor/contrib/suggest/browser/suggestWidget.ts	tbd	todo	1116			
+src/vs/editor/contrib/suggest/browser/suggestWidget.ts	donaco	partial	1116	packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_list.dart	packages/donaco/test/editor/contrib/suggest/test/browser/suggest_list_test.dart	What it keeps of the list: its state, the focus, pages, details and what a screen reader hears. Open, for a view in fonaco: all that is drawn, its size and its place; port/notes/suggest.md
 src/vs/editor/contrib/suggest/browser/suggestWidgetDetails.ts	tbd	todo	496			
 src/vs/editor/contrib/suggest/browser/suggestWidgetRenderer.ts	tbd	todo	254			
 src/vs/editor/contrib/suggest/browser/suggestWidgetStatus.ts	tbd	todo	86			
