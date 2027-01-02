@@ -66,7 +66,7 @@ class CompletionModel(
 
   void _index(int from, int to) {
     SuggestItem? last;
-    var origin = 0;
+    var origin = _invalid;
     for (var i = from; i < to; i++) {
       final item = _all[i];
       _characters[i] = item.characters;

@@ -1094,6 +1094,16 @@ packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_controller.dart	f
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: 0 => 1 #4	No expression finds its end with one step: each has three at least.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_transform.dart	_replace: false => true #2	The result only gets longer, and run drops one that is too long. To stop at once saves time and memory.
 packages/donaco/lib/src/editor/contrib/snippet/browser/snippet_session.dart	placesLeft: 0 => 1 #1	Only before the snippets are in the text. SnippetController.finish asks isInSnippet before it goes on, which is false then.
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_hasPreselect: false => true #1	Then the memory looks for an item to preselect and finds none; the list is the same
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_invalid: 1 => 2 #1	Any number that is no place in the list of origins does
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	prepare: clock.elapsed >= time => clock.elapsed > time #1	A clock that is read a microsecond later
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_rank: 1 => 2 #1	Only the order of the two numbers counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	_findIncomplete: false => true #1	Then all items are looked at, and none of them has an incomplete list
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: 0 => 1 #1	The least and the greatest number can begin with that of any item
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: 0 => 1 #2	The least and the greatest number can begin with that of any item
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number < least => number <= least #1	With the two equal nothing changes
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number > most => number >= most #1	With the two equal nothing changes
+packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: 2 => 3 #2	One more place in a table, which nobody reads
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

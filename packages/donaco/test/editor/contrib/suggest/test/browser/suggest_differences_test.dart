@@ -339,6 +339,20 @@ void main() {
     expect(found('', -6), ['foo']);
   });
 
+  test('another letter in the same place looks at all of them again', () {
+    final model = createCompletionModel([
+      for (final label in ['ab', 'ax']) createSuggestItem(label, 0),
+    ], '');
+    for (final (typed, expected) in [
+      ('a', ['ab', 'ax']),
+      ('ab', ['ab']),
+      ('ax', ['ax']),
+    ]) {
+      model.line = (leadingContent: typed, characterCountDelta: typed.length);
+      expect(model.items.labels, expected);
+    }
+  });
+
   test('what fits is a list that nobody changes', () {
     final items = createCompletionModel([createSuggestItem('a', 0)], '').items;
     expect(() => items[0] = items[0], throwsUnsupportedError);
