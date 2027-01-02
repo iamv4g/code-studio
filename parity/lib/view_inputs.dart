@@ -254,6 +254,45 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // A drag scrolls past a long line whose width is known later, and the frame around a
+  // bracket changes until then.
+  {
+    'text': [
+      for (var line = 1; line <= 41; line++) line == 30 ? '← a ' * 170 : '{}',
+    ].join('\n'),
+    'width': 217,
+    'height': 300,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 20,
+      'lineHeight': 27,
+      'minimap': {'enabled': false},
+      'columnSelection': true,
+      'guides': {
+        'bracketPairs': true,
+        'bracketPairsHorizontal': false,
+        'indentation': false,
+      },
+    },
+    'steps': [
+      {'focus': true},
+      {
+        'mouse': [
+          {'kind': 'down', 'after': 50, 'x': 156, 'y': 201, 'button': 0},
+          {'kind': 'frame', 'after': 100, 'x': 137, 'y': 138, 'button': 0},
+          {'kind': 'frame', 'after': 16, 'x': 137, 'y': 138, 'button': 0},
+          {'kind': 'move', 'after': 0, 'x': 7, 'y': 386, 'button': 0},
+          {'kind': 'frame', 'after': 100, 'x': 7, 'y': 386, 'button': 0},
+          {'kind': 'frame', 'after': 100, 'x': 7, 'y': 386, 'button': 0},
+          {'kind': 'up', 'after': 20, 'x': 156, 'y': 201, 'button': 0},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // A cursor that has nothing to cut, and comes after a selection in the list but stands in
   // front of it. And a text of two characters that is typed in front of the same one,
   // and in its place.
