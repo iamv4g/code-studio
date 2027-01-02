@@ -1112,8 +1112,10 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sor
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number < least => number <= least #1	With the two equal nothing changes
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: number > most => number >= most #1	With the two equal nothing changes
 packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sortBy: 2 => 3 #2	One more place in a table, which nobody reads
+packages/donaco/lib/src/editor/contrib/suggest/browser/snippet_choices.dart	provideCompletionItems: 1 => 2 #1	Only the order of the texts counts, and a longer one still comes later
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => slices.isOver #1	Then it rests after each part and not only when the time is over: the same list, a little later
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => !(!slices.isOver) #1	Then it rests after each part and not only when the time is over: the same list, a little later
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_controller.dart	?: 1 => 2 #1	Only where the mark begins is read
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_item.dart	charactersOf: to > low.length => to >= low.length #1	With the two equal it is set to what it is
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	_countBest: 0 => 1 #2	If the first two differ none counts, and the first one comes out, as with one that counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: false => true #1	Then it looks at the items, and finds none of which one was taken

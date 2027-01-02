@@ -352,7 +352,7 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
     final position = _editor.position;
     model.trigger(const SuggestTrigger(isAuto: false, isShy: true));
     _best = (position: position, fallback: fallback);
-    if (!(model.activeTrigger?.isShy ?? false)) return _runFallback();
+    if (model.activeTrigger?.isShy != true) return _runFallback();
     _showCursor();
   }
 

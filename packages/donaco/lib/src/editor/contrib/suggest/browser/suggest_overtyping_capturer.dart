@@ -28,13 +28,12 @@ class OvertypingCapturer(CodeEditor editor, SuggestModel model)
     final text = editor.text;
     return [
       for (final selection in selections)
-        if (text.getValueLengthInRange(selection) > _maxLength)
-          (text: '', isMultiline: false)
-        else
-          (
-            text: text.getValueInRange(selection),
-            isMultiline: selection.startLineNumber != selection.endLineNumber,
-          ),
+        (
+          text: text.getValueLengthInRange(selection) > _maxLength
+              ? ''
+              : text.getValueInRange(selection),
+          isMultiline: selection.startLineNumber != selection.endLineNumber,
+        ),
     ];
   }
 

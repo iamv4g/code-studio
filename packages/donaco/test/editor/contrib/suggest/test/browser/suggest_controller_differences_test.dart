@@ -597,6 +597,32 @@ void main() {
       controller.cancel();
     });
 
+    test('leaves nothing in the text, and no others to choose from', () async {
+      final before = editor.text.getAllDecorations().length;
+      provide([item('foo'), item('fob')]);
+      await trigger();
+      expect(editor.text.getAllDecorations().length, before + 1);
+      controller.acceptSelected();
+      expect(controller.hasAlternatives, isFalse);
+      expect(editor.text.getAllDecorations().length, before);
+    });
+
+    test('a listener can end the editor of an item with edits', () async {
+      provide([
+        item(
+          'foo',
+          edits: const [.new(.new(1, 1, 1, 1), 'import;')],
+          command: const .new(id: 'app', title: ''),
+        ),
+      ]);
+      await trigger();
+      final text = editor.text;
+      controller.model.onDidCancel.listen((_) => editor.dispose());
+      run('acceptSelectedSuggestion');
+      expect(text.getValue(), 'fo bar');
+      expect(commands, isEmpty);
+    });
+
     test('a listener can end the editor', () async {
       provide([item('foo')]);
       await trigger();
@@ -749,13 +775,13 @@ void main() {
 
     test('a snippet gets what was typed over, but not a whole file', () async {
       for (final (text, expected) in [
-        ('a\nb', '(a\nb)'),
-        ('x' * 51200, '(${'x' * 51200})'),
-        ('x' * 51201, '()'),
+        ('a\nb', '  (a\n  b)'),
+        ('x' * 51200, '  (${'x' * 51200})'),
+        ('x' * 51201, '  ()'),
       ]) {
         create(text, 1);
         provide([
-          item('log', insertText: r'(${TM_SELECTED_TEXT})', isSnippet: true),
+          item('log', insertText: r'  (${TM_SELECTED_TEXT})', isSnippet: true),
         ]);
         editor
           ..selection = .fromPositions(
@@ -876,8 +902,8 @@ void main() {
 
     test('are one step with it', () async {
       await complete(await accept());
-      editor.type('x');
-      expect(value(), 'a;foox bar');
+      change();
+      expect(value(), 'a;foo barx');
       expectUndo(['a;foo bar', 'fo bar']);
     });
 
@@ -888,6 +914,19 @@ void main() {
       editor.type('y');
       expect(value(), 'a;fooxy bar');
       expectUndo(['a;foox bar', 'foox bar', 'foo bar', 'fo bar']);
+    });
+
+    test('what is typed after a commit character belongs to it', () async {
+      provide([
+        item('foo', commitCharacters: ['.']),
+      ], (_, _) => Completer<CompletionItem?>().future);
+      await trigger();
+      editor
+        ..type('.')
+        ..type('x');
+      expect(value(), 'foo.x bar');
+      expectUndo(['foo bar', 'fo bar']);
+      controller.dispose();
     });
 
     test('with a commit character they end no step', () async {
