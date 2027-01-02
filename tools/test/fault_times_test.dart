@@ -70,6 +70,23 @@ void main() {
     expect([for (final part in parts) part.length], [100, 33, 33, 34]);
   });
 
+  test('knows the speed of a machine by either step without a fault', () {
+    String log(String step, int seconds) =>
+        '2027-01-02T01:00:00.0Z The step "$step" takes $seconds s.\n'
+        '2027-01-02T01:00:00.0Z packages/a.dart: begins.\n'
+        '2027-01-02T02:00:00.0Z packages/a.dart: 100 faults, 100 found by parity, '
+        '0 by tests, 0 timed out, 0 did not compile, 0 survived (0 unexplained).\n';
+    for (final step in ['all stored inputs', 'first inputs of each scenario']) {
+      final table = FaultTimes.tableOf([
+        log(step, 50),
+        log(step, 50),
+        // Half as fast
+        log(step, 100),
+      ], source: '');
+      expect(table, contains('packages/a.dart\t30'), reason: step);
+    }
+  });
+
   test('a file without a row takes as long as most others', () {
     final times = FaultTimes.parse('# a\t1\na\t30\n');
     expect(secondsFor(times, 'a'), 30);
