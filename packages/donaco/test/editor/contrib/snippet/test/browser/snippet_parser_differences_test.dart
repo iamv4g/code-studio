@@ -15,12 +15,20 @@ void main() {
             ..resolve(_Always(value)))
           .text;
 
-  /// Far more than it takes, also on a slow machine.
+  /// Far more than it takes, also on a slow machine. One that is busy gets two more tries:
+  /// what grows faster than the text takes too long each time.
   void expectSoon(void Function() body) {
-    final watch = Stopwatch()..start();
-    body();
-    expect(watch.elapsedMilliseconds, lessThan(3000));
+    final times = <int>[];
+    do {
+      final watch = Stopwatch()..start();
+      body();
+      times.add(watch.elapsedMilliseconds);
+    } while (times.last >= 3000 && times.length < 3);
+    expect(times.last, lessThan(3000), reason: '$times');
   }
+
+  /// How many tokens are read for [value], which hangs on no clock.
+  int readsOf(String value) => (SnippetParser()..parse(value)).readCount;
 
   group('a snippet that is meant to take long', () {
     test('has placeholders in one another without an end', () {
@@ -104,11 +112,29 @@ void main() {
           r'${a/b/c/',
           r'\${1/a/$',
         ]) {
-          parse(start * 20000);
-          parse('${start * 20000}}');
-          parse('${start * 20000}/}');
+          for (final end in ['', '}', '}/}']) {
+            final value = '${start * 20000}$end';
+            expect(
+              readsOf(value),
+              lessThan(10 * value.length),
+              reason: '$start $end',
+            );
+          }
         }
       });
+    });
+
+    test('has as many flags as there can be', () {
+      expect(parse(r'${1/a/b/dgimsuy}').children.single, isA<Placeholder>());
+      expect(parse(r'${1/a/b/dgimsuyv}').children.first, isA<Text>());
+    });
+
+    test('ends before many that have no end', () {
+      // None of them is read to the end of the text, to find that it has none.
+      final text = 'a ' * 1000;
+      final reads = readsOf(text);
+      expect(readsOf('\${1/$text'), lessThan(1.1 * reads));
+      expect(readsOf('\${1/a/b/$text}'), lessThan(1.1 * reads));
     });
   });
 
