@@ -1116,7 +1116,6 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_s
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: untilLook <= 0 => untilLook < 0 #1	One item more or less before the next look at the clock
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_sort: 0 => 1 #3	One item more or less before the next look at the clock
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_move: left > 0 => left >= 0 #1	One item more or less before the next look at the clock
-packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_move: 0 => 1 #1	One item more or less before the next look at the clock
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_addDivided: pivot % _base => pivot ~/ _base #1	Then texts of two characters are looked at once more behind their end, where all are equal
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_keyOf: 1 => 2 #1	Only the order of the numbers counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_keyOf: 1 => 2 #2	Only the order of the numbers counts
