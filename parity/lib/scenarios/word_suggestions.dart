@@ -129,7 +129,7 @@ class WordSuggestionsScenario extends Scenario {
       ),
     );
     for (final (i, pattern) in patterns.indexed) {
-      services.languages.registerLanguage(LanguageExtensionPoint(id: 'l$i'));
+      store.add(services.languages.registerLanguage(.new(id: 'l$i')));
       services.languageConfigurations.register(
         'l$i',
         LanguageConfiguration(wordPattern: RegExp(pattern! as String)),
