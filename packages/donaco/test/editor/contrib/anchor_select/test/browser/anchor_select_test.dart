@@ -192,6 +192,25 @@ void main() {
       expect(shown(editor), isEmpty);
     });
 
+    test('selects from it, it has done its work, also the first one', () {
+      final editor = createWholeEditor('abc\ndef')
+        ..position = const Position(1, 2);
+      for (var i = 0; i < 2; i++) {
+        run(editor, set, () {
+          editor.position = const Position(2, 3);
+          expect(select.canRun(editor), true);
+          select.execute(editor, null);
+        });
+        expect(editor.selection, const Selection(1, 2, 2, 3));
+        expect(shown(editor), isEmpty);
+        expect(select.canRun(editor), false);
+        // Now one is there from before, at another place.
+        editor.position = const Position(1, 1);
+        set.execute(editor, null);
+        editor.position = const Position(1, 2);
+      }
+    });
+
     test('cancels it, there is none', () {
       final editor = createWholeEditor('abc');
       run(editor, set, () => cancel.execute(editor, null));

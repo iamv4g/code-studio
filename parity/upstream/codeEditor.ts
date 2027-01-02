@@ -206,7 +206,19 @@ export function codeEditor(input: Input): unknown {
 		const editor = store.add(instantiateTestCodeEditor(services, null, { ...input.settings, hasTextFocus: false })) as unknown as TestCodeEditor;
 		editor.registerAndInstantiateContribution(CursorUndoRedoController.ID, CursorUndoRedoController);
 		const anchors = editor.registerAndInstantiateContribution(SelectionAnchorController.ID, SelectionAnchorController);
-		const isAnchorSet = () => anchors['selectionAnchorSetContextKey'].get();
+		// Upstream sets its key after the listeners have heard of the anchor. A command of theirs
+		// does not find the first one, but the next one, as the key is set from before. And one
+		// that is set while another is cancelled has no key.
+		let anchorId: string | undefined;
+		let anchorText: unknown;
+		Object.defineProperty(anchors, 'decorationId', {
+			get: () => anchorId,
+			set: (id: string | undefined) => {
+				anchorId = id;
+				anchorText = editor.getModel();
+			},
+		});
+		const isAnchorSet = () => !!anchorId && anchorText === editor.getModel();
 		// The view would give the focus to the new view model.
 		editor.focus = () => editor.getViewModel()?.setHasFocus(true);
 		editor['_createView'] = viewModel => {
