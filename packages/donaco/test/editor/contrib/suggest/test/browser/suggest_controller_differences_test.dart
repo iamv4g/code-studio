@@ -715,6 +715,28 @@ void main() {
       expect(value(), 'fo()');
     });
 
+    test('a commit character waits for the new list, or for a move', () async {
+      for (final moves in [false, true]) {
+        create('fo', 3);
+        var asked = 0;
+        provide([], null, () {
+          if (asked++ > 0) return Completer<CompletionList?>().future;
+          return CompletionList([
+            item('foo1', commitCharacters: ['.']),
+            item('foo2', commitCharacters: ['.']),
+          ], isIncomplete: true);
+        });
+        await trigger(isAuto: true);
+        editor.type('o');
+        await pumpEventQueue();
+        expect(asked, 2);
+        expect(labels(), ['foo1', 'foo2']);
+        if (moves) run('selectNextSuggestion');
+        editor.type('.');
+        expect(value(), moves ? 'foo2.' : 'foo.');
+      }
+    });
+
     test('a commit character needs the focus', () async {
       create(
         'f',

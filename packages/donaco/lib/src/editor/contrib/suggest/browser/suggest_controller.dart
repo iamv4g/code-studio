@@ -94,10 +94,12 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
           _suffix = null;
           model.clear();
         }
+        _isFocusOld = true;
         _runFallback();
       }),
     );
     registerDisposable(model.onDidSuggest.listen(_onDidSuggest));
+    registerDisposable(list.onDidFocus.listen((_) => _isFocusOld = false));
     registerDisposable(
       list.onDidSelect.listen((selected) => _accept(selected)),
     );
@@ -300,6 +302,10 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
   // region Taking an item
 
   /// A character that an item takes as the end of it, such as `(` after a function.
+  /// Whether the providers were asked again since an item got the focus. The user goes on
+  /// typing then and has not chosen it, unless they move the focus in the old list.
+  bool _isFocusOld = false;
+
   void _onWillType(String typed) {
     if (!list.isVisible ||
         !_editor.getOption(.acceptSuggestionOnCommitCharacter)) {
@@ -310,7 +316,7 @@ class SuggestController(final CodeEditor _editor) extends Disposable {
       final focused = list.focused;
       return focused != null &&
           list.state != .frozen &&
-          model.isUpToDate &&
+          !_isFocusOld &&
           focused.item.completion.commitCharacters.any(
             (it) => it.isNotEmpty && it.codeUnitAt(0) == character,
           );

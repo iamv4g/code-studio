@@ -178,18 +178,22 @@ export async function suggestController(input: SuggestInput): Promise<unknown> {
 			suffix = controller._lineSuffix.value?.delta(editor.getPosition()) ?? 0;
 			return isTaking ? { ...info, overwriteAfter: info.overwriteAfter + suffixOfTaken - suffix } : info;
 		};
-		// Upstream ends only the late edits of the first item.
-		let taken = 0;
+		// Upstream ends only the late edits of the first item, and not those of the others that took its place.
+		let place = { taken: 0 };
+		let placeOfAlternatives = place;
 		const insert = controller._insertSuggestion.bind(controller);
 		controller._insertSuggestion = (event: any, flags: number) => {
 			if (isTaking) {
-				taken++;
+				placeOfAlternatives.taken++;
+			} else {
+				place = { taken: 0 };
 			}
-			const mine = taken;
+			const mine = isTaking ? placeOfAlternatives : place;
+			const { taken } = mine;
 			if (event?.item) {
 				event.item.resolve = (token: unknown) => {
 					const answer = CompletionItem.prototype.resolve.call(event.item, token as any);
-					return { then: (next: () => unknown) => answer.then(() => mine === taken ? next() : undefined) };
+					return { then: (next: () => unknown) => answer.then(() => taken === mine.taken ? next() : undefined) };
 				};
 			}
 			insert(event, flags);
@@ -197,6 +201,7 @@ export async function suggestController(input: SuggestInput): Promise<unknown> {
 		const set = alternatives.set.bind(alternatives);
 		alternatives.set = (selected: unknown, take: unknown) => {
 			suffixOfTaken = suffix;
+			placeOfAlternatives = place;
 			set(selected, take);
 		};
 		store.add(editor.getModel().onDidChangeContent(() => {
