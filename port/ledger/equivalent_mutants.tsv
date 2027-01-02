@@ -1107,6 +1107,9 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/completion_model.dart	sor
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => slices.isOver #1	Then it rests after each part and not only when the time is over: the same list, a little later
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest.dart	provideSuggestions: !slices.isOver => !(!slices.isOver) #1	Then it rests after each part and not only when the time is over: the same list, a little later
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_item.dart	charactersOf: to > low.length => to >= low.length #1	With the two equal it is set to what it is
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	_countBest: 0 => 1 #2	If the first two differ none counts, and the first one comes out, as with one that counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: false => true #1	Then it looks at the items, and finds none of which one was taken
+packages/donaco/lib/src/editor/contrib/suggest/browser/suggest_memory.dart	select: lengths[kind.index] & _bitOf(label) => lengths[kind.index] | _bitOf(label) #1	Then it looks each label up; the bits only spare that
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

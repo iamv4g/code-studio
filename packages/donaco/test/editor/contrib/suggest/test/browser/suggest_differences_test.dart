@@ -474,6 +474,55 @@ void main() {
       expect(memory.select(text, end, [items[1], foo, foo]), 1);
     });
 
+    test('finds a label of any length, and not another text for it', () {
+      for (final length in [31, 32, 33]) {
+        final item = createSuggestItem('f' * length, 0);
+        final memory = SuggestSelectionMemory(.recentlyUsed)
+          ..memorize(text, end, item);
+        expect(memory.select(text, end, [items[1], item]), 1);
+      }
+      final memory = SuggestSelectionMemory(.recentlyUsed);
+      for (final (insertText, place) in [('foo()', 0), ('foo', 1)]) {
+        memory.restore('[["plaintext", "foo", "property", "$insertText"]]');
+        expect(memory.select(text, end, [items[1], items[0]]), place);
+      }
+    });
+
+    test('of the last item is not for the one after white space', () {
+      // As `line.substr(column - 10, column - 1)` of upstream, which a minus counts from
+      // the end.
+      for (final (line, column, isAfterSpace) in [
+        ('abcdefgh ', 10, true),
+        ('abcdefgh ij', 10, true),
+        ('abcdefghij k', 11, true),
+        ('abcdefghij k', 12, false),
+        (' bc', 2, true),
+        ('a c', 2, false),
+        ('abcdefghijklmn ', 9, true),
+        ('abcdefghij klmnopqrs', 1, false),
+        ('', 1, false),
+      ]) {
+        final model = createTextModel(line);
+        addTearDown(model.dispose);
+        final memory = SuggestSelectionMemory(.recentlyUsed)
+          ..memorize(model, end, items[2]);
+        expect(
+          memory.select(model, Position(1, column), items),
+          isAfterSpace ? 0 : 2,
+          reason: '"$line", $column',
+        );
+      }
+    });
+
+    test('after a word is for words', () {
+      final line = createTextModel('a ');
+      addTearDown(line.dispose);
+      const afterSpace = Position(1, 3);
+      final memory = SuggestSelectionMemory(.recentlyUsedByPrefix)
+        ..memorize(line, afterSpace, items[2]);
+      expect(memory.select(line, afterSpace, items), 0);
+    });
+
     test('after an empty word counts for every word', () {
       final line = createTextModel('a ');
       addTearDown(line.dispose);

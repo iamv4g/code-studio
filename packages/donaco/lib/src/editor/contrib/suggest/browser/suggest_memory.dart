@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../../base/common/async.dart';
@@ -239,7 +240,6 @@ class _LabelMemory() extends _RecentMemory {
         byLabel.putIfAbsent(label, () => i);
       }
     }
-    if (byLabel.isEmpty) return 0;
     for (final (ofLanguage, label) in _taken.keys.toList().reversed) {
       if (ofLanguage != language) continue;
       if (byLabel[label] case final i?) return i;
@@ -254,12 +254,12 @@ class _LabelMemory() extends _RecentMemory {
   static bool _isAfterWhiteSpace(ITextModel model, Position position) {
     final Position(:lineNumber, :column) = position;
     final length = model.getLineLength(lineNumber);
-    final start = column >= 10 ? column - 10 : length + column - 10;
-    final end = (start < 0 ? 0 : start) + column - 1;
-    final last = end < length ? end : length;
-    return last > start &&
-        last > 0 &&
-        _whiteSpace.hasMatch(model.getLineContent(lineNumber)[last - 1]);
+    final start = column >= 10
+        ? column - 10
+        : math.max(0, length + column - 10);
+    final end = math.min(start + column - 1, length);
+    return end > start &&
+        _whiteSpace.hasMatch(model.getLineContent(lineNumber)[end - 1]);
   }
 
   static final _whiteSpace = RegExp(r'\s');
@@ -276,7 +276,7 @@ class _PrefixMemory() extends _RecentMemory {
   @override
   int select(ITextModel model, Position position, List<SuggestItem> items) {
     final word = model.getWordUntilPosition(position).word;
-    if (word.isNotEmpty && _taken.isNotEmpty) {
+    if (word.isNotEmpty) {
       final language = model.languageId;
       for (var end = word.length; end >= 0; end--) {
         final taken = _taken[(language, word.substring(0, end))];
