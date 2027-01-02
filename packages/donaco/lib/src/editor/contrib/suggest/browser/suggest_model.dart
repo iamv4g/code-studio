@@ -196,8 +196,7 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
 
   void _updateTriggerCharacters() {
     _providersByCharacter.clear();
-    if (!_editor.hasOpenText ||
-        _editor.getOption(.readOnly) ||
+    if (_editor.getOption(.readOnly) ||
         !_editor.getOption(.suggestOnTriggerCharacters)) {
       return;
     }
@@ -622,17 +621,6 @@ class SuggestModel(final CodeEditor _editor) extends Disposable {
   ) {
     var isFrozen = false;
     if (list.items.isEmpty) {
-      final canSuggest = canSuggestByItself(_editor);
-      // That can read the line, and who listens to it can end the list.
-      if (!_isActive(session)) return;
-
-      if (canSuggest &&
-          session.line.leadingWord.endColumn < line.leadingWord.startColumn) {
-        this.trigger(
-          SuggestTrigger(isAuto: session.trigger.isAuto, isRetrigger: true),
-        );
-        return;
-      }
       if (session.trigger.isAuto) {
         cancel();
         if (_hasShownItems && _editor.getOption(.suggest).reopenOnDelete) {

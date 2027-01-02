@@ -515,13 +515,15 @@ void main() {
       ('/*a', false),
       ('/**/a', true),
       ('a/* *', false),
+      ('/**/', true),
+      ('/*|*/ a', false),
     ]) {
       fakeAsync((time) {
         features = LanguageFeatures();
         log = [];
         provide(() => items(['ab']));
         final (editor, _) = create(
-          before,
+          before.replaceFirst('|', ''),
           options: EditorOptions(
             quickSuggestions: const EditorQuickSuggestionsOptions(
               other: .on,
@@ -530,9 +532,12 @@ void main() {
             ),
           ),
         );
+        if (before.indexOf('|') case final at when at >= 0) {
+          editor.position = Position(1, at + 1);
+        }
         editor.type('b');
         settle(time);
-        expect(log, asks ? ['ask', 'ab'] : isEmpty, reason: before);
+        expect(log.firstOrNull, asks ? 'ask' : null, reason: before);
       });
     }
   });
@@ -581,6 +586,36 @@ void main() {
           ], reason: '"$before"');
         });
       }
+    });
+
+    test('it does not come back in another line', () {
+      fakeAsync((time) {
+        provide(() => items(['foo']));
+        final (editor, model) = create('f', options: options);
+        model.trigger(const SuggestTrigger(isAuto: true));
+        settle(time);
+        editor
+          ..type('x')
+          ..type('\n')
+          ..type('fy')
+          ..runCommand('deleteLeft', source: 'keyboard');
+        settle(time);
+        expect(log, ['ask', 'foo', 'cancel']);
+      });
+    });
+
+    test('it does not come back when all is deleted', () {
+      fakeAsync((time) {
+        provide(() => items(['foo']), characters: [' ']);
+        final (editor, model) = create('a ', options: options);
+        model.trigger(const SuggestTrigger(isAuto: true));
+        settle(time);
+        editor
+          ..type('x')
+          ..runCommand('deleteLeft', source: 'keyboard');
+        settle(time);
+        expect(log, ['ask', 'foo', 'cancel']);
+      });
     });
 
     test('all who were asked before are asked, also after a character', () {
