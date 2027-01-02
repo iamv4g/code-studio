@@ -1122,6 +1122,7 @@ packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_k
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	_any: 0x7fffffff => 2147483648 #1	Any place is as good as another one for the pivot
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #1	Only the sign of a comparison counts
 packages/donaco/lib/src/editor/contrib/suggest/browser/suggestion_sorter.dart	compareSuggestions: 1 => 2 #2	Only the sign of a comparison counts
+packages/donaco/lib/src/editor/contrib/suggest/browser/word_distance.dart	of: 0 => 1 #1	The same for all items, so that it changes no order
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 => 2 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 1 << 15 => 1 >> 15 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.
 packages/donaco/lib/src/editor/contrib/word_highlighter/browser/near_places.dart	_minLengthToCompare: 15 => 16 #1	The places are the same. It only decides whether the whole text is searched at once or part after part.

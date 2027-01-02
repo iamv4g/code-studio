@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../../../../base/common/async.dart';
 import '../../../../base/common/cancellation.dart';
 import '../../../browser/widget/code_editor/code_editor.dart';
@@ -88,7 +86,7 @@ class _BracketDistance(
     if (places == null) return 2;
 
     // The last one before the anchor, or else the first one.
-    var (low, high) = (0, places.length);
+    var (low, high) = (1, places.length);
     while (low < high) {
       final middle = (low + high) >> 1;
       if (places[middle].isBefore(anchor)) {
@@ -97,7 +95,7 @@ class _BracketDistance(
         high = middle;
       }
     }
-    final Position(:lineNumber, :column) = places[math.max(0, low - 1)];
+    final Position(:lineNumber, :column) = places[low - 1];
     final end = column + item.label.length;
     return _innermost.containsRange(Range(lineNumber, column, lineNumber, end))
         ? 0
