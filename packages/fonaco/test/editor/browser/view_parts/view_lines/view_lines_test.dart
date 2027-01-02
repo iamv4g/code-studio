@@ -1365,6 +1365,52 @@ void main() {
       expect(editor.layout.scrollWidth, greaterThanOrEqualTo(2000 * 12));
     });
 
+    for (final (what, change) in <(String, void Function())>[
+      (
+        'a decoration changes',
+        () => editor.model.deltaDecorations(const [], [
+          ModelDeltaDecoration(
+            range: const Range(1, 1, 1, 2),
+            options: ModelDecorationOptions(
+              description: 'test',
+              className: 'x',
+            ),
+          ),
+        ]),
+      ),
+      (
+        'the cursor moves',
+        () => editor.viewModel.setSelections('test', const [
+          Selection(1, 2, 1, 2),
+        ]),
+      ),
+      (
+        'colors come',
+        () => editor.lines.handleEvent(
+          const ViewTokensChangedEvent([
+            (fromLineNumber: 1, toLineNumber: 1000000000),
+          ]),
+        ),
+      ),
+    ]) {
+      testWidgets('comes in time when $what meanwhile', (tester) async {
+        editor = TestEditor(
+          '× ' * 1000,
+          hasOnlyLines: true,
+          options: EditorOptions(
+            // Whose signs the lines draw themselves
+            experimentalWhitespaceRendering: .off,
+            renderWhitespace: .selection,
+          ),
+        );
+        editor.prepare();
+        await tester.pump(const Duration(milliseconds: 100));
+        change();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(editor.layout.scrollWidth, greaterThanOrEqualTo(2000 * 12));
+      });
+    }
+
     testWidgets('is right at once where it was another one', (tester) async {
       String textOf(int count) =>
           [for (var i = 0; i < 100; i++) '× ' * count].join('\n');

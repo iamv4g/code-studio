@@ -7,7 +7,7 @@ import 'glyph_atlas.dart';
 import 'line_text.dart';
 
 /// What of a line is known to be as it is drawn.
-enum _Known { all, allButConditions, nothing }
+enum _Known { all, allButConditions, text, nothing }
 
 /// A line that the view shows.
 class ViewLine() implements IVisibleLine {
@@ -19,6 +19,9 @@ class ViewLine() implements IVisibleLine {
 
   /// Whether the line has to be compared with what is drawn of it.
   bool get isInvalid => _known != .all;
+
+  /// Whether its text may be another one than the one that is drawn.
+  bool get isTextInvalid => _known == .nothing;
 
   bool get isRtl => _input?.textDirection == .rtl;
 
@@ -37,6 +40,13 @@ class ViewLine() implements IVisibleLine {
   @override
   void invalidate() => _known = .nothing;
 
+  /// Its text is the same, but may look different.
+  void invalidateLook() {
+    if (_known != .nothing) {
+      _known = .text;
+    }
+  }
+
   /// Its [ViewLineConditions] may be others, and nothing else has changed.
   void invalidateConditions() {
     if (_known == .all) {
@@ -47,7 +57,7 @@ class ViewLine() implements IVisibleLine {
   /// Whether the line stays as it is: with the same text and tokens, and with
   /// [conditions] that are those of before.
   bool keepsWith(ViewLineConditions conditions) {
-    if (_known != .nothing && conditions == _conditions) {
+    if (_known case .all || .allButConditions when conditions == _conditions) {
       _known = .all;
       return true;
     }

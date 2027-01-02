@@ -110,7 +110,7 @@ class ViewLines(
         var needsRender = false;
         for (final line in _lines.lines) {
           if (_options.isHighContrast || line.showsSelection) {
-            line.invalidate();
+            line.invalidateLook();
             needsRender = true;
           }
         }
@@ -140,7 +140,14 @@ class ViewLines(
       case ViewTokensChangedEvent(:final ranges):
         var needsRender = false;
         for (final (:fromLineNumber, :toLineNumber) in ranges) {
-          if (_lines.invalidateLines(fromLineNumber, toLineNumber)) {
+          // It can be the whole text.
+          final last = math.min(toLineNumber, _lines.endLineNumber);
+          for (
+            var i = math.max(fromLineNumber, _lines.startLineNumber);
+            i <= last;
+            i++
+          ) {
+            _lines[i]!.invalidateLook();
             needsRender = true;
           }
         }
@@ -498,7 +505,7 @@ class ViewLines(
     var isComplete = true;
     var isAnyInvalid = false;
     for (final line in _lines.lines) {
-      if (line.isInvalid) {
+      if (line.isTextInvalid) {
         // Nobody knows how wide it is.
         isAnyInvalid = true;
       } else if (all || line.isWidthKnown) {
