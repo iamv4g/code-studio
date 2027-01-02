@@ -103,6 +103,7 @@ import 'scenarios/snippet_parser.dart';
 import 'scenarios/snippet_session.dart';
 import 'scenarios/string_edit.dart';
 import 'scenarios/strings.dart';
+import 'scenarios/suggest_controller.dart';
 import 'scenarios/suggest_model.dart';
 import 'scenarios/symbol_kinds.dart';
 import 'scenarios/text_buffer.dart';
@@ -183,6 +184,7 @@ const scenarios = <Scenario>[
   FuzzyScoreScenario(),
   CompletionModelScenario(),
   SuggestModelScenario(),
+  SuggestControllerScenario(),
   HierarchicalKindScenario(),
   IntervalTreeScenario(),
   LanguageBracketsScenario(),

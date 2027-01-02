@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../base/common/event.dart';
 import '../../../base/common/lifecycle.dart';
 import '../../../base/common/platform.dart';
@@ -42,6 +44,9 @@ import '../../contrib/multicursor/browser/selection_highlighter.dart';
 import '../../contrib/smart_select/browser/smart_select.dart';
 import '../../contrib/snippet/browser/snippet_controller.dart';
 import '../../contrib/snippet/browser/snippet_environment.dart';
+import '../../contrib/suggest/browser/suggest_commands.dart';
+import '../../contrib/suggest/browser/suggest_controller.dart';
+import '../../contrib/suggest/browser/suggest_memory.dart';
 import '../../contrib/word_highlighter/browser/textual_highlight_provider.dart';
 import '../../contrib/word_highlighter/browser/word_highlighter.dart';
 import '../../contrib/word_operations/browser/word_operations.dart';
@@ -89,12 +94,17 @@ class EditorServices({
   /// What the variables of a snippet ask for, such as the folder that is open.
   SnippetEnvironment? snippetEnvironment,
 
+  /// Without it what the user took from the lists of suggestions is kept as long as this
+  /// is there.
+  ISuggestMemoryStorage? suggestMemoryStorage,
+
   /// Has a screen reader say something when it is free. A view has a function for it.
   final void Function(String message) announce = _say,
 
   /// Runs a command of the application, by its name in VS Code. An editor asks
-  /// for some that it does not have itself.
-  final void Function(String id, [Object? arguments])? runApplicationCommand,
+  /// for some that it does not have itself. One that takes longer can return a future.
+  final FutureOr<void> Function(String id, [Object? arguments])?
+  runApplicationCommand,
 
   /// The keys of the commands. [findKeyBinding] says which one counts.
   ///
@@ -124,6 +134,8 @@ class EditorServices({
   final SnippetEnvironment snippetEnvironment =
       snippetEnvironment ?? SnippetEnvironment();
 
+  final SuggestMemory suggestMemory = SuggestMemory(suggestMemoryStorage);
+
   final LanguageService _languages = LanguageService();
   ILanguageService get languages => _languages;
   late final LanguageConfigurationService _languageConfigurations;
@@ -132,6 +144,7 @@ class EditorServices({
 
   this {
     registerDisposable(_languages);
+    registerDisposable(suggestMemory);
     registerDisposable(
       _languageConfigurations = LanguageConfigurationService(
         configurationService: configuration,
@@ -176,6 +189,7 @@ class EditorServices({
     ...SelectionAnchorCommands.all,
     ...SmartSelectCommands.all,
     ...SnippetCommands.all,
+    ...SuggestCommands.all,
     ...WordHighlightCommands.all,
     ...WordPartCommands.all,
   ]);
@@ -199,11 +213,15 @@ class EditorServices({
     ...SelectionAnchorCommands.keyBindings,
     ...SmartSelectCommands.keyBindings,
     ...SnippetCommands.keyBindings,
+    ...SuggestCommands.keyBindings,
     ...WordHighlightCommands.keyBindings,
     ...WordPartCommands.keyBindings,
   ];
 
   /// Those of VS Code that are ported.
+  ///
+  /// [SuggestController.contribution] is not among them as long as no view shows its
+  /// list: Enter and Tab would take items that nobody sees.
   static const defaultContributions = <EditorContribution<IDisposable>>[
     BracketFrames.contribution,
     CursorUndo.contribution,

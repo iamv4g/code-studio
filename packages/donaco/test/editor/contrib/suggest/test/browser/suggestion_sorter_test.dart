@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/suggest_item.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggestion_sorter.dart';
 import 'package:test/test.dart';
 

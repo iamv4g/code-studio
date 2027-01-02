@@ -5,7 +5,7 @@ import { CoreEditingCommands, CoreNavigationCommands } from '../../upstream/src/
 import { Position } from '../../upstream/src/vs/editor/common/core/position.js';
 import { Range } from '../../upstream/src/vs/editor/common/core/range.js';
 import { Handler } from '../../upstream/src/vs/editor/common/editorCommon.js';
-import { CompletionItemKind, CompletionItemProvider } from '../../upstream/src/vs/editor/common/languages.js';
+import { CompletionItemInsertTextRule, CompletionItemKind, CompletionItemProvider } from '../../upstream/src/vs/editor/common/languages.js';
 import { ITextModel } from '../../upstream/src/vs/editor/common/model.js';
 import { LanguageFeaturesService } from '../../upstream/src/vs/editor/common/services/languageFeaturesService.js';
 import { setSnippetSuggestSupport } from '../../upstream/src/vs/editor/contrib/suggest/browser/suggest.js';
@@ -30,19 +30,43 @@ export interface SuggestInput {
 	settings: Record<string, unknown>;
 	providers: Provider[];
 	steps: any[][];
+	/** Whether the items have snippets, edits, commands and so on, each by its label. */
+	isRich?: boolean;
 }
 
 const settled = () => new Promise<void>(resolve => setImmediate(resolve));
 
-export function completionProvider(provider: Provider, i: number, log: unknown[], waiting: (() => void)[]): CompletionItemProvider {
+function richItem(provider: Provider, label: string, text: ITextModel, { lineNumber, column }: Position): any {
+	const word = text.getWordAtPosition({ lineNumber, column });
 	return {
+		label,
+		kind: provider.isSnippets ? CompletionItemKind.Snippet : CompletionItemKind.Method,
+		insertText: label === 'bar' ? 'bar(${1:x}, $2)$0' : label,
+		insertTextRules: label === 'bar' ? CompletionItemInsertTextRule.InsertAsSnippet : undefined,
+		commitCharacters: label.startsWith('fo') ? ['.', 'x'] : undefined,
+		additionalTextEdits: label === 'baz' ? [{ range: new Range(1, 1, 1, 1), text: 'z;' }] : label === '1a' ? [] : undefined,
+		command: label === 'fob' ? { id: 'editor.action.triggerSuggest' } : label === 'fo-o' ? { id: 'cursorLeft' } : undefined,
+		range: label === 'Foobar' && word ? {
+			insert: new Range(lineNumber, word.startColumn, lineNumber, column),
+			replace: new Range(lineNumber, word.startColumn, lineNumber, word.endColumn),
+		} : provider.isFromLineStart ? new Range(lineNumber, 1, lineNumber, column) : undefined,
+	};
+}
+
+export function completionProvider(provider: Provider, i: number, log: unknown[], waiting: (() => void)[], isRich = false, isCancelled = () => false): CompletionItemProvider {
+	return {
+		resolveCompletionItem: !isRich || i > 0 ? undefined : item => item.label !== 'rob' ? item : new Promise<void>(resolve => waiting.push(resolve))
+			.then(() => ({ ...item, additionalTextEdits: [{ range: new Range(1, 1, 1, 1), text: 'late;' }] })),
 		_debugDisplayName: 'test',
 		triggerCharacters: provider.characters,
 		provideCompletionItems: (text: ITextModel, position: Position, context) => {
+			if (isCancelled()) {
+				return undefined;
+			}
 			log.push(['ask', i, context.triggerKind, context.triggerCharacter ?? null, position.column]);
 			const answer = (): any => provider.answer === 'none' ? undefined : {
 				incomplete: provider.isIncomplete,
-				suggestions: provider.labels.map(label => ({
+				suggestions: isRich ? provider.labels.map(label => ({ ...richItem(provider, label, text, position), sortText: label + i })) : provider.labels.map(label => ({
 					label,
 					kind: provider.isSnippets ? CompletionItemKind.Snippet : CompletionItemKind.Method,
 					insertText: label,
@@ -83,7 +107,16 @@ export function doInEditor(editor: any, [name, value]: any[]): void {
 	}
 }
 
-export async function suggestModel(input: SuggestInput): Promise<unknown> {
+/** What `suggestController.ts` has beside the model. */
+export interface More {
+	model: any;
+	step(step: any[]): void;
+	/** When time passes. */
+	wait(): void;
+	describe(): unknown[];
+}
+
+export async function suggestModel(input: SuggestInput, create?: (editor: any, features: LanguageFeaturesService, store: DisposableStore, services: any) => More): Promise<unknown> {
 	const store = new DisposableStore();
 	const services = createCodeEditorServices(store);
 	const features = new LanguageFeaturesService();
@@ -103,7 +136,9 @@ export async function suggestModel(input: SuggestInput): Promise<unknown> {
 		}
 		registered.add(i);
 		const provider = input.providers[i];
-		const it = completionProvider(provider, i, log, wait);
+		const it = completionProvider(provider, i, log, wait, input.isRich,
+			// A listener of the trigger can cancel it, and upstream asks all the same.
+			() => !!more && more.model._triggerState === undefined);
 		if (provider.isSnippets) {
 			setSnippetSuggestSupport(it);
 			// Upstream finds out with the next change of the other providers.
@@ -118,14 +153,16 @@ export async function suggestModel(input: SuggestInput): Promise<unknown> {
 
 	const previous = errorHandler.getUnexpectedErrorHandler();
 	errorHandler.setUnexpectedErrorHandler(() => { });
-	const model: any = store.add(new SuggestModel(editor, undefined!, undefined!, undefined!, undefined!, services.get(IContextKeyService), undefined!, features, { isBuilt: true } as any));
+	const more = create?.(editor, features, store, services);
+	const model: any = more?.model ?? store.add(new SuggestModel(editor, undefined!, undefined!, undefined!, undefined!, services.get(IContextKeyService), undefined!, features, { isBuilt: true } as any));
 	onDidRegisterSnippets = () => model._updateTriggerCharacters();
 	let quick: (() => void) | undefined;
 	model._triggerQuickSuggest = { cancelAndSet: (it: () => void) => quick = it, cancel: () => quick = undefined, dispose: () => { } };
 	model._reportDurationsTelemetry = () => { };
 	store.add(model.onDidTrigger(({ auto }: any) => log.push(['trigger', auto])));
 	store.add(model.onDidCancel(({ retrigger }: any) => log.push(['cancel', retrigger])));
-	store.add(model.onDidSuggest(({ completionModel, isFrozen, triggerOptions }: any) => log.push([
+	// Nobody sees those of a shy trigger, and the port stops them sooner.
+	store.add(model.onDidSuggest(({ completionModel, isFrozen, triggerOptions }: any) => triggerOptions.shy || log.push([
 		'suggest', completionModel.items.map((it: any) => it.textLabel), isFrozen, triggerOptions.auto, !!triggerOptions.refilter,
 		triggerOptions.triggerKind ?? 0, triggerOptions.triggerCharacter ?? null,
 	])));
@@ -142,6 +179,8 @@ export async function suggestModel(input: SuggestInput): Promise<unknown> {
 				quick = undefined;
 				run?.();
 				await settled();
+				more?.wait();
+				await settled();
 				break;
 			}
 			case 'answer': {
@@ -152,10 +191,10 @@ export async function suggestModel(input: SuggestInput): Promise<unknown> {
 				await settled();
 				break;
 			}
-			default: doInEditor(editor, step);
+			default: more && step[0] in more ? more.step(step) : doInEditor(editor, step);
 		}
 		const { lineNumber, column } = editor.getPosition();
-		result.push([log.splice(0), text.getValue(), lineNumber, column]);
+		result.push([log.splice(0), text.getValue(), lineNumber, column, ...more?.describe() ?? []]);
 	}
 	store.dispose();
 	await settled();

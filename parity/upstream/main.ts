@@ -35,6 +35,7 @@ import { eolCounter } from './eolCounter.js';
 import { errors } from './errors.js';
 import { event } from './event.js';
 import { completionModel } from './completionModel.js';
+import { suggestController } from './suggestController.js';
 import { suggestModel } from './suggestModel.js';
 import { fuzzyScore } from './fuzzyScore.js';
 import { glob } from './glob.js';
@@ -184,6 +185,7 @@ const scenarios: Record<string, (input: any) => unknown> = {
 	glob,
 	completionModel,
 	suggestModel,
+	suggestController,
 	fuzzyScore,
 	hierarchicalKind,
 	intervalTree,

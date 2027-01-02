@@ -84,6 +84,8 @@ Future<void> main(List<String> arguments) async {
       '--external:@vscode/diff',
       '--external:vscode-oniguruma',
       '--alias:sinon=./parity/upstream/sinonStandIn.ts',
+      // Nobody sees it. One names the font of the icons, which is not in the sources.
+      '--loader:.css=empty',
       '--log-level=warning',
       '--tsconfig-raw={"compilerOptions":{"experimentalDecorators":true,'
           '"useDefineForClassFields":false}}',

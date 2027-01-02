@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:donaco/donaco.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/completion_model.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_item.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/suggest_list.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_memory.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:test/test.dart';

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:donaco/donaco.dart';
-import 'package:donaco/src/editor/contrib/suggest/browser/suggest_item.dart';
 import 'package:donaco/src/editor/contrib/suggest/browser/suggest_model.dart';
 import 'package:test/test.dart';
 
@@ -428,6 +427,43 @@ void main() {
         expect(shown.items.single.provider, same(provider));
       },
     );
+
+    test('Text changes for completion CodeAction are affected by the completion #39893', () async {
+      register(
+        TestProvider(
+          (_, position, _, _) => CompletionList([
+            CompletionItem(
+              label: 'bar',
+              kind: .property,
+              insertText: 'bar',
+              range: .fromPositions(position.delta(0, -2), position),
+              additionalTextEdits: const [
+                TextReplacement(Range(1, 17, 1, 17), ', bar'),
+              ],
+            ),
+          ], isIncomplete: true),
+        ),
+      );
+      final editor = createEditor(
+        'ba; import { foo } from "./b"',
+        null,
+        createTestServices(
+          languageFeatures: features,
+          contributions: const [
+            SnippetController.contribution,
+            SuggestController.contribution,
+          ],
+        ),
+      )..position = const Position(1, 3);
+      final controller = SuggestController.of(editor)!;
+      final shown = await suggested(
+        controller.model,
+        () => controller.model.trigger(const SuggestTrigger(isAuto: false)),
+      );
+      expect(shown.labels, ['bar']);
+      controller.list.select(0);
+      expect(editor.text.getValue(), 'bar; import { foo, bar } from "./b"');
+    });
 
     test('Completion unexpectedly triggers on second keypress of an edit group in a snippet #43523', () async {
       final provider = alwaysSomething();
