@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart'
         Overlay,
         Padding,
         SizedBox,
+        StringCharacters,
         ValueKey,
         Widget;
 import 'package:flutter_test/flutter_test.dart';
@@ -564,7 +565,11 @@ Future<_Json> _answer(
             );
             await tester.idle();
           } else if (key case {'text': final String text}) {
-            await system.type(text);
+            if (_looksLikeHome(text, system.value)) {
+              commands.type(text);
+            } else {
+              await system.type(text);
+            }
           } else if (key case {
             'compose': final String text,
             'selected': [final int start, final int end],
@@ -637,6 +642,15 @@ List<Selection> _selections(List<Object?> places) => [
     ])
       Selection(startLine, startColumn, line, column),
 ];
+
+/// Whether the engine for Linux tells of [text] as of a Home that no command took, so that
+/// the editor cannot know that it is typed, see `port/notes/input.md`: several characters
+/// in front of a line that has only the same ones, or in its place.
+bool _looksLikeHome(String text, TextEditingValue value) =>
+    operatingSystem == .linux &&
+    text.characters.length > 1 &&
+    text == value.text &&
+    value.selection.start == 0;
 
 /// Does what the field for the keyboard does when it gets or loses the focus.
 void _setFocus(TestEditor editor, bool hasFocus) => editor.viewModel

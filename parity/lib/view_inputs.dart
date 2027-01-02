@@ -254,6 +254,92 @@ const numberLook = {'color': '#c000c0', 'background': '#408040'};
 /// Inputs that once differed and that chance finds too seldom, and one of a kind
 /// that it does not make. Each comparison has them, behind the others.
 final List<Map<String, Object?>> knownViewInputs = [
+  // A cursor that has nothing to cut, and comes after a selection in the list but stands in
+  // front of it. And a text of two characters that is typed in front of the same one,
+  // and in its place.
+  for (final (select, keys) in [
+    (
+      [
+        [1, 4, 1, 6],
+        [1, 2, 1, 2],
+      ],
+      [
+        {'clipboard': 'cut'},
+      ],
+    ),
+    (
+      [
+        [2, 1, 2, 1],
+      ],
+      [
+        {'text': 'ab'},
+        {'code': 'Home', 'modifiers': <String>[]},
+        {'text': 'ab'},
+      ],
+    ),
+    (
+      [
+        [3, 1, 3, 3],
+      ],
+      [
+        {'text': 'ab'},
+      ],
+    ),
+  ])
+    {
+      'text': 'abcdef\n\nab',
+      'width': 300,
+      'height': 80,
+      'theme': 'vs',
+      'colors': <String, String>{},
+      'options': {
+        'fontFamily': 'JetBrains Mono',
+        'fontSize': 15,
+        'lineHeight': 20,
+        'minimap': {'enabled': false},
+        'emptySelectionClipboard': false,
+      },
+      'steps': [
+        {'focus': true},
+        {'select': select},
+        {'keys': keys},
+      ],
+      'places': <Object?>[],
+      'points': <Object?>[],
+    },
+  // A place past the end is asked for, an option gets the value that it has by default, and the
+  // text gets higher.
+  {
+    'text': 'abc',
+    'width': 300,
+    'height': 80,
+    'theme': 'vs',
+    'colors': <String, String>{},
+    'options': {
+      'fontFamily': 'JetBrains Mono',
+      'fontSize': 15,
+      'lineHeight': 20,
+      'minimap': {'enabled': false},
+      'rulers': [
+        {'column': 10, 'color': null},
+      ],
+      'scrollBeyondLastLine': true,
+      'padding': {'top': 30},
+    },
+    'steps': [
+      {'scrollTop': 300},
+      {
+        'options': {'foldingHighlight': true},
+      },
+      {
+        'zones': [
+          {'line': 1, 'pixels': 400, 'sendsClicks': false},
+        ],
+      },
+    ],
+    'places': <Object?>[],
+    'points': <Object?>[],
+  },
   // The text is narrower than its scrollbar, on which the mouse is not in the margin.
   {
     'text': 'abc',

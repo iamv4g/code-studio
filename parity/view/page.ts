@@ -1,7 +1,7 @@
 // The editor of VS Code in a page, which answers the inputs of the comparison
 // of the view.
 import { InMemoryClipboardMetadataManager } from '../../upstream/src/vs/editor/browser/controller/editContext/clipboardUtils.js';
-import { EditorOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
+import { EditorOption, EditorOptions, IRulerOption, RenderLineNumbersType } from '../../upstream/src/vs/editor/common/config/editorOptions.js';
 import { MouseTargetFactory, PointerHandlerLastRenderData } from '../../upstream/src/vs/editor/browser/controller/mouseTarget.js';
 import { ContentWidgetPositionPreference, IContentWidget, IMouseTarget, IMouseTargetOutsideEditor, IOverlayWidget, IOverviewRuler, MouseTargetType, OverlayWidgetPositionPreference } from '../../upstream/src/vs/editor/browser/editorBrowser.js';
 import { TopBottomDragScrollingOperation } from '../../upstream/src/vs/editor/browser/controller/dragScrolling.js';
@@ -49,6 +49,7 @@ import { TextModel } from '../../upstream/src/vs/editor/common/model/textModel.j
 import { ViewModel } from '../../upstream/src/vs/editor/common/viewModel/viewModelImpl.js';
 import { followBeforeTelling, holdWhileFollowing } from '../upstream/editsWithinEdits.js';
 import '../upstream/composition.js';
+import '../upstream/cutCursors.js';
 import { useRuleOfLastLine, useRuleOfWrappedLines } from '../upstream/guideRules.js';
 import { deleteLines, recompute } from '../upstream/linesLayout.js';
 import { sortByIds } from '../upstream/viewModelLines.js';
@@ -467,6 +468,20 @@ ViewLine.prototype.renderLine = function (lineNumber, deltaTop, lineHeight, view
 		viewportData.getViewLineRenderingData = getViewLineRenderingData;
 		Object.assign(viewportData, { selections });
 	}
+};
+
+// VS Code compares the lists of rulers by their objects, so that with a ruler an update of the
+// options counts as a change also when it only names what an option is by default. It then scrolls to where the view is, and no longer goes
+// back to the place past the end that was asked for when the text gets higher. The port does
+// so only when an option has changed.
+const { rulers } = EditorOptions;
+const validateRulers = rulers.validate;
+const knownRulers = new Map<string, IRulerOption>();
+rulers.validate = function (input) {
+	return validateRulers.call(this, input).map(ruler => {
+		const key = `${ruler.column} ${ruler.color}`;
+		return knownRulers.get(key) ?? (knownRulers.set(key, ruler), ruler);
+	});
 };
 
 // VS Code hears of the focus only while the line of the cursor is highlighted with
