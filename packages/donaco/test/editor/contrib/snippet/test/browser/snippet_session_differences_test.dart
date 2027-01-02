@@ -44,6 +44,42 @@ void main() {
       if (decoration.options.description.startsWith('snippet')) decoration,
   ].length;
 
+  test('many cursors that an undo has put side by side keep their order', () {
+    // The places that were empty for a moment are all the same one after the undo, and
+    // from 33 on `List.sort` does not leave equal ones as they are.
+    const count = 40;
+    open('', [at(1, 1)]);
+    final session = insert('${r'${1:ab}' * count}\$0');
+    editor.viewModel.hasFocus = true; // Without it an undo leaves the cursors.
+    editor.cut();
+    model.undo();
+    session.merge(r'$CURSOR_NUMBER$1;$0');
+    final selections = editor.selections;
+    expect(selections, hasLength(count));
+    expect(selections, [...selections]..sort(Range.compareRangesUsingStarts));
+  });
+
+  test('cursors in another order that an undo has put at one place', () {
+    open('xy', [at(1, 2, 3), at(1, 1, 2)]);
+    final session = insert(r'${1:ab}$0');
+    editor.viewModel.hasFocus = true;
+    editor.cut();
+    model.undo();
+    session.merge(r'$CURSOR_NUMBER$1;$0');
+    expect(model.getValue(), '2;1;');
+    expect(editor.selections, [at(1, 4), at(1, 2)]);
+  });
+
+  test('many transforms at one place keep their order', () {
+    open('', [at(1, 1)]);
+    const count = 40;
+    final texts = [for (var i = 0; i < count; i++) '<$i>'];
+    insert(
+      '\$1${[for (final text in texts) '\${1/(.+)?/\${1:-$text}/}'].join()}\$0',
+    ).next();
+    expect(model.getValue(), texts.join());
+  });
+
   group('a transform', () {
     test('leaves the lines alone that it does not bring itself', () {
       open('  ', [at(1, 3)]);

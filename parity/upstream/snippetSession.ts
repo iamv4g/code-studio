@@ -108,11 +108,14 @@ one.initialize = function (textChange: unknown) {
 /** The snippets into which others go, until the first of those is there. */
 let merging: any[] | undefined;
 
-/** Upstream goes by the order of the cursors, which can be another one than that of the places. */
+/**
+ * Upstream goes by the order of the cursors, which can be another one than that of the places. After an undo several can
+ * have the same place, and then the order of their snippets in the text counts.
+ */
 function sortByPlaces(snippets: any[], others: any[]): void {
 	const active = snippets.flatMap(snippet => snippet._placeholderGroups[snippet._placeholderGroupsIdx].map((placeholder: Placeholder) =>
-		snippet._editor.getModel().getDecorationRange(snippet._placeholderDecorations.get(placeholder))));
-	const order = active.map((range, i) => ({ range, i })).sort((a, b) => Range.compareRangesUsingStarts(a.range, b.range) || a.i - b.i);
+		({ offset: snippet._offset, range: snippet._editor.getModel().getDecorationRange(snippet._placeholderDecorations.get(placeholder)) })));
+	const order = active.map((it, i) => ({ ...it, i })).sort((a, b) => Range.compareRangesUsingStarts(a.range, b.range) || a.offset - b.offset || a.i - b.i);
 	const sorted = [...others].sort((a, b) => a._offset - b._offset);
 	order.forEach(({ i }, rank) => others[i] = sorted[rank]);
 }
